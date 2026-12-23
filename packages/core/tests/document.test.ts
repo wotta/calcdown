@@ -121,10 +121,17 @@ Each pays €17.10.
 x = 1
 \`\`\``);
   });
-  it('escapes text results and shows errors in Markdown', () => {
-    const out = engine.run('a {{ "*b* <i>" }} {{ 5 }}\n1 / 0\n\n| x |\n|---|\n| ="p|q" |').render(markdown);
+  it('escapes text results in Markdown', () => {
+    const out = engine.run('a {{ "*b* <i>" }} {{ 5 }}\n\n| x |\n|---|\n| ="p" & "|q" |').render(markdown);
     assert.equal(out.split('\n')[0], 'a \\*b\\* \\<i\\> 5');
-    assert.equal(out.split('\n')[1], '1 / 0 = ⚠ Division by zero');
+    const table = engine.run('x = "p" & "|q"\n\n| a | b |\n|---|---|\n| =x | is {{ x }} |').render(markdown);
+    assert.equal(table.split('\n').at(-1), '| p\\|q | is p\\|q |');
+  });
+  it('leaves failed formulas out of Markdown', () => {
+    const broken = engine.run('# A\n\n€5 + 3 km\n\n1 + 1\nx = 1 / 0\n2 + 2\n1 / 0\n\nCosts {{ x }} each.\n- 1 / 0\n- 3 + 3\n\n| a | b |\n|---|---|\n| =x | 5 |\n| 1,50 | =2*3 |\n\nRent: €12,50');
+    assert.equal(broken.render(markdown), '# A\n\n1 + 1 = 2  \n2 + 2 = 4\n\nCosts … each.\n- 3 + 3 = 6\n\n| a | b |\n|---|---|\n|  | 5 |\n| 1,50 | 6 |\n\nRent: €12,50');
+    assert.ok(broken.render(markdown, { errors: 'show' }).includes("€5 + 3 km = ⚠ Can't combine EUR and km"));
+    assert.ok(broken.render(json).includes("Can't combine EUR and km"));
   });
   it('accepts custom renderers', () => {
     const names = (doc: typeof document, options?: { upper: boolean }) => doc.formulas.filter(f => f.kind === 'definition').map(f => (options?.upper ? f.name!.toUpperCase() : f.name));
