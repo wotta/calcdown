@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcdown</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --ink: #403c3e; --accent: #E11486; --line: #e6e0e3; --pink: #FAF1F7; --sand: #F9EFE3; --sky: #E0F5FF; --mint: #DFFFF3; --lilac: #F7F0FF; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto 1fr; font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: var(--ink); background: #fff; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 20px; border-bottom: 1px solid var(--line); }
+header strong { font-size: 22px; font-weight: 900; }
+select { font: inherit; color: inherit; padding: 4px 8px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; }
+#stats { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+main { display: grid; min-height: 0; }
+main.split { grid-template-columns: 1fr 1fr; }
+[hidden] { display: none !important; }
+/* The mirror repeats the text invisibly in the same grid cell. It sizes the textarea and carries the results. */
+.editor { display: grid; overflow: hidden auto; min-width: 0; }
+.split .editor { border-right: 1px solid var(--line); }
+.editor:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+#src, #mirror { grid-area: 1 / 1; min-width: 0; width: 100%; margin: 0; border: 0; padding: 20px 17em 40px 24px; font: inherit; letter-spacing: inherit; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; }
+#src { color: inherit; background: none; resize: none; overflow: hidden; outline: 0; }
+#mirror { position: relative; color: transparent; pointer-events: none; overflow: clip; }
+#mirror > div { min-height: 1.55em; }
+.ghost { position: absolute; margin-left: 12px; white-space: nowrap; color: var(--ink); }
+.ghost span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; }
+.ghost .val { background: var(--pink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#out { overflow: auto; padding: 20px 28px 60px; overflow-wrap: break-word; }
+#out h1, #out h2, #out h3, #out h4 { line-height: 1.2; margin: 1.2em 0 .4em; font-weight: 800; }
+#out h1 { font-size: 32px; font-weight: 900; margin-top: 0; } #out h2 { font-size: 23px; } #out h3, #out h4 { font-size: 19px; }
+#out p, #out ul, #out ol { margin: .6em 0; max-width: 68ch; }
+#out a { color: var(--accent); }
+#out hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+#out blockquote { margin: .8em 0; padding: 10px 16px; background: var(--mint); border-radius: 8px; }
+#out pre, #out code { font-family: inherit; background: var(--lilac); border-radius: 4px; }
+#out code { padding: 1px 5px; } #out pre { padding: 12px 16px; overflow: auto; }
+.defs { display: grid; grid-template-columns: minmax(6em, max-content) minmax(0, 1fr) auto; gap: 2px 16px; background: var(--pink); padding: 8px 16px; border-radius: 8px; margin: 6px 0; }
+.defs > span:nth-child(3n) { text-align: right; }
+.defs > span:nth-child(3n+2) { overflow-wrap: anywhere; }
+.defs.long { content-visibility: auto; contain-intrinsic-size: auto 740px; }
+.val { font-weight: 700; font-variant-numeric: tabular-nums; }
+p .val, li .val, blockquote .val { background: var(--sand); border-radius: 4px; padding: 1px 5px; }
+.err { color: var(--accent); font-weight: 600; }
+.tbl { overflow-x: auto; margin: .8em 0; }
+.tbl table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tbl caption { text-align: left; font-weight: 700; }
+.tbl td, .tbl th { padding: 5px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+.tbl .num { text-align: right; }
+.tbl tr.head th { background: var(--sky); font-weight: 700; }
+.tbl .ref { font-weight: 400; font-size: 13px; padding: 2px 8px; border: 0; background: none; text-align: center; }
+@media (max-width: 760px) { body { height: auto; } main.split { grid-template-columns: 1fr; } #src, #mirror { padding: 16px 8em 40px 16px; } .split .editor { height: 50dvh; border-right: 0; border-bottom: 1px solid var(--line); } #stats { margin-left: 0; } .defs { grid-template-columns: 1fr auto; } .defs > span:nth-child(3n+2) { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>Calcdown</strong>
+  <label>Example <select id="example"></select></label>
+  <label><input type="checkbox" id="preview"> Preview</label>
+  <span id="stats"></span>
+</header>
+<main>
+  <div class="editor">
+    <div id="mirror" aria-hidden="true"></div>
+    <textarea id="src" spellcheck="false" aria-label="Markdown with formulas"></textarea>
+  </div>
+  <section id="out" aria-label="Preview" tabindex="0" hidden></section>
+</main>
+
+<script id="engine">
+'use strict';
+const Calc = (() => {
+  class CalcError extends Error {}
+  const fail = message => { throw new CalcError(message); };
+
+  // ---- Units. A quantity stores its value in base units, plus dimensions and preferred display units.
+  const UNITS = new Map();
+  const unit = (dim, factor, names, plural) => names.split(' ').forEach(n => UNITS.set(n, { dim, factor, name: names.split(' ')[0], plural }));
+  unit('length', 0.001, 'mm'); unit('length', 0.01, 'cm'); unit('length', 1, 'm meter meters'); unit('length', 1000, 'km');
+  unit('length', 0.0254, 'inch inches'); unit('length', 0.3048, 'ft feet'); unit('length', 1609.344, 'mi mile miles');
+  unit('mass', 0.001, 'mg'); unit('mass', 1, 'g gram grams'); unit('mass', 1000, 'kg'); unit('mass', 453.59237, 'lb lbs'); unit('mass', 28.349523125, 'oz');
+  unit('volume', 0.001, 'ml'); unit('volume', 1, 'L l liter liters');
+  unit('time', 0.001, 'ms'); unit('time', 1, 's sec second seconds'); unit('time', 60, 'min minute minutes'); unit('time', 3600, 'h hour hours');
+  unit('time', 86400, 'day days', 'days'); unit('time', 604800, 'week weeks', 'weeks');
+  // Months have no fixed length in days, so they are a separate dimension that only dates can absorb.
+  unit('month', 1, 'month months', 'months'); unit('month', 12, 'year years', 'years');
+  unit('data', 1, 'B'); unit('data', 1e3, 'KB'); unit('data', 1e6, 'MB'); unit('data', 1e9, 'GB'); unit('data', 1e12, 'TB');
+  const SYMBOLS = { '€': 'EUR', '$': 'USD', '£': 'GBP' };
+  const CURRENCIES = new Map([['EUR', '€'], ['USD', '$'], ['GBP', '£'], ['CHF', 'CHF '], ['JPY', 'JPY '], ['SEK', 'SEK '], ['DKK', 'DKK '], ['NOK', 'NOK '], ['PLN', 'PLN ']]);
+  for (const code of CURRENCIES.keys()) unit(code, 1, code);
+
+  const NONE = Object.freeze({});
+  const EMPTY = { t: 'empty' };
+  const num = (v, d = NONE, u = NONE, pct = false) => Number.isFinite(v) ? { t: 'num', v, d, u, pct } : fail('Result is not a finite number');
+  const text = v => ({ t: 'text', v });
+  const bool = v => ({ t: 'bool', v });
+  const date = v => Number.isFinite(v) && Math.abs(v) < 1e8 ? { t: 'date', v } : fail('Date is out of range');
+  const list = v => ({ t: 'list', v });
+  const DAY = 86400000;
+  const isPlain = q => Object.keys(q.d).length === 0;
+  const withUnit = (n, name, power = 1) => { const u = UNITS.get(name); return num(n * u.factor ** power, { [u.dim]: power }, { [u.dim]: name }); };
+
+  function parseDate(s) {
+    const ms = Date.parse(s + 'T00:00:00Z');
+    if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== s) fail(`${s} is not a valid date`);
+    return date(ms / DAY);
+  }
+  function today() { const n = new Date(); return date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / DAY); }
+
+  // ---- Parser
+  const TOKEN = /\s*(?:(\d{4}-\d{2}-\d{2})(?!\d)|(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+)|"([^"]*)"|([\p{L}_][\p{L}\d_]*(?:\.[\p{L}_][\p{L}\d_]*)?(?::[A-Za-z]{1,2}\d+)?)|(==|!=|<>|<=|>=|[-+*\/^%&=<>()\[\],€$£]))/uy;
+  function tokenize(s) {
+    const out = [];
+    let at = 0;
+    const end = s.trimEnd().length;
+    while (at < end) {
+      TOKEN.lastIndex = at;
+      const m = TOKEN.exec(s);
+      if (!m) fail(`Unexpected "${s.slice(at).trim()[0]}"`);
+      at = TOKEN.lastIndex;
+      if (m[1]) out.push({ k: 'date', v: m[1] });
+      else if (m[2]) out.push({ k: 'num', v: +m[2] });
+      else if (m[3] !== undefined) out.push({ k: 'text', v: m[3] });
+      else if (m[4]) out.push({ k: 'id', v: m[4] });
+      else out.push({ k: 'op', v: m[5] });
+    }
+    return out;
+  }
+
+  const PREC = { or: 1, and: 2, '=': 3, '==': 3, '!=': 3, '<>': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '&': 4, to: 5, in: 5, '+': 6, '-': 6, '*': 7, '/': 7, of: 7, '^': 9 };
+  function parse(source) {
+    const tokens = tokenize(source), refs = [];
+    let p = 0;
+    const peek = v => tokens[p] && tokens[p].k !== 'text' && tokens[p].v === v;
+    const accept = v => peek(v) && !!++p;
+    const expect = v => accept(v) || unexpected(`Expected "${v}"`);
+    const unexpected = prefix => {
+      const t = tokens[p];
+      fail(!t ? `${prefix || 'Formula is not finished'}` : t.v === ',' ? 'Unexpected ",". Decimals use a point' : `Unexpected "${t.v}"`);
+    };
+    const integerPower = () => {
+      if (!peek('^') || !tokens[p + 1] || tokens[p + 1].k !== 'num' || !Number.isInteger(tokens[p + 1].v)) return 1;
+      p += 2;
+      return tokens[p - 1].v;
+    };
+    const unitName = () => {
+      const t = tokens[p];
+      const name = t && t.k !== 'text' && (Object.hasOwn(SYMBOLS, t.v) ? SYMBOLS[t.v] : t.v);
+      return UNITS.has(name) ? name : null;
+    };
+    function conversionTarget() {
+      if (accept('%')) return '%';
+      const parts = [];
+      let sign = 1;
+      for (;;) {
+        const name = unitName();
+        if (!name) fail(`Unknown unit "${tokens[p] ? tokens[p].v : ''}"`);
+        p++;
+        parts.push([name, sign * integerPower()]);
+        const next = tokens[p + 1];
+        if ((peek('/') || peek('*')) && next && UNITS.has(next.v)) { sign = peek('/') ? -1 : 1; p++; } else return parts;
+      }
+    }
+    function args(close) {
+      const items = [];
+      if (accept(close)) return items;
+      do items.push(expr(0)); while (accept(','));
+      expect(close);
+      return items;
+    }
+    function primary() {
+      const t = tokens[p++];
+      if (!t) { p--; unexpected(); }
+      if (t.k === 'num') {
+        const next = tokens[p];
+        if (next && next.k === 'id' && UNITS.has(next.v)) { p++; return { k: 'lit', v: withUnit(t.v, next.v, integerPower()) }; }
+        return { k: 'lit', v: num(t.v) };
+      }
+      if (t.k === 'date') return { k: 'lit', v: parseDate(t.v) };
+      if (t.k === 'text') return { k: 'lit', v: text(t.v) };
+      if (Object.hasOwn(SYMBOLS, t.v)) {
+        const n = tokens[p++];
+        if (!n || n.k !== 'num') fail(`Expected an amount after ${t.v}`);
+        return { k: 'lit', v: withUnit(n.v, SYMBOLS[t.v]) };
+      }
+      if (t.v === '(') { const e = expr(0); expect(')'); return e; }
+      if (t.v === '[') return { k: 'list', items: args(']') };
+      if (t.k === 'id' && !Object.hasOwn(PREC, t.v)) {
+        if (t.v === 'true' || t.v === 'false') return { k: 'lit', v: bool(t.v === 'true') };
+        if (accept('(')) {
+          const name = t.v.toUpperCase();
+          if (!FUNCTIONS.has(name)) fail(`Unknown function ${t.v}`);
+          return { k: 'call', name, args: args(')') };
+        }
+        const ref = { k: 'ref', name: t.v };
+        refs.push(ref);
+        return ref;
+      }
+      p--;
+      unexpected();
+    }
+    function unary() {
+      if (accept('-')) return { k: 'neg', a: expr(8) };
+      if (accept('+')) return expr(8);
+      if (accept('not')) return { k: 'not', a: expr(3) };
+      let e = primary();
+      while (accept('%')) e = { k: 'pct', a: e };
+      return e;
+    }
+    function expr(min) {
+      let left = unary();
+      for (;;) {
+        const t = tokens[p];
+        const prec = t && (t.k === 'op' || t.k === 'id') && Object.hasOwn(PREC, t.v) ? PREC[t.v] : 0;
+        if (prec <= min) return left;
+        p++;
+        if (prec === 5) left = { k: 'to', a: left, target: conversionTarget() };
+        else left = { k: 'bin', op: t.v, a: left, b: expr(t.v === '^' ? prec - 1 : prec) };
+      }
+    }
+    const ast = expr(0);
+    if (p < tokens.length) unexpected();
+    return { ast, refs };
+  }
+
+  const cache = new Map();
+  function parseCached(source) {
+    let hit = cache.get(source);
+    if (!hit) {
+      try { hit = parse(source); } catch (e) { hit = { error: describe(e), refs: [] }; }
+      if (cache.size > 100000) cache.clear();
+      cache.set(source, hit);
+    }
+    return hit;
+  }
+  const describe = e => e instanceof CalcError ? e.message : e instanceof RangeError ? 'Formula is nested too deeply' : 'Could not calculate this';
+
+  // ---- Arithmetic
+  const sameDims = (a, b) => { const x = Object.keys(a.d); return x.length === Object.keys(b.d).length && x.every(k => a.d[k] === b.d[k]); };
+  const unitLabel = q => q.pct ? '%' : isPlain(q) ? 'a plain number' : suffix(q, 1, true);
+  const TYPE = { text: 'text', bool: 'true/false', date: 'a date', list: 'a list', empty: 'an empty cell' };
+  const label = v => v.t === 'num' ? unitLabel(v) : TYPE[v.t];
+
+  // Doubles hold 15 reliable decimal digits. Rounding sums to that precision removes binary noise (0.1 + 0.2 = 0.3).
+  function tidySum(a, b) {
+    const r = a + b, size = Math.max(Math.abs(a), Math.abs(b));
+    if (size === 0 || !Number.isFinite(r) || Number.isInteger(r)) return r;
+    return +r.toFixed(Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(size)))));
+  }
+  const tidy = x => +x.toPrecision(14);
+  const wholeNumber = x => { const r = tidy(x); return Number.isInteger(r) ? r : fail('Expected a whole number'); };
+
+  function addMonths(days, months) {
+    const d = new Date(days * DAY), day = d.getUTCDate();
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + wholeNumber(months));
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+    return date(d.getTime() / DAY);
+  }
+  function add(a, b, sign) {
+    if (a.t === 'date' && b.t === 'date' && sign < 0) return num((a.v - b.v) * 86400, { time: 1 }, { time: 'day' });
+    if (sign > 0 && b.t === 'date' && a.t === 'num') [a, b] = [b, a];
+    if (a.t === 'date' && b.t === 'num') {
+      if (b.d.month === 1 && Object.keys(b.d).length === 1) return addMonths(a.v, sign * b.v);
+      if (b.d.time === 1 && Object.keys(b.d).length === 1) return date(a.v + sign * b.v / 86400);
+      fail('Add a duration to a date, such as 3 days or 2 months');
+    }
+    if (a.t !== 'num' || b.t !== 'num') fail(`Can't ${sign > 0 ? 'add' : 'subtract'} ${label(a)} and ${label(b)}${a.t === 'text' || b.t === 'text' ? '. Join text with &' : ''}`);
+    if (b.pct && !a.pct) return num(a.v * (1 + sign * b.v), a.d, a.u);
+    if (!sameDims(a, b)) fail(`Can't combine ${label(a)} and ${label(b)}`);
+    return num(tidySum(a.v, sign * b.v), a.d, a.u, a.pct && b.pct);
+  }
+  function multiply(a, b, sign) {
+    if (a.t !== 'num' || b.t !== 'num') fail(`Can't ${sign > 0 ? 'multiply' : 'divide'} ${label(a)} and ${label(b)}`);
+    if (sign < 0 && b.v === 0) fail('Division by zero');
+    const v = sign > 0 ? a.v * b.v : a.v / b.v;
+    if (isPlain(b)) return num(v, a.d, a.u, sign < 0 && a.pct && !b.pct);
+    const d = { ...a.d };
+    for (const k in b.d) { d[k] = (d[k] || 0) + sign * b.d[k]; if (!d[k]) delete d[k]; }
+    return num(v, d, { ...b.u, ...a.u });
+  }
+  function power(a, b) {
+    if (a.t !== 'num' || b.t !== 'num' || !isPlain(b)) fail('Powers need plain numbers');
+    const d = {};
+    for (const k in a.d) { const n = a.d[k] * b.v; if (!Number.isInteger(n)) fail('That power gives an impossible unit'); if (n) d[k] = n; }
+    return num(a.v ** b.v, d, a.u);
+  }
+  function compare(a, b) {
+    if (a.t === 'empty' && b.t === 'text') a = text('');
+    if (b.t === 'empty' && a.t === 'text') b = text('');
+    if (a.t !== b.t) fail(`Can't compare ${label(a)} with ${label(b)}`);
+    if (a.t === 'empty') return 0;
+    if (a.t === 'list') fail("Can't compare lists");
+    if (a.t === 'num') {
+      if (!sameDims(a, b)) fail(`Can't compare ${label(a)} with ${label(b)}`);
+      if (Math.abs(a.v - b.v) <= 1e-13 * Math.max(Math.abs(a.v), Math.abs(b.v))) return 0;
+    }
+    return a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+  }
+  const equal = (a, b) => a.t === b.t && (a.t !== 'num' || sameDims(a, b)) && compare(a, b) === 0;
+  const truth = v => v.t === 'bool' ? v.v : fail(`Expected true or false, got ${label(v)}`);
+
+  function binary(op, a, b) {
+    if (a.t === 'list' || b.t === 'list') {
+      const n = a.t === 'list' ? a.v.length : b.v.length;
+      if (a.t === 'list' && b.t === 'list' && b.v.length !== n) fail('Lists have different lengths');
+      return list(Array.from({ length: n }, (_, i) => binary(op, a.t === 'list' ? a.v[i] : a, b.t === 'list' ? b.v[i] : b)));
+    }
+    if (op === '&') return text(format(a) + format(b));
+    const blank = (x, other) => x.t !== 'empty' ? x : other.t === 'num' && '+-=<>!'.includes(op[0]) ? num(0, other.d, other.u, other.pct) : other.t === 'num' ? num(0) : x;
+    [a, b] = [blank(a, b), blank(b, a)];
+    if (a.t === 'empty' && b.t === 'empty' && '+-*/^'.includes(op)) a = b = num(0);
+    switch (op) {
+      case '+': return add(a, b, 1);
+      case '-': return add(a, b, -1);
+      case '*': case 'of': return multiply(a, b, 1);
+      case '/': return multiply(a, b, -1);
+      case '^': return power(a, b);
+      case '=': case '==': return bool(equal(a, b));
+      case '!=': case '<>': return bool(!equal(a, b));
+      case '<': return bool(compare(a, b) < 0);
+      case '<=': return bool(compare(a, b) <= 0);
+      case '>': return bool(compare(a, b) > 0);
+      case '>=': return bool(compare(a, b) >= 0);
+    }
+  }
+  function convert(v, target) {
+    if (v.t === 'list') return list(v.v.map(x => convert(x, target)));
+    if (v.t !== 'num') fail(`Can't convert ${label(v)}`);
+    if (target === '%') return isPlain(v) ? num(v.v, NONE, NONE, true) : fail(`Can't convert ${label(v)} to %`);
+    const d = {}, u = {};
+    for (const [name, p] of target) { const { dim } = UNITS.get(name); d[dim] = (d[dim] || 0) + p; u[dim] = name; }
+    if (!sameDims(v, { d })) fail(`Can't convert ${label(v)} to ${unitLabel({ d, u })}`);
+    return num(v.v, d, u);
+  }
+
+  // ---- Functions
+  const flat = args => args.flatMap(a => a.t === 'list' ? flat(a.v) : [a]);
+  const numbers = args => flat(args).filter(v => v.t === 'num');
+  const sum = values => values.length ? values.reduce((a, b) => add(a, b, 1)) : num(0);
+  const need = (values, name) => values.length ? values : fail(`${name} needs at least one number`);
+  const sorted = values => [...values].sort(compare);
+  const asNum = v => v && v.t === 'num' ? v : fail('Expected a number');
+  const asDate = v => v && v.t === 'date' ? v : fail('Expected a date');
+  const asList = v => v && v.t === 'list' ? v.v : fail('Expected a list');
+  const average = v => multiply(sum(v), num(v.length), -1);
+  const extreme = (name, pick) => a => { const v = flat(a).filter(x => x.t === 'num' || x.t === 'date'); return need(v, name).reduce((x, y) => pick(compare(y, x)) ? y : x); };
+  function rounder(fn) {
+    return ([a, digits]) => {
+      const q = asNum(a), n = digits ? asNum(digits).v : 0, f = scale(q) / (q.pct ? 100 : 1), k = 10 ** n;
+      return num(fn(tidy(q.v / f * k)) / k * f, q.d, q.u, q.pct);
+    };
+  }
+  const datePart = fn => ([d]) => { const x = fn(new Date(asDate(d).v * DAY)); return typeof x === 'string' ? text(x) : num(x); };
+  const matching = (range, wanted) => asList(range).map((v, i) => equal(v, wanted) ? i : -1).filter(i => i >= 0);
+  const FUNCTIONS = new Map(Object.entries({
+    SUM: a => sum(numbers(a)),
+    AVG: a => average(need(numbers(a), 'AVG')),
+    AVERAGE: a => average(need(numbers(a), 'AVERAGE')),
+    MEDIAN: a => { const v = sorted(need(numbers(a), 'MEDIAN')), m = v.length >> 1; return v.length % 2 ? v[m] : average([v[m - 1], v[m]]); },
+    MIN: extreme('MIN', c => c < 0),
+    MAX: extreme('MAX', c => c > 0),
+    COUNT: a => num(flat(a).filter(v => v.t !== 'empty').length),
+    COUNTIF: ([r, w]) => num(matching(r, w).length),
+    SUMIF: ([r, w, s]) => { const v = asList(s); return sum(numbers(matching(r, w).map(i => v[i] || EMPTY))); },
+    ROUND: rounder(x => Math.sign(x) * Math.round(Math.abs(x))),
+    FLOOR: rounder(Math.floor),
+    CEIL: rounder(Math.ceil),
+    ABS: ([a]) => { const q = asNum(a); return num(Math.abs(q.v), q.d, q.u, q.pct); },
+    SQRT: ([a]) => asNum(a).v < 0 ? fail('No square root of a negative number') : power(a, num(0.5)),
+    MOD: ([a, b]) => { asNum(a); asNum(b); if (!sameDims(a, b)) fail('MOD needs matching units'); if (!b.v) fail('Division by zero'); return num(tidy(a.v - b.v * Math.floor(tidy(a.v / b.v))), a.d, a.u); },
+    LEN: ([a]) => num(a.t === 'list' ? a.v.length : format(a).length),
+    UPPER: ([a]) => text(format(a).toUpperCase()),
+    LOWER: ([a]) => text(format(a).toLowerCase()),
+    JOIN: ([a, s]) => text(asList(a).map(format).join(s ? format(s) : ', ')),
+    SORT: ([a]) => list(sorted(asList(a))),
+    UNIQUE: ([a]) => { const out = []; for (const v of asList(a)) if (!out.some(o => equal(o, v))) out.push(v); return list(out); },
+    ITEM: ([a, i]) => asList(a)[wholeNumber(asNum(i).v) - 1] || fail('No item at that position'),
+    TODAY: () => today(),
+    YEAR: datePart(d => d.getUTCFullYear()),
+    MONTH: datePart(d => d.getUTCMonth() + 1),
+    DAY: datePart(d => d.getUTCDate()),
+    WEEKDAY: datePart(d => d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })),
+    WORKDAYS: ([a, b]) => {
+      const from = Math.floor(asDate(a).v), total = Math.floor(asDate(b).v) - from + 1;
+      if (total < 0) fail('WORKDAYS needs the earliest date first');
+      let n = Math.floor(total / 7) * 5;
+      for (let i = 0; i < total % 7; i++) if (![0, 6].includes(new Date((from + i) * DAY).getUTCDay())) n++;
+      return num(n);
+    },
+    IF: null,
+  }));
+  const ARITY = { SUMIF: 3, COUNTIF: 2, ROUND: 1, FLOOR: 1, CEIL: 1, ABS: 1, SQRT: 1, MOD: 2, LEN: 1, UPPER: 1, LOWER: 1, JOIN: 1, SORT: 1, UNIQUE: 1, ITEM: 2, YEAR: 1, MONTH: 1, DAY: 1, WEEKDAY: 1, WORKDAYS: 2, IF: 3 };
+
+  // ---- Formatting
+  const FORMAT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
+  const MONEY = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const PERCENT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+  const plainNumber = x => { const t = tidy(x), a = Math.abs(t); return a !== 0 && (a < 1e-4 || a >= 1e15) ? String(+t.toPrecision(6)) : FORMAT.format(t); };
+  const scale = q => Object.keys(q.d).reduce((f, k) => f * UNITS.get(q.u[k]).factor ** q.d[k], 1);
+  const superscript = n => n === 1 ? '' : [...String(n)].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('');
+  function suffix(q, amount, includeCurrency) {
+    const top = [], bottom = [];
+    for (const k in q.d) {
+      const p = q.d[k], u = UNITS.get(q.u[k]);
+      if (!includeCurrency && p === 1 && CURRENCIES.has(k)) continue;
+      (p > 0 ? top : bottom).push((u.plural && p > 0 && Math.abs(amount) !== 1 ? u.plural : u.name) + superscript(Math.abs(p)));
+    }
+    return top.join('·') + (bottom.length ? (top.length || !includeCurrency ? '/' : '1/') + bottom.join('/') : '');
+  }
+  function format(v) {
+    switch (v.t) {
+      case 'empty': return '';
+      case 'text': return v.v;
+      case 'bool': return String(v.v);
+      case 'list': return '[' + v.v.map(format).join(', ') + ']';
+      case 'date': {
+        const d = new Date(Math.round(v.v * 86400) * 1000), iso = d.toISOString();
+        return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]} ${iso.slice(0, iso.indexOf('T'))}${Number.isInteger(v.v) ? '' : ' ' + iso.slice(iso.indexOf('T') + 1, -8)}`;
+      }
+    }
+    if (v.pct) return PERCENT.format(tidy(v.v * 100)) + '%';
+    if (isPlain(v)) return plainNumber(v.v);
+    const amount = tidy(v.v / scale(v)), currency = Object.keys(v.d).find(k => v.d[k] === 1 && CURRENCIES.has(k));
+    const tail = suffix(v, amount, false);
+    if (currency) return (amount < 0 ? '-' : '') + CURRENCIES.get(currency) + MONEY.format(Math.abs(amount)) + (tail && tail[0] !== '/' ? ' ' : '') + tail;
+    return plainNumber(amount) + (tail[0] === '/' ? '' : ' ') + tail;
+  }
+
+  // ---- Document
+  const LITERAL = /^(-)?\s*([€$£])?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(%|[A-Za-z]+)?$/;
+  function literal(s) {
+    if (s === '') return EMPTY;
+    if (s === 'true' || s === 'false') return bool(s === 'true');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return parseDate(s);
+    if (/^-?\s*[€$£]?\s*\d+,\d{1,2}$/.test(s)) fail(`Use a point for decimals: ${s.replace(',', '.')}`);
+    const m = LITERAL.exec(s);
+    if (!m || (m[2] && m[5]) || (m[5] && m[5] !== '%' && !UNITS.has(m[5]))) return text(s);
+    const n = (m[1] ? -1 : 1) * +(m[3].replaceAll(',', '') + (m[4] || ''));
+    if (m[5] === '%') return num(n / 100, NONE, NONE, true);
+    return m[2] ? withUnit(n, SYMBOLS[m[2]]) : m[5] ? withUnit(n, m[5]) : num(n);
+  }
+  const slug = s => s.toLowerCase().replace(/[^\p{L}\d]+/gu, '_').replace(/^_|_$/g, '');
+  const columnIndex = s => [...s.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+  const columnName = i => (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26);
+  const formulaNode = (source, label, table, line) => ({ source, label, table, line, state: 0, value: null, error: null, circular: false });
+  function cellNode(raw, label, table, line) {
+    if (raw[0] === '=' && raw.length > 1) return formulaNode(raw.slice(1), label, table, line);
+    const node = { raw, label, table, line, state: 2, value: null, error: null };
+    try { node.value = literal(raw); } catch (e) { node.error = describe(e); }
+    return node;
+  }
+  function splitRow(line) {
+    const cells = line.trim().replace(/^\|/, '').replace(/\\\|/g, '\u0001').replace(/\|$/, '').split('|');
+    return cells.map(c => c.trim().replaceAll('\u0001', '|'));
+  }
+
+  const DEFINITION = /^\s*([\p{L}_][\p{L}\d_]*)\s*=(?!=)\s*(.*)$/u;
+  const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+  const TABLE_NAME = /^\s*\[([\p{L}_][\p{L}\d_]*)\]\s*$/u;
+  const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  const isTable = (lines, i) => i + 1 < lines.length && lines[i].includes('|') && lines[i + 1].includes('-') && lines[i + 1].includes('|') && SEPARATOR.test(lines[i + 1]);
+  const startsBlock = (lines, i) => /^(\s*$|#{1,6}\s|```|>|\s*(-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i]) || DEFINITION.test(lines[i]) || LIST_ITEM.test(lines[i]) || isTable(lines, i) || (TABLE_NAME.test(lines[i]) && isTable(lines, i + 1));
+
+  function parseDocument(source) {
+    const lines = source.replace(/\r\n?/g, '\n').replace(/[\u0000\u0001]/g, '').split('\n');
+    const doc = { blocks: [], vars: new Map(), tables: new Map(), nodes: [] };
+    let i = 0, tableCount = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      let m;
+      if (!line.trim()) { i++; continue; }
+      if (line.startsWith('```')) {
+        const body = [];
+        for (i++; i < lines.length && !lines[i].startsWith('```'); i++) body.push(lines[i]);
+        i++;
+        doc.blocks.push({ k: 'code', text: body.join('\n') });
+      } else if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
+        doc.blocks.push({ k: 'heading', level: m[1].length, text: m[2], line: i + 1 }); i++;
+      } else if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+        doc.blocks.push({ k: 'rule' }); i++;
+      } else if (isTable(lines, i) || (TABLE_NAME.test(line) && isTable(lines, i + 1))) {
+        tableCount++;
+        let name = `T${tableCount}`, problem = null;
+        if ((m = !isTable(lines, i) && TABLE_NAME.exec(line))) {
+          if (doc.tables.has(m[1].toLowerCase())) problem = `Table name "${m[1]}" is already used`; else name = m[1];
+          i++;
+        }
+        const table = { name, rows: [], columns: new Map() };
+        const addRow = (l, line) => { const r = table.rows.length + 1; table.rows.push(splitRow(l).map((c, j) => cellNode(c, `${name}.${columnName(j)}${r}`, table, line))); };
+        addRow(lines[i], i + 1);
+        table.rows[0].forEach((c, j) => { const s = slug(c.raw || ''); if (s && !table.columns.has(s)) table.columns.set(s, j); });
+        for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) addRow(lines[i], i + 1);
+        for (const row of table.rows) for (const c of row) if (c.source || c.error) doc.nodes.push(c);
+        doc.tables.set(name.toLowerCase(), table);
+        doc.blocks.push({ k: 'table', table, problem });
+      } else if (DEFINITION.test(line)) {
+        let items = [];
+        for (; i < lines.length && (m = DEFINITION.exec(lines[i])); i++) {
+          const node = formulaNode(m[2], m[1], null, i + 1);
+          if (Object.hasOwn(PREC, m[1]) || ['true', 'false', 'not', 'today'].includes(m[1])) { node.state = 2; node.error = `"${m[1]}" is a reserved word`; }
+          else if (doc.vars.has(m[1])) { node.state = 2; node.error = `"${m[1]}" is already defined on line ${doc.vars.get(m[1]).line}`; }
+          else doc.vars.set(m[1], node);
+          doc.nodes.push(node);
+          items.push(node);
+          // Small chunks keep DOM updates small in documents with thousands of formulas.
+          if (items.length === 25) { doc.blocks.push({ k: 'defs', items }); items = []; }
+        }
+        if (items.length) doc.blocks.push({ k: 'defs', items });
+      } else if (line.startsWith('>')) {
+        const body = [], first = i + 1;
+        for (; i < lines.length && lines[i].startsWith('>'); i++) body.push(lines[i].replace(/^>\s?/, ''));
+        doc.blocks.push({ k: 'quote', text: body.join('\n'), line: first });
+      } else if (LIST_ITEM.test(line)) {
+        const items = [], first = LIST_ITEM.exec(line)[2];
+        for (; i < lines.length && (m = LIST_ITEM.exec(lines[i])); i++) items.push({ indent: Math.floor(m[1].replaceAll('\t', '  ').length / 2), text: m[3], line: i + 1 });
+        doc.blocks.push({ k: 'list', ordered: /\d/.test(first), start: parseInt(first, 10), items });
+      } else {
+        const body = [line], first = i + 1;
+        for (i++; i < lines.length && !startsBlock(lines, i); i++) body.push(lines[i]);
+        doc.blocks.push({ k: 'paragraph', text: body.join('\n'), line: first });
+      }
+    }
+    return doc;
+  }
+
+  // ---- Evaluation
+  const CELL = /^([A-Za-z]{1,2})(\d+)$/;
+  function cellAt(table, name) {
+    const m = CELL.exec(name);
+    if (!m) return null;
+    const row = table.rows[m[2] - 1], c = columnIndex(m[1]);
+    return row && c < table.rows[0].length ? row[c] || { state: 2, value: EMPTY } : null;
+  }
+  function resolve(doc, name, table) {
+    const [path, to] = name.split(':'), dot = path.indexOf('.');
+    let key = path;
+    if (dot > 0) {
+      table = doc.tables.get(path.slice(0, dot).toLowerCase()) || fail(`Unknown table "${path.slice(0, dot)}"`);
+      key = path.slice(dot + 1);
+    }
+    if (to) {
+      if (!table) fail(`Put a table name before the range, such as T1.${name}`);
+      const a = CELL.exec(key), b = CELL.exec(to);
+      if (!a || !cellAt(table, key) || !cellAt(table, to)) fail(`${name} is outside the table`);
+      const [r1, r2] = [+a[2], +b[2]].sort((x, y) => x - y), [c1, c2] = [columnIndex(a[1]), columnIndex(b[1])].sort((x, y) => x - y);
+      const nodes = [];
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) nodes.push(table.rows[r - 1][c] || { state: 2, value: EMPTY });
+      return { nodes };
+    }
+    const cell = table && cellAt(table, key);
+    if (cell) return { node: cell };
+    if (dot > 0) {
+      const c = table.columns.get(slug(key));
+      if (c === undefined) fail(`Table "${table.name}" has no cell or column "${key}"`);
+      return { nodes: table.rows.slice(1).map(r => r[c] || { state: 2, value: EMPTY }) };
+    }
+    if (doc.vars.has(key)) return { node: doc.vars.get(key) };
+    if (key === 'today') return { value: today() };
+    if (UNITS.has(key)) return { value: withUnit(1, key) };
+    fail(CELL.test(key) ? `${key} is not a cell here. From outside a table, use T1.${key}` : `Unknown name "${key}". Text needs "quotes"`);
+  }
+  const read = node => node.error ? fail(node.label ? `Depends on ${node.label}, which has an error` : node.error) : node.value;
+
+  function evaluate(e, doc, table) {
+    switch (e.k) {
+      case 'lit': return e.v;
+      case 'ref': { const r = resolve(doc, e.name, table); return r.node ? read(r.node) : r.nodes ? list(r.nodes.map(read)) : r.value; }
+      case 'list': return list(e.items.map(x => evaluate(x, doc, table)));
+      case 'neg': return binary('*', evaluate(e.a, doc, table), num(-1));
+      case 'not': return bool(!truth(evaluate(e.a, doc, table)));
+      case 'pct': { const q = asNum(evaluate(e.a, doc, table)); return isPlain(q) ? num(q.v / 100, NONE, NONE, true) : fail('A percentage needs a plain number'); }
+      case 'to': return convert(evaluate(e.a, doc, table), e.target);
+      case 'bin':
+        if (e.op === 'and') return bool(truth(evaluate(e.a, doc, table)) && truth(evaluate(e.b, doc, table)));
+        if (e.op === 'or') return bool(truth(evaluate(e.a, doc, table)) || truth(evaluate(e.b, doc, table)));
+        return binary(e.op, evaluate(e.a, doc, table), evaluate(e.b, doc, table));
+      case 'call':
+        if (e.args.length < (ARITY[e.name] || 0)) fail(`${e.name} needs ${ARITY[e.name]} argument${ARITY[e.name] > 1 ? 's' : ''}`);
+        if (e.name === 'IF') return evaluate(truth(evaluate(e.args[0], doc, table)) ? e.args[1] : e.args[2], doc, table);
+        return FUNCTIONS.get(e.name)(e.args.map(a => evaluate(a, doc, table)));
+    }
+  }
+  function dependencies(doc, node) {
+    const out = [];
+    for (const ref of parseCached(node.source).refs) {
+      try { const r = resolve(doc, ref.name, node.table); if (r.node) out.push(r.node); else if (r.nodes) out.push(...r.nodes); } catch { /* reported when the formula is evaluated */ }
+    }
+    return out;
+  }
+  // Depth-first walk over the dependency graph. The explicit stack allows chains of any length.
+  function calculate(doc, root) {
+    const stack = root.state === 0 ? [root] : [];
+    while (stack.length) {
+      const node = stack[stack.length - 1];
+      if (node.state === 0) { node.state = 1; node.deps = dependencies(doc, node); node.next = 0; }
+      if (node.next < node.deps.length) {
+        const dep = node.deps[node.next++];
+        if (dep.state === 0) stack.push(dep);
+        else if (dep.state === 1) for (let i = stack.indexOf(dep); i < stack.length; i++) stack[i].circular = true;
+        continue;
+      }
+      try {
+        if (node.circular) fail('Circular reference');
+        const parsed = parseCached(node.source);
+        if (parsed.error) fail(parsed.error);
+        node.value = evaluate(parsed.ast, doc, node.table);
+      } catch (e) { node.error = describe(e); }
+      node.state = 2;
+      stack.pop();
+    }
+    return root;
+  }
+
+  // ---- HTML. All document text is escaped; only the tags below are ever produced.
+  const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const esc = s => s.replace(/[&<>"']/g, c => ESCAPES[c]);
+  const show = node => node.error ? `<span class="err">⚠ ${esc(node.error)}</span>` : `<span class="val">${esc(format(node.value))}</span>`;
+  function inline(source, doc, line, table) {
+    const kept = [];
+    const keep = html => `\u0000${kept.push(html) - 1}\u0000`;
+    let s = source.replace(/`([^`]+)`|\{\{(.+?)\}\}/g, (_, code, formula, at) => {
+      if (code !== undefined) return keep(`<code>${esc(code)}</code>`);
+      const node = calculate(doc, formulaNode(formula, '', table, line + source.slice(0, at).split('\n').length - 1));
+      doc.nodes.push(node);
+      return keep(show(node));
+    });
+    s = esc(s)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, label, url) => /^(https?:|mailto:|#)/i.test(url) ? `${keep(`<a href="${url}" rel="noopener noreferrer">`)}${label}</a>` : all)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^\w*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/~~(.+?)~~/g, '<s>$1</s>')
+      .replace(/\n/g, '<br>');
+    return s.replace(/\u0000(\d+)\u0000/g, (_, n) => kept[n]);
+  }
+  function renderCell(node, doc, tag) {
+    if (!node) return `<${tag}></${tag}>`;
+    const v = node.value, numeric = v && (v.t === 'num' || v.t === 'date');
+    const money = v && v.t === 'num' && Object.keys(v.d).some(k => CURRENCIES.has(k));
+    const body = node.source || node.error ? show(node) : v.t === 'date' || money ? esc(format(v)) : inline(node.raw, doc, node.line, node.table);
+    return `<${tag}${numeric ? ' class="num"' : ''}>${body}</${tag}>`;
+  }
+  function renderBlock(b, doc) {
+    switch (b.k) {
+      case 'code': return `<pre>${esc(b.text)}</pre>`;
+      case 'heading': return `<h${b.level}>${inline(b.text, doc, b.line)}</h${b.level}>`;
+      case 'rule': return '<hr>';
+      case 'paragraph': return `<p>${inline(b.text, doc, b.line)}</p>`;
+      case 'quote': return `<blockquote>${inline(b.text, doc, b.line)}</blockquote>`;
+      case 'list': {
+        const tag = b.ordered ? 'ol' : 'ul';
+        return `<${tag}${b.ordered ? ` start="${b.start}"` : ''}>${b.items.map(x => `<li${x.indent ? ` style="margin-left:${Math.min(x.indent, 6) * 1.5}em"` : ''}>${inline(x.text.replace(/^\[( |x)\] /i, (_, c) => c === ' ' ? '☐ ' : '☑ '), doc, x.line)}</li>`).join('')}</${tag}>`;
+      }
+      case 'defs': return `<div class="defs${b.items.length === 25 ? ' long' : ''}">${b.items.map(n => `<span>${esc(n.label)}</span><span>${esc(n.source)}</span><span>${show(n)}</span>`).join('')}</div>`;
+      case 'table': {
+        const { rows, name } = b.table, width = rows[0].length;
+        const cells = (row, tag) => Array.from({ length: width }, (_, i) => renderCell(row[i], doc, tag)).join('');
+        return `<div class="tbl"><table><caption>${b.problem ? `<span class="err">⚠ ${esc(b.problem)}</span> ` : ''}${esc(name)}</caption><tr><td class="ref"></td>${rows[0].map((_, i) => `<td class="ref">${columnName(i)}</td>`).join('')}</tr>${rows.map((r, i) => `<tr${i ? '' : ' class="head"'}><td class="ref">${i + 1}</td>${cells(r, i ? 'td' : 'th')}</tr>`).join('')}</table></div>`;
+      }
+    }
+  }
+
+  // Results per source line, for display inside the editor. Plain inputs such as `people = 4` are not repeated.
+  function lineResults(doc) {
+    const out = new Map();
+    for (const node of doc.nodes) {
+      const { ast } = node.source ? parseCached(node.source) : {};
+      if (!node.error && (ast.k === 'lit' || format(node.value) === node.source.trim())) continue;
+      out.set(node.line, (out.get(node.line) || '') + show(node));
+    }
+    return out;
+  }
+
+  function run(source) {
+    const doc = parseDocument(source);
+    for (const node of doc.nodes) calculate(doc, node);
+    const html = doc.blocks.map(b => renderBlock(b, doc));
+    return { html, results: lineResults(doc), formulas: doc.nodes.filter(n => n.source).length, errors: doc.nodes.filter(n => n.error).length, doc };
+  }
+  function evaluateText(formula, source = '') {
+    const doc = parseDocument(source), node = calculate(doc, formulaNode(formula, '', null));
+    return node.error ? `⚠ ${node.error}` : format(node.value);
+  }
+  return { run, evaluateText, esc };
+})();
+</script>
+
+<script>
+'use strict';
+const EXAMPLES = {
+  'Tour of everything': `# Weekend in Antwerp
+
+Change any number. Results appear on the same line as you type.
+
+people = 4
+nights = 2
+budget = €900
+
+[costs]
+| Item       | Category | Price   | Count              | Total   |
+|------------|----------|---------|--------------------|---------|
+| Hotel room | stay     | €118.50 | =people / 2 * nights | =C2 * D2 |
+| Train      | travel   | €34.20  | =people            | =C3 * D3 |
+| Dinner     | food     | €41     | =people * nights   | =C4 * D4 |
+| Museum     | fun      | €12     | =people            | =C5 * D5 |
+
+total = SUM(costs.Total)
+per_person = total / people
+left = budget - total
+
+The trip costs {{ total }}, so **{{ per_person }}** each. Food takes {{ SUMIF(costs.Category, "food", costs.Total) / total to % }} of it.
+
+> {{ IF(left >= 0 EUR, "Within budget, " & left & " to spare", "Over budget by " & ABS(left)) }}
+
+## Dates
+
+departure = 2027-04-16
+back = departure + nights * 1 day
+
+- Leaving on a {{ WEEKDAY(departure) }}, back on {{ back }}
+- Final payment due {{ departure - 1 month }}
+
+## Units and rates
+
+distance = 195 km
+speed = 90 km/h
+travel_time = distance / speed to min
+fuel = distance * 6.4 L / 100 km
+
+That is {{ distance to mi }} and {{ ROUND(travel_time) }} of driving.
+
+## Percentages, text and lists
+
+ex_vat = €250
+with_vat = ex_vat + 21%
+scores = [7, 8.5, 6, 9]
+
+- Average score {{ AVG(scores) }}, sorted {{ SORT(scores) }}
+- Doubled {{ scores * 2 }}
+- No rounding noise: \`0.1 + 0.2\` gives {{ 0.1 + 0.2 }}
+`,
+  'Project planning': `# Project planning
+
+rate = 85 EUR/h
+start = 2027-01-11
+buffer = 15%
+
+[tasks]
+| Task     | Estimate | Cost       |
+|----------|----------|------------|
+| Design   | 24 h     | =B2 * rate |
+| Build    | 80 h     | =B3 * rate |
+| Testing  | 20 h     | =B4 * rate |
+
+hours = SUM(tasks.Estimate) + buffer
+cost = hours * rate
+working_days = CEIL(hours / 8 h)
+finish = start + CEIL(working_days / 5) * 1 week - 3 days
+
+With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
+Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
+`,
+  '1,000 formulas': stress(1000),
+  '10,000 formulas': stress(10000),
+};
+function stress(n) {
+  const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];
+  for (let i = 1; i < n; i++) lines.push(`v${i} = (v${i - 1} + ${i} * 2) / 1.5 - v${i >> 1} / 3`);
+  return lines.join('\n');
+}
+
+const src = document.getElementById('src'), out = document.getElementById('out'), stats = document.getElementById('stats'), example = document.getElementById('example'), preview = document.getElementById('preview');
+const STORE = 'calcdown';
+
+// Keeps one <div> per HTML string in the container and only touches the ones that changed.
+function painter(container) {
+  let shown = [];
+  return next => {
+    if (next.length === shown.length) {
+      next.forEach((html, i) => { if (html !== shown[i]) container.children[i].innerHTML = html; });
+    } else {
+      let head = 0, tail = 0;
+      const shortest = Math.min(next.length, shown.length);
+      while (head < shortest && next[head] === shown[head]) head++;
+      while (tail < shortest - head && next[next.length - 1 - tail] === shown[shown.length - 1 - tail]) tail++;
+      for (let i = shown.length - tail - 1; i >= head; i--) container.children[i].remove();
+      const template = document.createElement('template');
+      template.innerHTML = next.slice(head, next.length - tail).map(html => `<div>${html}</div>`).join('');
+      container.insertBefore(template.content, container.children[head] || null);
+    }
+    shown = next;
+  };
+}
+const paintPreview = painter(out), paintMirror = painter(document.getElementById('mirror'));
+function update() {
+  const start = performance.now();
+  const result = Calc.run(src.value);
+  const calculated = performance.now();
+  paintMirror(src.value.split('\n').map((line, i) => {
+    const found = result.results.get(i + 1);
+    return Calc.esc(line) + (found ? `<span class="ghost">${found}</span>` : '');
+  }));
+  if (preview.checked) paintPreview(result.html);
+  const done = performance.now();
+  stats.textContent = `${result.formulas.toLocaleString('en-US')} formulas · ${result.errors} errors · calculate ${(calculated - start).toFixed(1)} ms · update page ${(done - calculated).toFixed(1)} ms`;
+}
+function togglePreview() {
+  out.hidden = !preview.checked;
+  out.parentElement.classList.toggle('split', preview.checked);
+}
+let saving;
+function save() { clearTimeout(saving); saving = setTimeout(() => { try { localStorage.setItem(STORE, src.value); } catch { /* storage is optional */ } }, 300); }
+
+for (const name in EXAMPLES) example.add(new Option(name, name));
+let stored = null;
+try { stored = localStorage.getItem(STORE); } catch { /* storage is optional */ }
+let loaded = example.value;
+if (stored !== null) {
+  const match = Object.keys(EXAMPLES).find(name => EXAMPLES[name] === stored);
+  if (match) example.value = loaded = match;
+}
+src.value = stored ?? EXAMPLES[loaded];
+example.addEventListener('change', () => {
+  if (src.value !== EXAMPLES[loaded] && !confirm('Replace your current document with this example?')) { example.value = loaded; return; }
+  loaded = example.value;
+  src.value = EXAMPLES[loaded];
+  src.parentElement.scrollTop = out.scrollTop = 0;
+  update();
+  save();
+});
+src.addEventListener('input', () => { update(); save(); });
+preview.addEventListener('change', () => {
+  togglePreview();
+  update();
+  try { localStorage.setItem(STORE + '-preview', preview.checked ? '1' : ''); } catch { /* storage is optional */ }
+});
+try { preview.checked = !!localStorage.getItem(STORE + '-preview'); } catch { /* storage is optional */ }
+togglePreview();
+update();
+</script>
+</body>
+</html>

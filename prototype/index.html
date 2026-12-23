@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcdown</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --ink: #403c3e; --accent: #E11486; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto 1fr; font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: var(--ink); background: #fff; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; border-bottom: 1px solid #e6e0e3; }
+header strong { font-size: 22px; font-weight: 900; }
+select { font: inherit; color: inherit; padding: 4px 8px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; }
+#stats { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+/* The mirror sits behind the textarea in the same grid cell and draws the text, colours and results.
+   The textarea on top handles all input; its own text is transparent. Highlighting must never change text width. */
+#editor { display: grid; overflow: hidden auto; }
+select:focus-visible { outline: 2px solid var(--accent); }
+#src, #mirror { grid-area: 1 / 1; position: relative; width: 100%; min-width: 0; margin: 0; border: 0; padding: 20px 17em 40px 24px; font: inherit; letter-spacing: inherit; font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4; }
+#src { color: transparent; caret-color: var(--ink); background: none; resize: none; overflow: hidden; outline: 0; }
+#mirror { overflow: clip; } /* clip, unlike hidden, lets the text set the height of the editor */
+#src::selection { color: transparent; background: rgb(225 20 134 / .2); }
+#mirror > div { min-height: 1.55em; }
+.heading { -webkit-text-stroke: .6px; }
+.fn { color: var(--accent); }
+.var { background: #F7F0FF; box-shadow: 0 0 0 2px #F7F0FF; border-radius: 2px; }
+.num { background: #F9EFE3; box-shadow: 0 0 0 1px #F9EFE3; border-radius: 2px; }
+.text { background: #DFFFF3; }
+.results { position: absolute; margin-left: 12px; white-space: nowrap; }
+.results span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-weight: 700; background: #E0F5FF; }
+.results .error { color: var(--accent); background: #fff; }
+@media (max-width: 760px) { #src, #mirror { padding: 16px 8em 40px 16px; } .results { right: 0; } #stats { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>Calcdown</strong>
+  <label>Example <select id="example"></select></label>
+  <span id="stats"></span>
+</header>
+<main id="editor">
+  <div id="mirror"></div>
+  <textarea id="src" spellcheck="false" aria-label="Markdown with formulas"></textarea>
+</main>
+
+<script id="engine">
+'use strict';
+const Calc = (() => {
+  class CalcError extends Error {}
+  const fail = message => { throw new CalcError(message); };
+
+  // ---- Values. A number stores base units in v, dimensions in d and the units to display in u.
+  const UNITS = new Map();
+  const define = (dim, table) => table.split(' ').forEach(entry => {
+    const [names, factor] = entry.split('=');
+    names.split(',').forEach((n, _, all) => UNITS.set(n, { dim, factor: +factor, name: all[0] }));
+  });
+  define('length', 'mm=.001 cm=.01 m,meter,meters=1 km=1000 inch,inches=.0254 ft,feet=.3048 mi,mile,miles=1609.344');
+  define('mass', 'mg=.001 g,gram,grams=1 kg=1000 lb,lbs=453.59237 oz=28.349523125');
+  define('volume', 'ml=.001 L,l,liter,liters=1');
+  define('time', 'ms=.001 s,sec,second,seconds=1 min,minute,minutes=60 h,hour,hours=3600 day,days=86400 week,weeks=604800');
+  define('month', 'month,months=1 year,years=12'); // No fixed length in days, so only dates can absorb them.
+  define('data', 'B=1 KB=1e3 MB=1e6 GB=1e9 TB=1e12');
+  const SYMBOLS = { __proto__: null, '€': 'EUR', '$': 'USD', '£': 'GBP' };
+  const CURRENCIES = { EUR: '€', USD: '$', GBP: '£', CHF: 'CHF ', JPY: 'JPY ', SEK: 'SEK ', DKK: 'DKK ', NOK: 'NOK ', PLN: 'PLN ' };
+  for (const code in CURRENCIES) define(code, code + '=1');
+
+  const DAY = 86400000;
+  const EMPTY = { t: 'empty' };
+  const num = (v, d = {}, u = {}, pct = false) => Number.isFinite(v) ? { t: 'num', v, d, u, pct } : fail('Result is not a finite number');
+  const text = v => ({ t: 'text', v });
+  const bool = v => ({ t: 'bool', v });
+  const list = v => ({ t: 'list', v });
+  const date = v => Math.abs(v) < 1e8 ? { t: 'date', v } : fail('Date is out of range');
+  const inUnit = (v, name, p = 1) => { const { dim, factor } = UNITS.get(name); return num(v * factor ** p, { [dim]: p }, { [dim]: name }); };
+  const today = () => { const n = new Date(); return date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / DAY); };
+  const parseDate = s => { const ms = Date.parse(s); return ms && new Date(ms).toISOString().startsWith(s) ? date(ms / DAY) : fail(`${s} is not a valid date`); };
+
+  const tidy = x => +x.toPrecision(14);
+  const isPlain = q => !Object.keys(q.d).length;
+  const only = (q, dim) => q.d[dim] === 1 && Object.keys(q.d).length === 1;
+  const sameUnits = (a, b) => [...Object.keys(a.d), ...Object.keys(b.d)].every(k => a.d[k] === b.d[k]);
+  const factor = q => Object.keys(q.d).reduce((f, k) => f * UNITS.get(q.u[k]).factor ** q.d[k], 1);
+
+  // ---- Formatting
+  const digits = (min, max) => { const f = new Intl.NumberFormat('en-US', { minimumFractionDigits: min, maximumFractionDigits: max }); return x => f.format(tidy(x)); };
+  const money = digits(2, 2), percent = digits(0, 2), decimal = digits(0, 6);
+  const plain = x => x && (Math.abs(x) < 1e-4 || Math.abs(x) >= 1e15) ? String(+x.toPrecision(6)) : decimal(x);
+  function unitText(q, amount = 1, skip) {
+    const part = sign => Object.keys(q.d).filter(k => k !== skip && q.d[k] * sign > 0).map(k => {
+      const { name } = UNITS.get(q.u[k]), p = Math.abs(q.d[k]);
+      return name + (sign > 0 && Math.abs(amount) !== 1 && /^(day|week|month|year)$/.test(name) ? 's' : '') + (p > 1 ? String(p).replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]) : '');
+    });
+    const top = part(1).join('·'), bottom = part(-1).join('/');
+    return (top && ' ' + top) + (bottom && '/' + bottom);
+  }
+  function format(v) {
+    if (v.t === 'empty') return '';
+    if (v.t === 'list') return `[${v.v.map(format).join(', ')}]`;
+    if (v.t === 'date') {
+      const d = new Date(Math.round(v.v * 86400) * 1000), [day, time] = d.toISOString().split('T');
+      return `${d.toUTCString().slice(0, 3)} ${day}${Number.isInteger(v.v) ? '' : ' ' + time.slice(0, 5)}`;
+    }
+    if (v.t !== 'num') return String(v.v);
+    if (v.pct) return percent(v.v * 100) + '%';
+    const amount = tidy(v.v / factor(v)), currency = Object.keys(v.d).find(k => v.d[k] === 1 && CURRENCIES[k]);
+    return (currency ? (amount < 0 ? '-' : '') + CURRENCIES[currency] + money(Math.abs(amount)) : plain(amount)) + unitText(v, amount, currency);
+  }
+  const describe = v => v.t !== 'num' ? { text: 'text', bool: 'true/false', date: 'a date', list: 'a list', empty: 'an empty cell' }[v.t] : v.pct ? '%' : unitText(v).trim() || 'a plain number';
+
+  // ---- Arithmetic
+  // Doubles hold 15 reliable digits. Rounding sums to that removes binary noise, so 0.1 + 0.2 = 0.3.
+  const tidySum = (a, b) => { const size = Math.max(Math.abs(a), Math.abs(b)); return size ? +(a + b).toFixed(Math.min(100, Math.max(0, 14 - Math.floor(Math.log10(size))))) : 0; };
+  const wholeNumber = x => Number.isInteger(tidy(x)) ? tidy(x) : fail('Expected a whole number');
+  function addMonths(days, months) {
+    const d = new Date(days * DAY), day = d.getUTCDate();
+    d.setUTCMonth(d.getUTCMonth() + wholeNumber(months));
+    if (d.getUTCDate() !== day) d.setUTCDate(0); // 31 January + 1 month becomes the last day of February.
+    return date(d / DAY);
+  }
+  function add(a, b, sign = 1) {
+    if (a.t === 'date' && b.t === 'date' && sign < 0) return inUnit(a.v - b.v, 'day');
+    if (b.t === 'date' && sign > 0) [a, b] = [b, a];
+    if (a.t === 'date' && b.t === 'num') return only(b, 'month') ? addMonths(a.v, sign * b.v) : only(b, 'time') ? date(a.v + sign * b.v / 86400) : fail('Add a duration to a date, such as 3 days or 2 months');
+    if (a.t !== 'num' || b.t !== 'num') fail(`Can't combine ${describe(a)} and ${describe(b)}. Join text with &`);
+    if (b.pct && !a.pct) return num(a.v * (1 + sign * b.v), a.d, a.u);
+    return sameUnits(a, b) ? num(tidySum(a.v, sign * b.v), a.d, a.u, a.pct) : fail(`Can't combine ${describe(a)} and ${describe(b)}`);
+  }
+  function multiply(a, b, sign = 1) {
+    asNum(a); asNum(b);
+    if (sign < 0 && !b.v) fail('Division by zero');
+    const d = { ...a.d };
+    for (const k in b.d) if (!(d[k] = (d[k] || 0) + sign * b.d[k])) delete d[k];
+    return num(sign > 0 ? a.v * b.v : a.v / b.v, d, { ...b.u, ...a.u }, sign < 0 && a.pct && !b.pct && isPlain(b));
+  }
+  function power(a, b) {
+    if (!isPlain(asNum(b))) fail('Powers need plain numbers');
+    const d = {};
+    for (const k in asNum(a).d) if (b.v) d[k] = Number.isInteger(a.d[k] * b.v) ? a.d[k] * b.v : fail('That power gives an impossible unit');
+    return num(a.v ** b.v, d, a.u);
+  }
+  function compare(a, b) {
+    if (a.t !== b.t || a.t === 'list' || (a.t === 'num' && !sameUnits(a, b))) fail(`Can't compare ${describe(a)} with ${describe(b)}`);
+    const close = a.t === 'num' && Math.abs(a.v - b.v) <= 1e-13 * Math.max(Math.abs(a.v), Math.abs(b.v));
+    return close || a.v === b.v ? 0 : a.v < b.v ? -1 : 1;
+  }
+  const equal = (a, b) => a.t === b.t && (a.t !== 'num' || sameUnits(a, b)) && !compare(a, b);
+  const OPERATORS = {
+    '+': add, '-': (a, b) => add(a, b, -1), '*': multiply, of: multiply, '/': (a, b) => multiply(a, b, -1), '^': power,
+    '=': (a, b) => bool(equal(a, b)), '!=': (a, b) => bool(!equal(a, b)),
+    '<': (a, b) => bool(compare(a, b) < 0), '<=': (a, b) => bool(compare(a, b) <= 0), '>': (a, b) => bool(compare(a, b) > 0), '>=': (a, b) => bool(compare(a, b) >= 0),
+  };
+  OPERATORS['=='] = OPERATORS['=']; OPERATORS['<>'] = OPERATORS['!='];
+  const blank = (v, other, op) => v.t !== 'empty' ? v : other.t === 'text' ? text('') : /[*/^]|of/.test(op) || other.t !== 'num' ? num(0) : { ...other, v: 0 };
+  function apply(op, a, b) {
+    if (a.t === 'list' || b.t === 'list') {
+      const size = (a.t === 'list' ? a : b).v.length;
+      if (a.t === b.t && b.v.length !== size) fail('Lists have different lengths');
+      return list(Array.from({ length: size }, (_, i) => apply(op, a.t === 'list' ? a.v[i] : a, b.t === 'list' ? b.v[i] : b)));
+    }
+    return op === '&' ? text(format(a) + format(b)) : OPERATORS[op](blank(a, b, op), blank(b, a, op));
+  }
+  function convert(v, target) {
+    if (v.t === 'list') return list(v.v.map(x => convert(x, target)));
+    return sameUnits(asNum(v), target) ? num(v.v, target.d, target.u, target.pct) : fail(`Can't convert ${describe(v)} to ${describe(target)}`);
+  }
+
+  // ---- Functions
+  const expect = (type, name) => v => v && v.t === type ? v : fail(`Expected ${name}${v ? `, got ${describe(v)}` : ''}`);
+  const asNum = expect('num', 'a number'), asDate = expect('date', 'a date'), asBool = expect('bool', 'true or false'), asList = v => expect('list', 'a list')(v).v;
+  const flat = args => args.flatMap(a => a.t === 'list' ? flat(a.v) : a);
+  const pick = (args, ...types) => flat(args).filter(v => types.includes(v.t));
+  const some = values => values.length ? values : fail('Needs at least one number');
+  const sum = args => { const v = pick(args, 'num'); return v.length ? v.reduce((a, b) => add(a, b)) : num(0); };
+  const average = args => multiply(sum(args), num(some(pick(args, 'num')).length), -1);
+  const sorted = values => [...values].sort(compare);
+  const matches = (range, wanted) => asList(range).flatMap((v, i) => equal(v, wanted) ? i : []);
+  const rounding = fn => (a, places = num(0)) => { const f = factor(asNum(a)) / (a.pct ? 100 : 1), k = 10 ** asNum(places).v; return num(fn(tidy(a.v / f * k)) / k * f, a.d, a.u, a.pct); };
+  const ofDate = fn => d => fn(new Date(asDate(d).v * DAY));
+  const FUNCTIONS = new Map(Object.entries({
+    SUM: (...a) => sum(a),
+    AVG: (...a) => average(a),
+    MEDIAN: (...a) => { const v = sorted(some(pick(a, 'num'))); return average(v.slice((v.length - 1) >> 1, (v.length >> 1) + 1)); },
+    MIN: (...a) => sorted(some(pick(a, 'num', 'date')))[0],
+    MAX: (...a) => sorted(some(pick(a, 'num', 'date'))).at(-1),
+    COUNT: (...a) => num(flat(a).filter(v => v.t !== 'empty').length),
+    COUNTIF: (range, wanted) => num(matches(range, wanted).length),
+    SUMIF: (range, wanted, values) => sum(matches(range, wanted).map(i => asList(values)[i] || EMPTY)),
+    ROUND: rounding(x => Math.sign(x) * Math.round(Math.abs(x))),
+    FLOOR: rounding(Math.floor),
+    CEIL: rounding(Math.ceil),
+    CHANGE: (from, to) => convert(apply('/', apply('-', to, from), from), num(1, {}, {}, true)),
+    ABS: a => ({ ...asNum(a), v: Math.abs(a.v) }),
+    SQRT: a => power(a, num(.5)),
+    MOD: (a, b) => { const n = multiply(a, b, -1); return isPlain(n) ? num(tidy(a.v - b.v * Math.floor(tidy(n.v))), a.d, a.u) : fail('MOD needs matching units'); },
+    LEN: a => num(a.t === 'list' ? a.v.length : format(a).length),
+    UPPER: a => text(format(a).toUpperCase()),
+    LOWER: a => text(format(a).toLowerCase()),
+    JOIN: (a, by = text(', ')) => text(asList(a).map(format).join(format(by))),
+    SORT: a => list(sorted(asList(a))),
+    UNIQUE: a => list(asList(a).filter((v, i, all) => all.findIndex(o => equal(o, v)) === i)),
+    ITEM: (a, i) => asList(a)[wholeNumber(asNum(i).v) - 1] || fail('No item at that position'),
+    TODAY: today,
+    YEAR: ofDate(d => num(d.getUTCFullYear())),
+    MONTH: ofDate(d => num(d.getUTCMonth() + 1)),
+    DAY: ofDate(d => num(d.getUTCDate())),
+    WEEKDAY: ofDate(d => text(d.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }))),
+    WORKDAYS: (from, to) => {
+      const days = asDate(to).v - asDate(from).v + 1;
+      if (days < 0) fail('WORKDAYS needs the earliest date first');
+      let n = Math.floor(days / 7) * 5;
+      for (let i = 0; i < days % 7; i++) n += (from.v + i + 4) % 7 % 6 ? 1 : 0; // Day 0 was a Thursday; 0 and 6 are the weekend.
+      return num(n);
+    },
+  }));
+
+  // ---- Parser. Turns a formula into a function of a lookup, so there is no separate evaluator and no eval().
+  const KINDS = ['space', 'date', 'num', 'text', 'id', 'op'];
+  const TOKEN = /(\s+)|(\d{4}-\d\d-\d\d)|(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+)|("[^"]*")|([\p{L}_][\p{L}\d_]*(?:\.[\p{L}_][\p{L}\d_]*)?(?::[A-Za-z]{1,2}\d+)?)|(==|!=|<>|<=|>=|[-+*\/^%&=<>()\[\],€$£])|[^]/uy;
+  const scan = s => [...s.matchAll(new RegExp(TOKEN, 'gu'))].map(m => ({ k: KINDS[m.slice(1).findIndex(g => g !== undefined)] || 'bad', v: m[0] }));
+  const PRECEDENCE = { __proto__: null, or: 1, and: 2, '=': 3, '==': 3, '!=': 3, '<>': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '&': 4, to: 5, in: 5, '+': 6, '-': 6, '*': 7, '/': 7, of: 7, '^': 9 };
+  // Only operators after a value, so they stay available as variable names.
+  const WORDS = { __proto__: null, as: 5, on: 7, off: 7 };
+  const SCALES = { __proto__: null, k: 1e3, M: 1e6, million: 1e6, billion: 1e9 };
+  const ABOVE = { __proto__: null, sum: values => sum(values), avg: values => average(values), prev: null }; // Refer to the lines above.
+  const RESERVED = new Set(['or', 'and', 'to', 'in', 'of', 'not', 'true', 'false', 'today']);
+
+  function parse(source) {
+    const tokens = scan(source).filter(t => t.k !== 'space'), refs = [];
+    let p = 0;
+    const is = v => tokens[p]?.v === v;
+    const accept = v => is(v) && !!++p;
+    const unexpected = () => fail(!tokens[p] ? 'Formula is not finished' : is(',') ? 'Unexpected ",". Decimals use a point' : `Unexpected "${tokens[p].v}"`);
+    const need = v => accept(v) || unexpected();
+    const unitAt = i => { const v = tokens[i]?.v, name = SYMBOLS[v] || v; return UNITS.has(name) && name; };
+    const exponent = () => is('^') && /^\d+$/.test(tokens[p + 1]?.v) ? (p += 2, +tokens[p - 1].v) : 1;
+    const amount = v => +v * (tokens[p]?.k === 'id' && SCALES[tokens[p].v] ? SCALES[tokens[p++].v] : 1);
+    const items = close => { const out = []; if (!accept(close)) { do out.push(expression(0)); while (accept(',')); need(close); } return out; };
+    function target() {
+      if (accept('%')) return num(1, {}, {}, true);
+      let unit = num(1), sign = 1;
+      do {
+        const name = unitAt(p++) || fail(`Unknown unit "${tokens[p - 1]?.v ?? ''}"`);
+        unit = multiply(unit, inUnit(1, name, exponent()), sign);
+        sign = is('/') ? -1 : 1;
+      } while ((is('/') || is('*')) && unitAt(p + 1) && ++p);
+      return unit;
+    }
+    function primary() {
+      const { k, v } = tokens[p++] || unexpected();
+      const constant = value => () => value;
+      if (k === 'num') {
+        const n = amount(v);
+        let unit = tokens[p]?.k === 'id' && unitAt(p);
+        if (!unit) return constant(num(n));
+        p++;
+        let total = inUnit(n, unit, exponent());
+        // Combined values such as 2 h 30 min: each next unit must be a smaller one of the same kind.
+        for (let next; tokens[p]?.k === 'num' && (next = unitAt(p + 1)) && UNITS.get(next).dim === UNITS.get(unit).dim && UNITS.get(next).factor < UNITS.get(unit).factor; unit = next, p += 2) total = add(total, inUnit(+tokens[p].v, next));
+        return constant(total);
+      }
+      if (k === 'date') return constant(parseDate(v));
+      if (k === 'text') return constant(text(v.slice(1, -1)));
+      if (SYMBOLS[v]) return constant(inUnit(tokens[p]?.k === 'num' ? amount(tokens[p++].v) : fail(`Expected an amount after ${v}`), SYMBOLS[v]));
+      if (v === 'true' || v === 'false') return constant(bool(v === 'true'));
+      if (v === '(') { const e = expression(0); need(')'); return e; }
+      if (v === '[') { const all = items(']'); return get => list(all.map(e => e(get))); }
+      if (k !== 'id' || PRECEDENCE[v]) { p--; unexpected(); }
+      if (accept('(')) {
+        const name = v.toUpperCase(), args = items(')');
+        if (name === 'IF') return get => (asBool(args[0]?.(get)).v ? args[1] : args[2] || (() => EMPTY))(get);
+        const fn = FUNCTIONS.get(name) || fail(`Unknown function ${v}`);
+        return get => fn(...args.map(e => e(get)));
+      }
+      refs.push(v);
+      return get => get(v);
+    }
+    function unary() {
+      if (accept('-')) { const e = expression(8); return get => apply('*', e(get), num(-1)); }
+      if (accept('not')) { const e = expression(3); return get => bool(!asBool(e(get)).v); }
+      let e = primary();
+      while (accept('%')) { const inner = e; e = get => { const q = asNum(inner(get)); return isPlain(q) ? num(q.v / 100, {}, {}, true) : fail('A percentage needs a plain number'); }; }
+      return e;
+    }
+    function expression(min) {
+      let left = unary();
+      for (;;) {
+        const op = tokens[p]?.k === 'text' ? '' : tokens[p]?.v, rank = PRECEDENCE[op] || WORDS[op] || 0, a = left;
+        if (rank <= min) return left;
+        p++;
+        if (rank === 5) {
+          if (is('a') && tokens[p + 1]?.v === '%') p++;
+          const unit = target(), whole = unit.pct && accept('of') && expression(5);
+          left = get => convert(whole ? apply('/', a(get), whole(get)) : a(get), unit);
+          continue;
+        }
+        const b = expression(op === '^' ? rank - 1 : rank);
+        if (WORDS[op]) { left = get => { const part = asNum(a(get)); return part.pct ? apply(op === 'on' ? '+' : '-', b(get), part) : fail(`Put a percentage before "${op}", such as 20% ${op} €50`); }; continue; }
+        left = rank > 2 ? get => apply(op, a(get), b(get)) : get => bool(op === 'and' ? asBool(a(get)).v && asBool(b(get)).v : asBool(a(get)).v || asBool(b(get)).v);
+      }
+    }
+    const run = expression(0);
+    if (tokens[p]) unexpected();
+    // Literals such as 4, €12.50 or 24 h: already readable in the source, so no result is shown for them.
+    return { run, refs, literal: !refs.length && tokens.every((t, i) => t.k === 'id' ? UNITS.has(t.v) || SCALES[t.v] || /^(true|false)$/.test(t.v) : t.k !== 'op' || '€$£%'.includes(t.v) || (t.v === '-' && !i)) };
+  }
+  const cache = new Map();
+  function parsed(source) {
+    if (!cache.has(source)) {
+      if (cache.size > 1e5) cache.clear();
+      let result;
+      try { result = parse(source); } catch (e) { result = { refs: [], error: explain(e) }; }
+      cache.set(source, result);
+    }
+    return cache.get(source);
+  }
+  const explain = e => e instanceof CalcError ? e.message : e instanceof RangeError ? 'Formula is nested too deeply' : 'Could not calculate this';
+
+  // ---- Document. Works per line and records where formulas are, for highlighting and results.
+  const NAME = '[\\p{L}_][\\p{L}\\d_]*';
+  const DEFINITION = new RegExp(`^\\s*(${NAME})\\s*=(?!=)(.*)$`, 'u'), TABLE_NAME = new RegExp(`^\\[(${NAME})\\]\\s*$`, 'u');
+  const SEPARATOR = /^[\s|:-]*-[\s|:-]*$/, CELL = /^([A-Za-z]{1,2})(\d+)$/;
+  const slug = s => s.toLowerCase().replace(/[^\p{L}\d]+/gu, '_').replace(/^_|_$/g, '');
+
+  function read(source) {
+    const lines = source.split('\n'), doc = { lines, vars: new Map(), tables: new Map(), nodes: [], whole: [], marks: lines.map(() => []) };
+    const node = (line, start, end, label, table) => {
+      const n = { source: lines[line].slice(start, end), label, table, line, state: 0 };
+      doc.nodes.push(n);
+      doc.marks[line].push({ start, end, node: n });
+      return n;
+    };
+    const ungroup = s => s.replace(/(?<=\d),(?=\d{3}(?!\d))/g, ''), decimalComma = /^\D?\d+,\d\d?(?!\d)/;
+    const loose = [];
+    let table = null, fenced = false;
+    lines.forEach((line, i) => {
+      if (line.startsWith('```')) fenced = !fenced;
+      if (fenced) return;
+      const starts = !table && line.includes('|') && lines[i + 1]?.includes('|') && SEPARATOR.test(lines[i + 1]);
+      if (!line.includes('|')) table = null;
+      if (starts) {
+        const given = TABLE_NAME.exec(lines[i - 1] ?? '')?.[1], name = given && !doc.tables.has(given.toLowerCase()) ? given : `T${doc.tables.size + 1}`;
+        if (given) doc.marks[i - 1] = [{ start: 1, end: 1 + given.length }];
+        doc.tables.set(name.toLowerCase(), table = { name, rows: [], start: i });
+      }
+      if (table) {
+        if (i === table.start + 1) return;
+        const parts = line.split('|'), row = [];
+        let at = 0;
+        parts.forEach((part, j) => {
+          const start = at + part.length - part.trimStart().length, raw = part.trim();
+          at += part.length + 1;
+          if ((!j || j === parts.length - 1) && !raw) return;
+          const label = `${table.name}.${String.fromCharCode(65 + row.length)}${table.rows.length + 1}`;
+          if (raw[0] === '=' && raw[1]) return row.push(node(i, start + 1, start + raw.length, label, table));
+          const number = ungroup(raw);
+          const isValue = parsed(number).literal || /^\D?\d+,\d\d?$|^\d{4}-\d\d-\d\d$/.test(raw);
+          const cell = { source: number, label, table, line: i, state: isValue ? 0 : 2, value: raw ? text(raw) : EMPTY };
+          if (isValue) doc.nodes.push(cell);
+          row.push(cell);
+        });
+        table.rows.push(row);
+      }
+      const m = !table && DEFINITION.exec(line);
+      if (m) {
+        const start = line.indexOf(m[1]), n = doc.whole[i] = node(i, line.length - m[2].length, line.length, m[1]);
+        doc.marks[i].unshift({ start, end: start + m[1].length });
+        const first = doc.vars.get(m[1]);
+        if (first || RESERVED.has(m[1])) Object.assign(n, { state: 2, error: first ? `"${m[1]}" is already defined on line ${first.line + 1}` : `"${m[1]}" is a reserved word` });
+        else doc.vars.set(m[1], n);
+      } else if (!table && !line.includes('{{')) loose.push(i);
+      else for (const f of line.matchAll(/`[^`]*`|\{\{(.+?)\}\}/g)) if (f[1]) node(i, f.index + 2, f.index + 2 + f[1].length);
+    });
+    // A whole line, list item or "Label: ..." that is a valid formula with only known names is calculated too: 20% of 50.
+    for (const i of loose) {
+      const [, marker, source] = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/.exec(lines[i]);
+      const plain = ungroup(source), isAmount = parsed(plain).literal, { error, literal, refs } = parsed(isAmount ? plain : source);
+      const known = name => { try { return name in ABOVE || resolve(doc, name); } catch { return false; } };
+      if (decimalComma.test(source) && !/\s[^\s]+\s/.test(source) && !isAmount || !error && (literal ? /\d/.test(source) : (doc.vars.has(source) || source in ABOVE || !refs.includes(source)) && refs.every(known))) doc.whole[i] = node(i, marker.length, marker.length + source.length, `line ${i + 1}`);
+      if (isAmount && doc.whole[i]) doc.whole[i].source = plain;
+    }
+    return doc;
+  }
+
+  // prev is the last result above a line. sum and avg cover the block above it, skipping other sum and avg lines.
+  function above(doc, name, line = doc.lines.length) {
+    const totals = n => parsed(n.source).refs.some(ref => ABOVE[ref] && !doc.vars.has(ref)), nodes = [];
+    let i = line - 1;
+    if (name === 'prev') {
+      while (i >= 0 && !doc.whole[i]) i--;
+      return i < 0 ? fail('No result above this line') : { node: doc.whole[i] };
+    }
+    while (i >= 0 && !doc.lines[i].trim()) i--;
+    for (; i >= 0 && doc.lines[i].trim() && !/^#{1,6}\s/.test(doc.lines[i]); i--) if (doc.whole[i] && !totals(doc.whole[i])) nodes.unshift(doc.whole[i]);
+    return nodes.length ? { nodes, combine: ABOVE[name] } : fail(`No values above this line for ${name}`);
+  }
+
+  // Finds what a name refers to: { node }, { nodes } for several values, or { value }.
+  function resolve(doc, name, table, line) {
+    const [path, end] = name.split(':'), dot = path.indexOf('.'), key = path.slice(dot + 1);
+    if (dot > 0) table = doc.tables.get(path.slice(0, dot).toLowerCase()) || fail(`Unknown table "${path.slice(0, dot)}"`);
+    const at = (r, c) => table.rows[r][c] || { state: 2, value: EMPTY };
+    const position = ref => {
+      const m = table && CELL.exec(ref);
+      const r = m && m[2] - 1, c = m && [...m[1].toUpperCase()].reduce((n, l) => n * 26 + l.charCodeAt() - 64, 0) - 1;
+      return m && table.rows[r] && c < table.rows[0].length ? [r, c] : null;
+    };
+    const from = position(key);
+    if (end) {
+      const to = position(end), nodes = [];
+      if (!from || !to) fail(table ? `${name} is outside the table` : `Put a table name before the range, such as T1.${name}`);
+      for (let r = Math.min(from[0], to[0]); r <= Math.max(from[0], to[0]); r++) for (let c = Math.min(from[1], to[1]); c <= Math.max(from[1], to[1]); c++) nodes.push(at(r, c));
+      return { nodes };
+    }
+    if (from) return { node: at(...from) };
+    if (dot > 0) {
+      const c = table.rows[0].findIndex(h => slug(h.source) === slug(key));
+      return c < 0 ? fail(`Table "${table.name}" has no cell or column "${key}"`) : { nodes: table.rows.slice(1).map((_, r) => at(r + 1, c)) };
+    }
+    if (doc.vars.has(key)) return { node: doc.vars.get(key) };
+    if (name in ABOVE && !table) return above(doc, name, line);
+    if (key === 'today') return { value: today() };
+    if (key === 'pi') return { value: num(Math.PI) };
+    if (UNITS.has(key)) return { value: inUnit(1, key) };
+    fail(CELL.test(key) ? `${key} is not a cell here. From outside a table, use T1.${key}` : `Unknown name "${key}". Text needs "quotes"`);
+  }
+  const valueOf = n => n.error ? fail(`Depends on ${n.label}, which has an error`) : n.value;
+
+  // Depth-first walk over the dependency graph. The explicit stack allows chains of any length.
+  function calculate(doc, root) {
+    const stack = root.state ? [] : [root];
+    while (stack.length) {
+      const n = stack.at(-1), formula = parsed(n.source);
+      if (!n.state) {
+        n.state = 1;
+        n.waiting = formula.refs.flatMap(name => { try { const r = resolve(doc, name, n.table, n.line); return r.nodes || r.node || []; } catch { return []; } });
+      }
+      const next = n.waiting.pop();
+      if (next) {
+        if (!next.state) stack.push(next);
+        else if (next.state === 1) for (let i = stack.indexOf(next); i < stack.length; i++) stack[i].circular = true;
+        continue;
+      }
+      try {
+        if (n.circular || formula.error) fail(n.circular ? 'Circular reference' : formula.error);
+        n.value = formula.run(name => { const r = resolve(doc, name, n.table, n.line); return r.node ? valueOf(r.node) : r.nodes ? (r.combine || list)(r.nodes.map(valueOf)) : r.value; });
+      } catch (e) { n.error = explain(e); }
+      n.state = 2;
+      stack.pop();
+    }
+    return root.error ? `⚠ ${root.error}` : format(root.value);
+  }
+
+  // ---- HTML for one line: highlighted source plus results. All document text is escaped.
+  const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+  const span = (kind, s) => kind ? `<span class="${kind}">${esc(s)}</span>` : esc(s);
+  const highlight = (doc, source) => scan(source).map((t, i, all) => {
+    const kind = t.k === 'date' || '€$£'.includes(t.v) ? 'num' : t.k !== 'id' ? t.k : all[i + 1]?.v === '(' || (t.v in ABOVE && !doc.vars.has(t.v)) ? 'fn' : RESERVED.has(t.v) || (!doc.vars.has(t.v) && (WORDS[t.v] || (t.v === 'a' && all[i + 2]?.v === '%'))) ? '' : (UNITS.has(t.v) || SCALES[t.v]) && !doc.vars.has(t.v) ? 'num' : 'var';
+    return span(['num', 'text', 'fn', 'var'].includes(kind) && kind, t.v);
+  }).join('');
+  function html(doc, i) {
+    const line = doc.lines[i];
+    let out = '', at = 0, results = '';
+    for (const { start, end } of doc.marks[i]) { out += esc(line.slice(at, start)) + highlight(doc, line.slice(start, end)); at = end; }
+    out += esc(line.slice(at));
+    if (/^#{1,6}\s/.test(line)) out = `<span class="heading">${out}</span>`;
+    for (const n of doc.results[i]) {
+      const shown = calculate(doc, n);
+      if (n.error || !(parsed(n.source).literal || shown === n.source.trim())) results += span(n.error ? 'error' : 'result', shown);
+    }
+    return out + (results && `<span class="results">${results}</span>`);
+  }
+
+  function run(source) {
+    const doc = read(source);
+    doc.results = doc.lines.map(() => []);
+    for (const n of doc.nodes) { calculate(doc, n); doc.results[n.line].push(n); }
+    return { lines: doc.lines, formulas: doc.nodes.length, errors: doc.nodes.filter(n => n.error).length, html: i => html(doc, i) };
+  }
+  const evaluate = (formula, source = '') => calculate(read(source), { source: formula, state: 0 });
+  return { run, evaluate };
+})();
+</script>
+
+<script>
+'use strict';
+const EXAMPLES = {
+  'Tour of everything': `# Weekend in Antwerp
+
+Change any number. Results appear on the same line as you type.
+
+people = 4
+nights = 2
+budget = €900
+
+[costs]
+| Item       | Category | Price   | Count              | Total   |
+|------------|----------|---------|--------------------|---------|
+| Hotel room | stay     | €118.50 | =people / 2 * nights | =C2 * D2 |
+| Train      | travel   | €34.20  | =people            | =C3 * D3 |
+| Dinner     | food     | €41     | =people * nights   | =C4 * D4 |
+| Museum     | fun      | €12     | =people            | =C5 * D5 |
+
+total = SUM(costs.Total)
+per_person = total / people
+left = budget - total
+
+The trip costs {{ total }}, so **{{ per_person }}** each. Food takes {{ SUMIF(costs.Category, "food", costs.Total) / total to % }} of it.
+
+> {{ IF(left >= 0 EUR, "Within budget, " & left & " to spare", "Over budget by " & ABS(left)) }}
+
+## Dates
+
+departure = 2027-04-16
+back = departure + nights * 1 day
+
+- Leaving on a {{ WEEKDAY(departure) }}, back on {{ back }}
+- Final payment due {{ departure - 1 month }}
+
+## Units and rates
+
+distance = 195 km
+speed = 90 km/h
+travel_time = distance / speed to min
+fuel = distance * 6.4 L / 100 km
+
+That is {{ distance to mi }} and {{ ROUND(travel_time) }} of driving.
+
+## Percentages, text and lists
+
+ex_vat = €250
+with_vat = ex_vat + 21%
+scores = [7, 8.5, 6, 9]
+
+- Discount: {{ 15% off ex_vat }}, surcharge: {{ 10% on ex_vat }}
+- Share: {{ 50 as % of 80 }}, change: {{ CHANGE(€50, €60) }}
+- Average score {{ AVG(scores) }}, sorted {{ SORT(scores) }}
+- Doubled {{ scores * 2 }}
+- No rounding noise: \`0.1 + 0.2\` gives {{ 0.1 + 0.2 }}
+`,
+  'Quick notes': `# Quick notes
+
+Rent: €1,200
+Energy: €150
+Groceries: €400
+sum
+avg
+
+New laptop
+€1,100
+15% off prev
+prev / 12
+
+- 2 h 30 min
+- 45 min
+- 1 h
+
+time = sum
+time * 85 EUR/h
+`,
+  'Project planning': `# Project planning
+
+rate = 85 EUR/h
+start = 2027-01-11
+buffer = 15%
+
+[tasks]
+| Task     | Estimate | Cost       |
+|----------|----------|------------|
+| Design   | 24 h     | =B2 * rate |
+| Build    | 80 h     | =B3 * rate |
+| Testing  | 20 h     | =B4 * rate |
+
+hours = SUM(tasks.Estimate) + buffer
+cost = hours * rate
+working_days = CEIL(hours / 8 h)
+finish = start + CEIL(working_days / 5) * 1 week - 3 days
+
+With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
+Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
+`,
+  '1,000 formulas': stress(1000),
+  '10,000 formulas': stress(10000),
+};
+function stress(n) {
+  const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];
+  for (let i = 1; i < n; i++) lines.push(`v${i} = (v${i - 1} + ${i} * 2) / 1.5 - v${i >> 1} / 3`);
+  return lines.join('\n');
+}
+const [editor, mirror, src, example, stats] = ['editor', 'mirror', 'src', 'example', 'stats'].map(id => document.getElementById(id));
+let result, lines = [];
+
+// The mirror holds one plain <div> per line. Only lines on screen get colours and results.
+function decorate() {
+  const rows = mirror.children, visible = [], bottom = editor.scrollTop + editor.clientHeight;
+  let i = 0, high = rows.length;
+  while (i < high) { const mid = (i + high) >> 1; if (rows[mid].offsetTop + rows[mid].offsetHeight < editor.scrollTop) i = mid + 1; else high = mid; }
+  for (; i < rows.length && rows[i].offsetTop < bottom; i++) visible.push(i);
+  for (const n of visible) { const html = result.html(n); if (rows[n].html !== html) rows[n].innerHTML = rows[n].html = html; }
+}
+function update() {
+  const start = performance.now();
+  result = Calc.run(src.value);
+  const calculated = performance.now(), next = result.lines;
+  let head = 0, tail = 0;
+  while (head < next.length && next[head] === lines[head]) head++;
+  while (tail < Math.min(next.length, lines.length) - head && next.at(-1 - tail) === lines.at(-1 - tail)) tail++;
+  for (let i = lines.length - tail; i-- > head;) mirror.children[i].remove();
+  const added = next.slice(head, next.length - tail).map(line => Object.assign(document.createElement('div'), { textContent: line }));
+  const fragment = document.createDocumentFragment();
+  for (const row of added) fragment.append(row);
+  mirror.insertBefore(fragment, mirror.children[head] || null);
+  lines = next;
+  decorate();
+  stats.textContent = `${result.formulas.toLocaleString('en-US')} formulas · ${result.errors} errors · calculate ${(calculated - start).toFixed(1)} ms · update page ${(performance.now() - calculated).toFixed(1)} ms`;
+  try { localStorage.calcdown = src.value; } catch { /* storage is optional */ }
+}
+
+for (const name in EXAMPLES) example.add(new Option(name));
+let stored;
+try { stored = localStorage.calcdown; } catch { /* storage is optional */ }
+src.value = stored ?? EXAMPLES[example.value];
+let loaded = Object.keys(EXAMPLES).find(name => EXAMPLES[name] === src.value) || example.value;
+example.value = loaded;
+example.addEventListener('change', () => {
+  if (src.value !== EXAMPLES[loaded] && !confirm('Replace your current document with this example?')) { example.value = loaded; return; }
+  loaded = example.value;
+  src.value = EXAMPLES[loaded];
+  editor.scrollTop = 0;
+  update();
+});
+src.addEventListener('input', update);
+editor.addEventListener('scroll', decorate);
+addEventListener('resize', decorate);
+update();
+</script>
+</body>
+</html>
