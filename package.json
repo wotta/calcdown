@@ -1,0 +1,22 @@
+{
+  "name": "calcdown",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc --build packages/editor",
+    "test": "node --test \"packages/*/tests/*.test.ts\"",
+    "bench": "node packages/core/tests/bench.ts",
+    "demo": "npm run build && node demo/build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

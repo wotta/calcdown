@@ -1,0 +1,714 @@
+{
+  "formulas": [
+    {
+      "formula": "0.1 + 0.2",
+      "result": "0.3"
+    },
+    {
+      "formula": "1000.1 - 1000",
+      "result": "0.1"
+    },
+    {
+      "formula": "0.1 + 0.2 = 0.3",
+      "result": "true"
+    },
+    {
+      "formula": "2 + 3 * 4",
+      "result": "14"
+    },
+    {
+      "formula": "-2^2",
+      "result": "-4"
+    },
+    {
+      "formula": "2^3^2",
+      "result": "512"
+    },
+    {
+      "formula": "2^-1",
+      "result": "0.5"
+    },
+    {
+      "formula": "10 - 3 - 2",
+      "result": "5"
+    },
+    {
+      "formula": "€12.50 * 3",
+      "result": "€37.50"
+    },
+    {
+      "formula": "€1.005 * 1",
+      "result": "€1.01"
+    },
+    {
+      "formula": "€5 - €8",
+      "result": "-€3.00"
+    },
+    {
+      "formula": "200 + 10%",
+      "result": "220"
+    },
+    {
+      "formula": "€250 + 21%",
+      "result": "€302.50"
+    },
+    {
+      "formula": "€250 - 21%",
+      "result": "€197.50"
+    },
+    {
+      "formula": "20% of 50",
+      "result": "10"
+    },
+    {
+      "formula": "12 / 48 to %",
+      "result": "25%"
+    },
+    {
+      "formula": "5% + 5%",
+      "result": "10%"
+    },
+    {
+      "formula": "80 EUR/h * 90 min",
+      "result": "€120.00"
+    },
+    {
+      "formula": "100 km / 2 h",
+      "result": "50 km/h"
+    },
+    {
+      "formula": "5 km to mi",
+      "result": "3.106856 mi"
+    },
+    {
+      "formula": "3 m * 2 m",
+      "result": "6 m²"
+    },
+    {
+      "formula": "10 m^2 / 2 m",
+      "result": "5 m"
+    },
+    {
+      "formula": "90 km/h to m/s",
+      "result": "25 m/s"
+    },
+    {
+      "formula": "1 day + 12 h",
+      "result": "1.5 days"
+    },
+    {
+      "formula": "50 EUR/month * 1 year",
+      "result": "€600.00"
+    },
+    {
+      "formula": "10 USD * 0.92 EUR/USD",
+      "result": "€9.20"
+    },
+    {
+      "formula": "SQRT(9 m^2)",
+      "result": "3 m"
+    },
+    {
+      "formula": "SQRT(2)^2 = 2",
+      "result": "true"
+    },
+    {
+      "formula": "1 / 3 * 3 = 1",
+      "result": "true"
+    },
+    {
+      "formula": "1 / 3",
+      "result": "0.333333"
+    },
+    {
+      "formula": "2027-01-31 + 1 month",
+      "result": "Sun 2027-02-28"
+    },
+    {
+      "formula": "2024-02-29 + 1 year",
+      "result": "Fri 2025-02-28"
+    },
+    {
+      "formula": "2026-12-25 - 2026-12-23",
+      "result": "2 days"
+    },
+    {
+      "formula": "2027-01-01 + 36 h",
+      "result": "Sat 2027-01-02 12:00"
+    },
+    {
+      "formula": "(2027-01-01 + 1 h) - 2027-01-01 to h",
+      "result": "1 h"
+    },
+    {
+      "formula": "WORKDAYS(2026-12-21, 2027-01-03)",
+      "result": "10"
+    },
+    {
+      "formula": "SUM([1, 2, 3])",
+      "result": "6"
+    },
+    {
+      "formula": "SUM(1.5; 2)",
+      "result": "3.5"
+    },
+    {
+      "formula": "[1; 2] * 2",
+      "result": "[2, 4]"
+    },
+    {
+      "formula": "[1, 2] * 2",
+      "result": "[2, 4]"
+    },
+    {
+      "formula": "MEDIAN(3, 1, 2, 10)",
+      "result": "2.5"
+    },
+    {
+      "formula": "ROUND(2.345, 2)",
+      "result": "2.35"
+    },
+    {
+      "formula": "ROUND(-2.5)",
+      "result": "-3"
+    },
+    {
+      "formula": "ROUND(1234, -2)",
+      "result": "1,200"
+    },
+    {
+      "formula": "ROUND(12.4%)",
+      "result": "12%"
+    },
+    {
+      "formula": "FLOOR(-1.5)",
+      "result": "-2"
+    },
+    {
+      "formula": "CEIL(2.1)",
+      "result": "3"
+    },
+    {
+      "formula": "FLOOR(0.1 * 3 * 10)",
+      "result": "3"
+    },
+    {
+      "formula": "MOD(10, 3)",
+      "result": "1"
+    },
+    {
+      "formula": "MOD(-1, 3)",
+      "result": "2"
+    },
+    {
+      "formula": "MOD(0.3, 0.1)",
+      "result": "0"
+    },
+    {
+      "formula": "\"a\" & 1 + 1",
+      "result": "a2"
+    },
+    {
+      "formula": "IF(1 < 2 and not false, \"y\", 1/0)",
+      "result": "y"
+    },
+    {
+      "formula": "20% off €50",
+      "result": "€40.00"
+    },
+    {
+      "formula": "21% on €100",
+      "result": "€121.00"
+    },
+    {
+      "formula": "20% off 50 + 10",
+      "result": "50"
+    },
+    {
+      "formula": "12 as % of 48",
+      "result": "25%"
+    },
+    {
+      "formula": "25 as a % of 50 + 50",
+      "result": "25%"
+    },
+    {
+      "formula": "€30 as % of €120",
+      "result": "25%"
+    },
+    {
+      "formula": "0.5 as %",
+      "result": "50%"
+    },
+    {
+      "formula": "5 km as mi",
+      "result": "3.106856 mi"
+    },
+    {
+      "formula": "CHANGE(€50, €60)",
+      "result": "20%"
+    },
+    {
+      "formula": "CHANGE(80, 60)",
+      "result": "-25%"
+    },
+    {
+      "formula": "10k + 1",
+      "result": "10,001"
+    },
+    {
+      "formula": "€1.5k",
+      "result": "€1,500.00"
+    },
+    {
+      "formula": "2 million",
+      "result": "2,000,000"
+    },
+    {
+      "formula": "2 h 30 min",
+      "result": "2.5 h"
+    },
+    {
+      "formula": "5 ft 6 inch",
+      "result": "5.5 ft"
+    },
+    {
+      "formula": "90 km / 1 h 30 min",
+      "result": "60 km/h"
+    },
+    {
+      "formula": "ROUND(pi, 2)",
+      "result": "3.14"
+    },
+    {
+      "formula": "WEEKDAY(2027-04-16)",
+      "result": "Friday"
+    },
+    {
+      "formula": "2^0.5",
+      "result": "1.414214"
+    },
+    {
+      "formula": "1e-7 * 1",
+      "result": "1e-7"
+    },
+    {
+      "formula": "2^50",
+      "result": "1,125,899,906,842,624"
+    },
+    {
+      "formula": "10^21 * 2",
+      "result": "2e+21"
+    },
+    {
+      "formula": "1.0000001^10000000",
+      "result": "2.718282"
+    },
+    {
+      "formula": "€0.001 - €0.002",
+      "result": "€0.00"
+    },
+    {
+      "formula": "20 off 50",
+      "error": "type",
+      "message": "percentage before"
+    },
+    {
+      "formula": "€5 as % of 3 km",
+      "error": "unit-mismatch",
+      "message": "Can't convert"
+    },
+    {
+      "formula": "CHANGE(0, 5)",
+      "error": "division-by-zero",
+      "message": "Division by zero"
+    },
+    {
+      "formula": "2 min 3 h",
+      "error": "syntax",
+      "message": "Unexpected"
+    },
+    {
+      "formula": "1 / 0",
+      "error": "division-by-zero",
+      "message": "Division by zero"
+    },
+    {
+      "formula": "0^-1",
+      "error": "division-by-zero",
+      "message": "Division by zero"
+    },
+    {
+      "formula": "1 km + 1 h",
+      "error": "unit-mismatch",
+      "message": "Can't combine km and h"
+    },
+    {
+      "formula": "€1 + $1",
+      "error": "unit-mismatch",
+      "message": "Can't combine EUR and USD"
+    },
+    {
+      "formula": "constructor",
+      "error": "unknown-name",
+      "message": "Unknown name"
+    },
+    {
+      "formula": "constructor(1)",
+      "error": "unknown-function",
+      "message": "Unknown function"
+    },
+    {
+      "formula": "1 +",
+      "error": "syntax",
+      "message": "not finished"
+    },
+    {
+      "formula": "2026-02-30",
+      "error": "invalid-date",
+      "message": "not a valid date"
+    },
+    {
+      "formula": "9^9^9",
+      "error": "not-finite",
+      "message": "not a finite number"
+    },
+    {
+      "formula": "1e999",
+      "error": "not-finite",
+      "message": "not a finite number"
+    },
+    {
+      "formula": "SQRT(-1)",
+      "error": "not-finite",
+      "message": "not a finite number"
+    },
+    {
+      "formula": "(3 km)^200",
+      "error": "unit-mismatch",
+      "message": "impossible unit"
+    },
+    {
+      "formula": "ROUND()",
+      "error": "argument",
+      "message": "Expected a number"
+    },
+    {
+      "formula": "12,50",
+      "error": "syntax",
+      "message": "Decimals use a point"
+    },
+    {
+      "formula": "5 km to frog",
+      "error": "unknown-unit",
+      "message": "Unknown unit \"frog\""
+    }
+  ],
+  "documents": [
+    {
+      "name": "table: cells, columns and ranges",
+      "source": "[c]\n| Unit price | N | Sum |\n|---|---|---|\n| €2.50 | 2 | =A2*B2 |\n| €1,000 | | =A3*B3 |\n| n/a | 3 | =SUM(C2:C3) |\n",
+      "evaluate": {
+        "c.C4": "€5.00",
+        "SUM(c.unit_price)": "€1,002.50",
+        "SUM(c.B2:B4)": "5",
+        "T1.A1": "! unknown-name",
+        "c.Z9": "! unknown-name",
+        "SUM(c.A2:Z9)": "! outside-table",
+        "SUM(c.A2:B3)": "! unit-mismatch",
+        "B2": "! unknown-name"
+      }
+    },
+    {
+      "name": "definition order does not matter",
+      "source": "a = b * 2\nb = 4",
+      "shows": {
+        "0": [
+          "8"
+        ]
+      }
+    },
+    {
+      "name": "circular reference",
+      "source": "a = b\nb = a\nc = a",
+      "errors": {
+        "0": "circular",
+        "1": "circular",
+        "2": "dependency"
+      }
+    },
+    {
+      "name": "defined twice",
+      "source": "a = 1\na = 2",
+      "errors": {
+        "1": "duplicate"
+      }
+    },
+    {
+      "name": "reserved word",
+      "source": "today = 1",
+      "errors": {
+        "0": "reserved"
+      }
+    },
+    {
+      "name": "decimal comma in a cell",
+      "source": "| a | b |\n|---|---|\n| 12,50 | x |",
+      "errors": {
+        "2": "syntax"
+      }
+    },
+    {
+      "name": "invalid date in a cell",
+      "source": "| a |\n|---|\n| 2026-02-30 |",
+      "errors": {
+        "2": "invalid-date"
+      }
+    },
+    {
+      "name": "formula text in a cell needs =",
+      "source": "| a |\n|---|\n| 20% of 50 |",
+      "shows": {
+        "2": []
+      }
+    },
+    {
+      "name": "literals have no result",
+      "source": "people = 4\nbudget = €1,200\n2 h 30 min\n20%\n- 5",
+      "shows": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": []
+      },
+      "evaluate": {
+        "budget * 2": "€2,400.00"
+      }
+    },
+    {
+      "name": "inline formulas",
+      "source": "n = 2\ntext {{ n }} and {{ n + 1 }}\n`{{ n }}`",
+      "shows": {
+        "1": [
+          "2",
+          "3"
+        ],
+        "2": []
+      }
+    },
+    {
+      "name": "code blocks are not calculated",
+      "source": "```\nx = 1 + 1\n{{ 2 }}\n```",
+      "shows": {
+        "1": [],
+        "2": []
+      }
+    },
+    {
+      "name": "soft words can be variables",
+      "source": "on = 2\noff = 3\nk = 4\npi = 1\non * off + k + pi",
+      "shows": {
+        "4": [
+          "11"
+        ]
+      }
+    },
+    {
+      "name": "formulas without markup",
+      "source": "20% of 50\nx = 20% of 50\n50 as % of 80\n{{ 5 km to mi }}\n- 20% of 50\n1. 2 + 3\n20% of 50 =\n1 / 0\nTotal: 2 * 3",
+      "shows": {
+        "0": [
+          "10"
+        ],
+        "1": [
+          "10"
+        ],
+        "2": [
+          "62.5%"
+        ],
+        "3": [
+          "3.106856 mi"
+        ],
+        "4": [
+          "10"
+        ],
+        "5": [
+          "5"
+        ],
+        "6": [
+          "10"
+        ],
+        "7": [
+          "! division-by-zero"
+        ],
+        "8": [
+          "6"
+        ]
+      }
+    },
+    {
+      "name": "normal text is left alone",
+      "source": "---\nday\ntoday\nCall mom\nyes or no\n3 apples and 2 pears\n\n1,5 is a number in Dutch\n[costs]",
+      "shows": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "5": [],
+        "6": [],
+        "7": [],
+        "8": []
+      }
+    },
+    {
+      "name": "variables on their own line",
+      "source": "price * 2\nprice\nprice = 4",
+      "shows": {
+        "0": [
+          "8"
+        ],
+        "1": [
+          "4"
+        ]
+      }
+    },
+    {
+      "name": "sum, avg and prev",
+      "source": "Rent: €1200\n- Energy: €150\ntext\nsum\navg\nextra = €50\n\nsum\n\n# Next\nsum\nprev + 1 EUR\n10% off prev",
+      "shows": {
+        "3": [
+          "€1,350.00"
+        ],
+        "4": [
+          "€675.00"
+        ],
+        "7": [
+          "€1,400.00"
+        ],
+        "10": [
+          "! nothing-above"
+        ],
+        "11": [
+          "! dependency"
+        ],
+        "12": [
+          "! dependency"
+        ]
+      }
+    },
+    {
+      "name": "percentage in a sum",
+      "source": "€100\n21%\nsum",
+      "shows": {
+        "2": [
+          "€121.00"
+        ]
+      }
+    },
+    {
+      "name": "prev after blank lines",
+      "source": "5\n\nprev * 2\nprev * 2",
+      "shows": {
+        "2": [
+          "10"
+        ],
+        "3": [
+          "20"
+        ]
+      }
+    },
+    {
+      "name": "sum in a sentence",
+      "source": "5\n7\n\nTogether {{ sum }}",
+      "shows": {
+        "3": [
+          "12"
+        ]
+      }
+    },
+    {
+      "name": "sum skips lines that use sum",
+      "source": "5\nx = sum + 1\nsum",
+      "shows": {
+        "1": [
+          "6"
+        ],
+        "2": [
+          "5"
+        ]
+      }
+    },
+    {
+      "name": "own variable called sum",
+      "source": "sum = 3\n9\nsum * 2",
+      "shows": {
+        "2": [
+          "6"
+        ]
+      }
+    },
+    {
+      "name": "grouped digits",
+      "source": "Rent: €1,200\n- €1,000,000\n5 EUR\nsum",
+      "shows": {
+        "3": [
+          "€1,001,205.00"
+        ]
+      }
+    },
+    {
+      "name": "decimal comma stops a sum",
+      "source": "€12,50\n€1\nsum",
+      "shows": {
+        "0": [
+          "! syntax"
+        ],
+        "2": [
+          "! dependency"
+        ]
+      }
+    },
+    {
+      "name": "units in a sum",
+      "source": "€5\n3 km\nsum\nprev",
+      "shows": {
+        "2": [
+          "! unit-mismatch"
+        ],
+        "3": [
+          "! dependency"
+        ]
+      }
+    },
+    {
+      "name": "nothing above",
+      "source": "prev",
+      "shows": {
+        "0": [
+          "! nothing-above"
+        ]
+      }
+    },
+    {
+      "name": "table name that is also a variable",
+      "source": "costs = 1\n\n[costs]\n| a |\n|---|\n| =costs + 1 |",
+      "shows": {
+        "2": [],
+        "5": [
+          "2"
+        ]
+      }
+    },
+    {
+      "name": "markup-like input is only text",
+      "source": "<img src=x onerror=alert(1)> {{ \"<\" & \"script>\" }}",
+      "shows": {
+        "0": [
+          "<script>"
+        ]
+      }
+    }
+  ]
+}

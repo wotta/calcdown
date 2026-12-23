@@ -1,0 +1,14 @@
+{
+  "name": "@calcdown/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Calculations inside Markdown text: variables, tables, units, money, percentages and dates.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./json": "./dist/outputs/json.js",
+    "./markdown": "./dist/outputs/markdown.js"
+  },
+  "files": ["dist"]
+}

@@ -1,0 +1,192 @@
+import { fail, toCalcError } from './errors.ts';
+import type { CalcError } from './errors.ts';
+import type { CalcFunction } from './functions.ts';
+import { parseDate } from './operations.ts';
+import type { Operations } from './operations.ts';
+import { PRECEDENCE, SCALES, SOFT_PRECEDENCE, scan } from './scanner.ts';
+import { CURRENCY_SYMBOLS } from './units.ts';
+import { EMPTY, boolean, list, text } from './values.ts';
+import type { NumberValue, Value } from './values.ts';
+
+type Lookup = (name: string) => Value;
+type Expression = (get: Lookup) => Value;
+
+export interface ParsedFormula {
+  run: Expression;
+  /** Names used in the formula, such as `price`, `B2` or `costs.Total`. */
+  refs: string[];
+  /** A plain value such as 4, €12.50 or 24 h. */
+  literal: boolean;
+  error?: CalcError;
+}
+
+export type Parser = (source: string) => ParsedFormula;
+
+export function createParser(ops: Operations, functions: Map<string, CalcFunction>): Parser {
+  const cache = new Map<string, ParsedFormula>();
+  return source => {
+    let result = cache.get(source);
+    if (!result) {
+      try {
+        result = parse(source, ops, functions);
+      } catch (e) {
+        const error = toCalcError(e);
+        result = { refs: [], literal: false, error, run: () => { throw error; } };
+      }
+      if (cache.size > 1e5) cache.clear();
+      cache.set(source, result);
+    }
+    return result;
+  };
+}
+
+function parse(source: string, ops: Operations, functions: Map<string, CalcFunction>): ParsedFormula {
+  const { math, asBoolean, asNumber, inUnit } = ops;
+  const tokens = scan(source).filter(t => t.kind !== 'space'), refs: string[] = [];
+  let p = 0;
+
+  const is = (s: string, i = p) => tokens[i]?.text === s;
+  const isKind = (kind: string, i = p) => tokens[i]?.kind === kind;
+  const accept = (s: string) => is(s) && !!++p;
+  const unexpected = (): never => fail('syntax', !tokens[p] ? 'Formula is not finished' : is(',') ? 'Unexpected ",". Decimals use a point' : `Unexpected "${tokens[p]!.text}"`);
+  const need = (s: string) => accept(s) || unexpected();
+  const unitAt = (i: number) => {
+    const s = tokens[i]?.text ?? '', name = CURRENCY_SYMBOLS.get(s) ?? s;
+    return ops.unitInfo(name) ? name : undefined;
+  };
+  const exponent = () => (is('^') && /^\d+$/.test(tokens[p + 1]?.text ?? '') ? +tokens[(p += 2) - 1]!.text : 1);
+  function amount(digits: string) {
+    const scale = isKind('name') && SCALES.get(tokens[p]!.text);
+    return scale ? (p++, math.multiply(math.parse(digits), math.fromNumber(scale))) : math.parse(digits);
+  }
+  function items(close: string): Expression[] {
+    const out: Expression[] = [];
+    if (accept(close)) return out;
+    do out.push(expression(0)); while (accept(',') || accept(';'));
+    need(close);
+    return out;
+  }
+
+  function conversionTarget(): NumberValue {
+    if (accept('%')) return ops.percentage(math.fromNumber(1));
+    let unit = ops.count(1), divide = false;
+    do {
+      const name = unitAt(p) ?? fail('unknown-unit', `Unknown unit "${tokens[p]?.text ?? ''}"`);
+      p++;
+      const next = inUnit(math.fromNumber(1), name, exponent());
+      unit = divide ? ops.divide(unit, next) : ops.multiply(unit, next);
+      divide = is('/');
+    } while ((is('/') || is('*')) && unitAt(p + 1) && ++p);
+    return unit;
+  }
+
+  function quantity(digits: string): Value {
+    const v = amount(digits);
+    let unit = isKind('name') ? unitAt(p) : undefined;
+    if (!unit) return ops.number(v);
+    p++;
+    let total: Value = inUnit(v, unit, exponent());
+    // Combined values such as 2 h 30 min: each next unit must be a smaller one of the same kind.
+    while (isKind('number')) {
+      const next = unitAt(p + 1), current = ops.unitInfo(unit)!, smaller = next && ops.unitInfo(next)!;
+      if (!next || !smaller || smaller.dimension !== current.dimension || math.compare(smaller.factor, current.factor) >= 0) break;
+      total = ops.add(total, inUnit(math.parse(tokens[p]!.text), next));
+      unit = next;
+      p += 2;
+    }
+    return total;
+  }
+
+  function primary(): Expression {
+    const token = tokens[p] ?? unexpected(), s = token.text;
+    const constant = (value: Value): Expression => () => value;
+    p++;
+    if (token.kind === 'number') return constant(quantity(s));
+    if (token.kind === 'date') return constant(parseDate(s));
+    if (token.kind === 'text') return constant(text(s.slice(1, -1)));
+    const currency = CURRENCY_SYMBOLS.get(s);
+    if (currency) return constant(inUnit(isKind('number') ? amount(tokens[p++]!.text) : fail('syntax', `Expected an amount after ${s}`), currency));
+    if (s === 'true' || s === 'false') return constant(boolean(s === 'true'));
+    if (s === '(') {
+      const inner = expression(0);
+      need(')');
+      return inner;
+    }
+    if (s === '[') {
+      const all = items(']');
+      return get => list(all.map(e => e(get)));
+    }
+    if (token.kind !== 'name' || PRECEDENCE.has(s)) {
+      p--;
+      unexpected();
+    }
+    if (accept('(')) return call(s, items(')'));
+    refs.push(s);
+    return get => get(s);
+  }
+
+  function call(name: string, args: Expression[]): Expression {
+    if (name.toUpperCase() === 'IF') {
+      const [condition, yes, no] = args;
+      if (!condition || !yes) return fail('argument', 'IF needs a condition and a value');
+      return get => (asBoolean(condition(get)).v ? yes(get) : no ? no(get) : EMPTY);
+    }
+    const fn = functions.get(name.toUpperCase()) ?? fail('unknown-function', `Unknown function ${name}`);
+    return get => fn(...args.map(e => e(get)));
+  }
+
+  function unary(): Expression {
+    if (accept('-')) {
+      const e = expression(8), minusOne = ops.count(-1);
+      return get => ops.apply('*', e(get), minusOne);
+    }
+    if (accept('not')) {
+      const e = expression(3);
+      return get => boolean(!asBoolean(e(get)).v);
+    }
+    let e = primary();
+    while (accept('%')) {
+      const inner = e, hundred = math.fromNumber(100);
+      e = get => {
+        const q = asNumber(inner(get));
+        return ops.isPlain(q) ? ops.percentage(math.divide(q.v, hundred)) : fail('type', 'A percentage needs a plain number');
+      };
+    }
+    return e;
+  }
+
+  function conversion(value: Expression): Expression {
+    if (is('a') && is('%', p + 1)) p++;
+    const target = conversionTarget(), whole = target.percent && accept('of') ? expression(5) : null;
+    return get => ops.convert(whole ? ops.apply('/', value(get), whole(get)) : value(get), target);
+  }
+
+  function expression(minimum: number): Expression {
+    let left = unary();
+    for (;;) {
+      const op = isKind('text') ? '' : tokens[p]?.text ?? '', rank = PRECEDENCE.get(op) ?? SOFT_PRECEDENCE.get(op) ?? 0, a = left;
+      if (rank <= minimum) return left;
+      p++;
+      if (rank === 5) {
+        left = conversion(a);
+        continue;
+      }
+      const b = expression(op === '^' ? rank - 1 : rank);
+      if (op === 'and') left = get => boolean(asBoolean(a(get)).v && asBoolean(b(get)).v);
+      else if (op === 'or') left = get => boolean(asBoolean(a(get)).v || asBoolean(b(get)).v);
+      else if (op === 'on' || op === 'off') {
+        left = get => {
+          const part = asNumber(a(get));
+          return part.percent ? ops.apply(op === 'on' ? '+' : '-', b(get), part) : fail('type', `Put a percentage before "${op}", such as 20% ${op} €50`);
+        };
+      } else left = get => ops.apply(op, a(get), b(get));
+    }
+  }
+
+  const run = expression(0);
+  if (tokens[p]) unexpected();
+  const literal = !refs.length && tokens.every((t, i) =>
+    t.kind === 'name' ? !!ops.unitInfo(t.text) || SCALES.has(t.text) || t.text === 'true' || t.text === 'false'
+    : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && !i));
+  return { run, refs, literal };
+}
