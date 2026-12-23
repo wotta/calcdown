@@ -1,10 +1,13 @@
 import { arithmetics } from './arithmetic.ts';
 import type { NumberMode } from './arithmetic.ts';
-import { calculate, calculatePending, columnName, createNode, readBlocks, readDocument, updateDocument } from './document.ts';
+import { blockOn, calculate, calculatePending, columnName, createNode, readBlockEntry, readBlocks, readDocument, updateDocument } from './document.ts';
 import type { Alignment, Block as InternalBlock, Context, FormulaKind, Node, ParsedDocument } from './document.ts';
 import { toCalcError } from './errors.ts';
 import type { CalcError, ErrorCode } from './errors.ts';
+import { applyExtensions } from './extensions.ts';
+import type { BlockOutput, Extension } from './extensions.ts';
 import { createFunctions } from './functions.ts';
+import type { CalcFunction } from './functions.ts';
 import { createLocale } from './locale.ts';
 import { createOperations } from './operations.ts';
 import { createParser } from './parser.ts';
@@ -12,7 +15,9 @@ import { classify } from './scanner.ts';
 import type { TokenKind } from './scanner.ts';
 import type { ResultValue } from './values.ts';
 
-export interface EngineOptions {
+export interface EngineOptions extends Extension {
+  /** Nothing is enabled by default: `extensions: [chart()]`. */
+  extensions?: Extension[];
   /** `exact` (default) calculates with fractions. `fast` uses JavaScript numbers, with about 15 digits. */
   numbers?: NumberMode;
   /**
@@ -52,7 +57,10 @@ export interface CellData { line: number; start: number; end: number; reference:
 export type BlockData =
   | { type: 'heading'; level: number; start: number; end: number }
   | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
-  | { type: 'table'; start: number; end: number; name: string; named: boolean; alignments: Alignment[]; rows: CellData[][] };
+  | { type: 'table'; start: number; end: number; name: string; named: boolean; alignments: Alignment[]; rows: CellData[][] }
+  | { type: 'extension'; name: string; info: string; start: number; end: number };
+
+export type ExtensionResult = ({ ok: true } & BlockOutput) | { ok: false; error: { code: ErrorCode; message: string } };
 
 export interface DocumentData { locale: string; lines: string[]; blocks: BlockData[]; formulas: FormulaData[] }
 
@@ -132,7 +140,7 @@ export class CalcDocument {
     return (this.#formulas ??= this.#doc.entries.flatMap((_, line) => this.formulasOnLine(line)));
   }
   get blocks(): BlockData[] {
-    return readBlocks(this.#doc).map(block => toBlockData(block, node => this.idOf(node)));
+    return readBlocks(this.#doc, this.#context).map(block => toBlockData(block, node => this.idOf(node)));
   }
   /** The result of a variable (`total`) or table cell (`costs.B2`). */
   get(name: string): Result | undefined {
@@ -150,11 +158,41 @@ export class CalcDocument {
     const nodes = this.#doc.entries[line]?.nodes ?? [];
     return (nodes.length > 1 ? [...nodes].sort((a, b) => a.start - b.start) : nodes).map(node => new Formula(node, line, this));
   }
+  /** The first lines of blocks that an extension draws. */
+  get extensionLines(): number[] {
+    if (!this.#context.blocks.size) return [];
+    const starts: number[] = [];
+    let inside = false;
+    this.#doc.entries.forEach((entry, i) => {
+      if (entry.context !== 'block') inside = false;
+      else if (this.lines[i]!.startsWith('```')) {
+        if (!inside) starts.push(i);
+        inside = !inside;
+      }
+    });
+    return starts;
+  }
+  /** Draws the extension block that starts on this line. */
+  drawExtension(line: number, width = 480): ExtensionResult {
+    const block = blockOn(this.lines[line] ?? '', this.#context), { ops, toValue } = this.#context;
+    if (!block) return { ok: false, error: { code: 'argument', message: 'No extension draws this block' } };
+    const entries = [];
+    for (let i = line + 1; i < this.lines.length && !this.lines[i]!.startsWith('```'); i++) {
+      const { key, text } = readBlockEntry(this.lines[i]!, block.extension.textKeys), [formula] = this.formulasOnLine(i);
+      if (formula && !formula.result.ok) return { ok: false, error: formula.result.error };
+      if (text) entries.push({ key, text, result: formula?.result ?? null });
+    }
+    try {
+      return { ok: true, ...block.extension.render({ info: block.info, entries, width, locale: this.locale, format: value => ops.format(toValue(value)) }) };
+    } catch (e) {
+      return { ok: false, error: { code: 'function', message: (e as Error)?.message ?? String(e) } };
+    }
+  }
   /** The parts of formulas on a line, for highlighting. */
   tokens(line: number): Token[] {
     const marks = [...this.#doc.entries[line]?.marks ?? []].sort((a, b) => a.start - b.start);
     return marks.flatMap(({ start, end }) => this.#context.ops.locale.scan(this.lines[line]!.slice(start, end)).flatMap((token, i, all) => {
-      const kind = classify(all, i, name => this.#doc.variables.has(name)), at = start + token.start;
+      const kind = classify(all, i, name => this.#doc.variables.has(name) || this.#context.variables.has(name), name => !!this.#context.ops.unitInfo(name)), at = start + token.start;
       return kind ? { start: at, end: at + token.text.length, kind } : [];
     }));
   }
@@ -199,10 +237,11 @@ export interface Engine {
   evaluate(formula: string): Result;
 }
 
-export function createEngine({ numbers = 'exact', locale, now = () => new Date() }: EngineOptions = {}): Engine {
+export function createEngine({ numbers = 'exact', locale, now = () => new Date(), extensions = [], ...own }: EngineOptions = {}): Engine {
   const ops = createOperations(arithmetics[numbers], createLocale(locale));
-  const { table, sum, average, today } = createFunctions(ops, now);
-  const context: Context = { ops, parse: createParser(ops, table), sum, average, today };
+  const { table, sum, average, today } = createFunctions(ops, now), functions = new Map<string, CalcFunction | string>(table);
+  const settings = applyExtensions([...extensions, own], ops, functions);
+  const context: Context = { ops, parse: createParser(ops, functions), sum, average, today, ...settings };
   return {
     locale: ops.locale.name,
     run: (source, previous) => new CalcDocument(source, context, previous),

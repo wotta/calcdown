@@ -19,7 +19,8 @@ button { cursor: pointer; }
 main { display: grid; min-height: 0; }
 main.split { grid-template-columns: 1fr 1fr; }
 #output { margin: 0; padding: 20px 24px; overflow: auto; background: #FAF1F7; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-[hidden] { display: none; }
+#preview { width: 100%; height: 100%; border: 0; border-left: 1px solid #e6e0e3; }
+[hidden] { display: none !important; }
 @media (max-width: 760px) { #stats { margin-left: 0; } main.split { grid-template: 1fr 1fr / 1fr; } }
 </style>
 </head>
@@ -29,12 +30,15 @@ main.split { grid-template-columns: 1fr 1fr; }
   <label>Example <select id="example" name="example"></select></label>
   <label>Language <select id="locale" name="locale"><option value="">Browser</option><option value="nl-NL">Nederlands</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="de-DE">Deutsch</option></select></label>
   <label>Numbers <select id="numbers" name="numbers"><option value="exact">Exact</option><option value="fast">Fast</option></select></label>
-  <label>Output <select id="format" name="format"><option value="">None</option><option value="markdown">Markdown</option><option value="json">JSON</option></select></label>
+  <label>Output <select id="format" name="format"><option value="">None</option><option value="markdown">Markdown</option><option value="html">HTML</option><option value="csv">CSV (first table)</option><option value="json">JSON</option></select></label>
   <label id="errorsLabel" hidden>Errors <select id="errors" name="errors"><option value="skip">Leave out</option><option value="note">Leave out, add note</option><option value="show">Show message</option></select></label>
+  <label><input type="checkbox" id="charts" name="charts"> Charts</label>
   <button id="copy" hidden>Copy</button>
+  <button id="excel">Excel</button>
+  <button id="print">Print / PDF</button>
   <span id="stats"></span>
 </header>
-<main id="main"><pre id="output" tabindex="0" aria-label="Output" hidden></pre></main>
+<main id="main"><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre></main>
 <!-- script -->
 </body>
 </html>

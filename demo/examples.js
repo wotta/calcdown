@@ -72,6 +72,53 @@ prev / 12
 time = sum
 time * 85 EUR/h
 `,
+  'Charts': `# Charts
+
+Turn on Charts in the bar above. They are an extension, so off by default.
+
+[costs]
+| Item       | Budget | Spent   |
+|------------|--------|---------|
+| Hotel      | €450   | €474.00 |
+| Train      | €150   | €136.80 |
+| Dinner     | €250   | €328.00 |
+| Museum     | €60    | €48.00  |
+
+\`\`\`chart bar
+title: Spent per item
+labels: costs.Item
+Spent: costs.Spent
+\`\`\`
+
+\`\`\`chart bar
+title: Budget and spent
+labels: costs.Item
+Budget: costs.Budget
+Spent: costs.Spent
+\`\`\`
+
+
+\`\`\`chart pie
+title: Share of the total
+labels: costs.Item
+costs.Spent
+\`\`\`
+
+[visits]
+| Month      | Visitors |
+|------------|----------|
+| 2027-01-01 | 1840     |
+| 2027-02-01 | 2310     |
+| 2027-03-01 | 2150     |
+| 2027-04-01 | 3275     |
+| 2027-05-01 | =B5 + 10% |
+
+\`\`\`chart line
+title: Visitors per month
+labels: visits.Month
+visits.Visitors
+\`\`\`
+`,
   'Project planning': `# Project planning
 
 rate = 85 EUR/h

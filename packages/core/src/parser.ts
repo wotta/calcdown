@@ -1,6 +1,7 @@
 import { fail, toCalcError } from './errors.ts';
 import type { CalcError } from './errors.ts';
 import type { CalcFunction } from './functions.ts';
+import type { Locale } from './locale.ts';
 import { parseDate } from './operations.ts';
 import type { Operations } from './operations.ts';
 import { OPERATOR_ALIASES, PRECEDENCE, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
@@ -23,13 +24,13 @@ export interface ParsedFormula {
 
 export type Parser = (source: string) => ParsedFormula;
 
-export function createParser(ops: Operations, functions: Map<string, CalcFunction>): Parser {
+export function createParser(ops: Operations, functions: Map<string, CalcFunction | string>, locale = ops.locale): Parser {
   const cache = new Map<string, ParsedFormula>();
   return source => {
     let result = cache.get(source);
     if (!result) {
       try {
-        result = parse(source, ops, functions);
+        result = parse(source, ops, functions, locale);
       } catch (e) {
         const error = toCalcError(e);
         result = { refs: [], literal: false, error, run: () => { throw error; } };
@@ -41,8 +42,8 @@ export function createParser(ops: Operations, functions: Map<string, CalcFunctio
   };
 }
 
-function parse(source: string, ops: Operations, functions: Map<string, CalcFunction>): ParsedFormula {
-  const { math, locale, asBoolean, asNumber, inUnit } = ops;
+function parse(source: string, ops: Operations, functions: Map<string, CalcFunction | string>, locale: Locale): ParsedFormula {
+  const { math, asBoolean, asNumber, inUnit } = ops;
   const tokens = locale.scan(locale.ungroup(source)).filter(t => t.kind !== 'space').map(t => (t.kind === 'operator' ? { ...t, text: OPERATOR_ALIASES.get(t.text) ?? t.text } : t)), refs: string[] = [];
   let p = 0;
 
@@ -107,7 +108,11 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     if (token.kind === 'date') return constant(parseDate(locale.toIsoDate(s), s));
     if (token.kind === 'text') return constant(text(s.slice(1, -1)));
     const currency = CURRENCY_SYMBOLS.get(s);
-    if (currency) return constant(inUnit(isKind('number') ? amount(tokens[p++]!.text) : fail('syntax', `Expected an amount after ${s}`), currency));
+    if (currency) {
+      const negative = is('-') && isKind('number', p + 1) && !!++p; // €-12, as Dutch notation has it.
+      const value = inUnit(isKind('number') ? amount(tokens[p++]!.text) : fail('syntax', `Expected an amount after ${s}`), currency);
+      return constant(negative ? ops.negate(value) : value);
+    }
     if (s === 'true' || s === 'false') return constant(boolean(s === 'true'));
     if (s === '(') {
       const inner = expression(0);
@@ -127,14 +132,18 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     return get => get(index);
   }
 
-  function call(name: string, args: Expression[]): Expression {
-    if (name.toUpperCase() === 'IF') {
+  function call(source: string, args: Expression[]): Expression {
+    let name = source.toUpperCase(), fn = functions.get(name);
+    // Another name for a function, such as SOM for SUM. An alias can point to an alias, but not in circles.
+    for (let i = 0; typeof fn === 'string' && i < 5; i++) fn = functions.get(name = fn);
+    if (name === 'IF') {
       const [condition, yes, no] = args;
       if (!condition || !yes) return fail('argument', 'IF needs a condition and a value');
       return get => (asBoolean(condition(get)).v ? yes(get) : no ? no(get) : EMPTY);
     }
-    const fn = functions.get(name.toUpperCase()) ?? fail('unknown-function', `Unknown function ${name}`);
-    return get => fn(...args.map(e => e(get)));
+    if (typeof fn !== 'function') return fail('unknown-function', `Unknown function ${source}`);
+    const known = fn;
+    return get => known(...args.map(e => e(get)));
   }
 
   function unary(): Expression {
@@ -189,6 +198,6 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   if (tokens[p]) unexpected();
   const literal = !refs.length && tokens.every((t, i) =>
     t.kind === 'name' ? !!ops.unitInfo(t.text) || SCALES.has(t.text) || t.text === 'true' || t.text === 'false'
-    : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && !i));
+    : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && (!i || (i === 1 && CURRENCY_SYMBOLS.has(tokens[0]!.text)))));
   return { run, refs, literal };
 }

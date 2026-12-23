@@ -17,6 +17,8 @@ export interface EditorOptions {
 }
 export interface Editor {
   value: string;
+  /** Assign another engine to change settings, such as the locale or exchange rates. */
+  engine: Engine;
   readonly document: CalcDocument;
   readonly textarea: HTMLTextAreaElement;
   destroy(): void;
@@ -37,24 +39,26 @@ function lineHtml(document: CalcDocument, line: number): string {
   html += escape(text.slice(at));
   if (/^#{1,6}\s/.test(text)) html = span('heading', html);
 
-  const results = document.formulasOnLine(line).map(({ literal, source, result }) => {
+  const results = document.formulasOnLine(line).map(({ kind, literal, source, result }) => {
     if (!result.ok) return span('error', escape(`⚠ ${result.error.message}`));
-    return literal || result.text === source ? '' : span('result', escape(result.text));
+    return literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text));
   }).join('');
   return html + (results && span('results', results));
 }
 
 /** A textarea with a second layer behind it that draws the text, highlighting and results. */
 export function createEditor(parent: HTMLElement, options: EditorOptions = {}): Editor {
-  const { engine = createEngine(), onChange } = options, page = parent.ownerDocument;
-  const root = page.createElement('div'), mirror = page.createElement('div'), textarea = page.createElement('textarea');
+  const { onChange } = options, page = parent.ownerDocument;
+  const root = page.createElement('div'), mirror = page.createElement('div'), textarea = page.createElement('textarea'), drawings = page.createElement('div');
+  let engine = options.engine ?? createEngine();
   root.className = 'calcdown-editor';
   mirror.className = 'calcdown-mirror';
+  drawings.className = 'calcdown-drawings';
   textarea.className = 'calcdown-input';
   textarea.spellcheck = false;
   textarea.setAttribute('aria-label', options.label ?? 'Text with calculations');
   textarea.value = options.value ?? '';
-  root.append(mirror, textarea);
+  root.append(mirror, textarea, drawings);
   parent.append(root);
 
   let current: CalcDocument | undefined, lines: readonly string[] = [], drawn = new WeakMap<Element, string>();
@@ -92,6 +96,34 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     lines = next;
   }
 
+  // Charts and other drawn blocks stand beside their source, to the right of all text they would otherwise cover.
+  function draw(): void {
+    const starts = current!.extensionLines, margin = drawings.offsetWidth, space = root.clientWidth, rows = mirror.children as HTMLCollectionOf<HTMLElement>;
+    while (drawings.children.length > starts.length) drawings.lastChild!.remove();
+    if (!margin) return;
+    const range = page.createRange(), left = mirror.getBoundingClientRect().left;
+    const textEnd = (line: number, bottom: number) => {
+      let end = 0;
+      for (let i = line; i < rows.length && rows[i]!.offsetTop < bottom; i++) {
+        range.selectNodeContents(rows[i]!);
+        end = Math.max(end, range.getBoundingClientRect().right - left);
+      }
+      return end;
+    };
+    let free = 0;
+    starts.forEach((line, i) => {
+      const top = Math.max(free, rows[line]!.offsetTop), beside = space - textEnd(line, top + 260) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
+      const result = current!.drawExtension(line, width), html = result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
+      const box = (drawings.children[i] ?? drawings.appendChild(page.createElement('div'))) as HTMLElement;
+      if (drawn.get(box) !== html) {
+        box.innerHTML = html;
+        drawn.set(box, html);
+      }
+      Object.assign(box.style, { top: `${top}px`, width: `${width}px`, left: `${width > margin ? space - beside - 16 : space - margin - 16}px` });
+      free = top + box.offsetHeight + 8;
+    });
+  }
+
   // What is on screen comes first. The rest is calculated in slices, so typing never has to wait for it.
   let timer: ReturnType<typeof setTimeout> | undefined, frame = 0;
   function stop(): void {
@@ -103,6 +135,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     const start = performance.now(), value = textarea.value, document = (current = engine.run(value, current));
     updateLines(document.lines);
     decorate();
+    draw();
     const visible = performance.now() - start;
     let total = visible;
     const finish = (slice: number) => {
@@ -115,9 +148,15 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     finish(FIRST_SLICE);
   }
 
-  const resizing = new ResizeObserver(decorate);
+  const resizing = new ResizeObserver(() => {
+    decorate();
+    draw();
+  });
   textarea.addEventListener('input', update);
-  root.addEventListener('scroll', decorate);
+  root.addEventListener('scroll', () => {
+    decorate();
+    if (drawings.firstChild) draw(); // Results that just appeared can need the space of a chart.
+  });
   update();
   resizing.observe(root);
 
@@ -126,6 +165,11 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     set value(value: string) {
       textarea.value = value;
       root.scrollTop = 0;
+      update();
+    },
+    get engine() { return engine; },
+    set engine(next: Engine) {
+      engine = next;
       update();
     },
     get document() { return current!; },

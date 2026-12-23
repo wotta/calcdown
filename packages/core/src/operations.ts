@@ -26,10 +26,13 @@ function sameUnits(a: NumberValue, b: NumberValue): boolean {
 const ONE = rational.integer(1);
 const superscript = (n: number) => String(n).replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]!);
 
+export interface Unit { dimension: string; name: string; plural?: string; factor: Amount }
+
 export type Operations = ReturnType<typeof createOperations>;
 
 export function createOperations(math: Arithmetic, locale: Locale) {
-  const units = new Map([...UNIT_DEFINITIONS].map(([alias, u]) => [alias, { dimension: u.dimension, name: u.name, factor: math.parse(u.factor) }]));
+  const units = new Map<string, Unit>([...UNIT_DEFINITIONS].map(([alias, u]) => [alias, { dimension: u.dimension, name: u.name, factor: math.parse(u.factor) }]));
+  const currencies = new Set(CURRENCIES), rates = new Map<string, Amount>();
   const unit = (name: string) => units.get(name)!;
 
   const number = (v: Amount, dimensions: NumberValue['dimensions'] = {}, display: NumberValue['units'] = {}, percent = false): NumberValue =>
@@ -51,12 +54,12 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     for (const k in q.dimensions) v = math.divide(v, factorOf(q.units[k]!, q.dimensions[k]!));
     return math.toExact(v);
   }
-  const currencyOf = (q: NumberValue) => Object.keys(q.dimensions).find(k => q.dimensions[k] === 1 && CURRENCIES.has(k));
+  const currencyOf = (q: NumberValue) => Object.keys(q.dimensions).find(k => q.dimensions[k] === 1 && currencies.has(k));
 
   function unitText(q: NumberValue, plural: boolean, skip?: string): string {
     const part = (sign: number) => Object.keys(q.dimensions).filter(k => k !== skip && q.dimensions[k]! * sign > 0).map(k => {
-      const { name } = unit(q.units[k]!), power = Math.abs(q.dimensions[k]!);
-      return name + (plural && sign > 0 && /^(day|week|month|year)$/.test(name) ? 's' : '') + (power > 1 ? superscript(power) : '');
+      const { name, plural: many } = unit(q.units[k]!), power = Math.abs(q.dimensions[k]!);
+      return (plural && sign > 0 ? many ?? (/^(day|week|month|year)$/.test(name) ? `${name}s` : name) : name) + (power > 1 ? superscript(power) : '');
     });
     const top = part(1).join('·'), bottom = part(-1).join('/');
     return (top && ' ' + top) + (bottom && '/' + bottom);
@@ -101,6 +104,52 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     return { type: 'quantity', value: rational.toDecimal(amount), unit: [part(1).join('*') || '1', ...part(-1)].join('/') };
   }
 
+  /** The reverse of toData. `readUnit` turns a unit such as `km/h` into a quantity of 1. */
+  function fromData(data: ResultValue, readUnit: (unit: string) => Value): Value {
+    switch (data.type) {
+      case 'empty': return { t: 'empty' };
+      case 'text': return text(String(data.value));
+      case 'boolean': return boolean(data.value);
+      case 'list': return list(data.value.map(item => fromData(item, readUnit)));
+      case 'date': {
+        const [day = '', time = '00:00'] = data.value.split('T'), [hours = 0, minutes = 0] = time.split(':').map(Number);
+        return date(parseDate(day).v + hours * 3600 + minutes * 60);
+      }
+      case 'number': return number(math.parse(data.value));
+      case 'percent': return percentage(math.divide(math.parse(data.value), math.fromNumber(100)));
+      case 'money': return units.has(data.currency) ? inUnit(math.parse(data.value), data.currency) : fail('unknown-unit', `Unknown currency "${data.currency}"`);
+      case 'quantity': return multiply(number(math.parse(data.value)), readUnit(data.unit));
+      default: return fail('argument', 'Unknown type of result');
+    }
+  }
+
+  function defineUnit(names: string[], base: Value | null): void {
+    const [name = '', plural] = names;
+    const dimension = base?.t === 'number' && Object.keys(base.dimensions).length === 1 && Object.values(base.dimensions)[0] === 1 ? Object.keys(base.dimensions)[0]! : base ? null : name;
+    if (dimension === null) throw new TypeError(`Unit "${name}" needs one other unit, such as "24 piece"`);
+    for (const alias of names) units.set(alias, { dimension, name, factor: base?.t === 'number' ? base.v : math.fromNumber(1), ...(plural && { plural }) });
+  }
+  function setRates(table: Record<string, string | number>): void {
+    for (const [code, rate] of Object.entries(table)) {
+      if (!/^[A-Z]{3}$/.test(code) || !(Number(rate) > 0)) throw new TypeError(`"${code}: ${rate}" is not a valid exchange rate`);
+      if (!currencies.has(code)) {
+        currencies.add(code);
+        for (const alias of [code, code.toLowerCase()]) units.set(alias, { dimension: code, name: code, factor: math.fromNumber(1) });
+      }
+      rates.set(code, math.parse(String(rate)));
+    }
+  }
+  /** Exchanges the currency in q for the one in target, when that is all that differs and both have a rate. */
+  function exchange(q: NumberValue, target: NumberValue): NumberValue {
+    if (!rates.size || sameUnits(q, target)) return q;
+    const only = (a: NumberValue, b: NumberValue) => Object.keys(a.dimensions).filter(k => a.dimensions[k] !== b.dimensions[k]);
+    const [from, ...more] = only(q, target), [to, ...others] = only(target, q);
+    const fromRate = rates.get(from ?? ''), toRate = rates.get(to ?? ''), power = q.dimensions[from ?? ''];
+    if (more.length || others.length || !from || !to || !fromRate || !toRate || power !== target.dimensions[to] || to in q.dimensions) return q;
+    const rate = math.power(math.divide(toRate, fromRate), math.fromNumber(power!)), { [from]: _, ...rest } = q.dimensions;
+    return number(math.multiply(q.v, rate), { ...rest, [to]: power! }, { ...q.units, [to]: to });
+  }
+
   const NAMES = { text: 'text', boolean: 'true/false', date: 'a date', list: 'a list', empty: 'an empty cell' };
   const describe = (v: Value) => (v.t !== 'number' ? NAMES[v.t] : v.percent ? '%' : unitText(v, false).trim() || 'a plain number');
 
@@ -132,6 +181,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     }
     if (a.t !== 'number' || b.t !== 'number') return fail('type', `Can't combine ${describe(a)} and ${describe(b)}. Join text with &`);
     if (b.percent && !a.percent) return number(math.multiply(a.v, math.add(math.fromNumber(1), b.v)), a.dimensions, a.units);
+    b = exchange(b, a);
     return sameUnits(a, b) ? number(math.add(a.v, b.v), a.dimensions, a.units, a.percent) : fail('unit-mismatch', `Can't combine ${describe(a)} and ${describe(b)}`);
   }
   function subtract(a: Value, b: Value): Value {
@@ -165,13 +215,14 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   }
 
   function compare(a: Value, b: Value): number {
+    if (a.t === 'number' && b.t === 'number') b = exchange(b, a);
     if (a.t === 'number' && b.t === 'number' && sameUnits(a, b)) return math.compare(a.v, b.v);
     if (a.t === 'empty' && b.t === 'empty') return 0;
     if (a.t !== b.t || a.t === 'number' || a.t === 'list' || a.t === 'empty') return fail('type', `Can't compare ${describe(a)} with ${describe(b)}`);
     const x = a.v, y = (b as typeof a).v;
     return x === y ? 0 : x < y ? -1 : 1;
   }
-  const isEqual = (a: Value, b: Value) => a.t === b.t && (a.t !== 'number' || sameUnits(a, b as NumberValue)) && !compare(a, b);
+  const isEqual = (a: Value, b: Value) => a.t === b.t && (a.t !== 'number' || sameUnits(a, exchange(b as NumberValue, a))) && !compare(a, b);
 
   const operators: Record<string, (a: Value, b: Value) => Value> = {
     '+': add, '-': subtract, '*': multiply, of: multiply, '/': divide, '^': power,
@@ -195,7 +246,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
 
   function convert(v: Value, target: NumberValue): Value {
     if (v.t === 'list') return list(v.v.map(x => convert(x, target)));
-    const q = asNumber(v);
+    const q = exchange(asNumber(v), target);
     // A plain number has no unit yet, so it gets this one: 500 in euro.
     if (isPlain(q) && !q.percent && !isPlain(target)) return number(math.multiply(q.v, target.v), target.dimensions, target.units);
     return sameUnits(q, target) ? number(q.v, target.dimensions, target.units, target.percent) : fail('unit-mismatch', `Can't convert ${describe(q)} to ${describe(target)}`);
@@ -213,6 +264,8 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   return {
     math, locale, number, count, percentage, inUnit, isPlain, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
     add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round,
+    fromData, defineUnit, setRates,
     unitInfo: (name: string) => units.get(name),
+    unitValue: (name: string) => (units.has(name) ? inUnit(math.fromNumber(1), name) : undefined),
   };
 }

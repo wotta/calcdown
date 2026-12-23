@@ -1,11 +1,12 @@
 import { CalcError, fail, toCalcError } from './errors.ts';
+import type { Settings } from './extensions.ts';
 import type { Operations } from './operations.ts';
 import type { ParsedFormula, Parser } from './parser.ts';
 import { LINES_ABOVE, RESERVED } from './scanner.ts';
 import { EMPTY, list, text } from './values.ts';
 import type { DateValue, Value } from './values.ts';
 
-export type FormulaKind = 'definition' | 'line' | 'inline' | 'cell';
+export type FormulaKind = 'definition' | 'line' | 'inline' | 'cell' | 'block';
 
 /** One calculation. Never changes after it is calculated, because documents share unchanged nodes. */
 export interface Node {
@@ -38,7 +39,7 @@ export type Alignment = 'left' | 'center' | 'right' | null;
 export interface Table { name: string; named: boolean; start: number; end: number; alignments: Alignment[]; rows: Cell[][] }
 
 interface Line {
-  context: 'text' | 'code' | 'table';
+  context: 'text' | 'code' | 'table' | 'block';
   nodes: Node[];
   /** Ranges to highlight. */
   marks: { start: number; end: number }[];
@@ -49,7 +50,8 @@ interface Line {
 export type Block =
   | { type: 'heading'; level: number; start: number; end: number }
   | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
-  | { type: 'table'; start: number; end: number; table: Table };
+  | { type: 'table'; start: number; end: number; table: Table }
+  | { type: 'extension'; name: string; info: string; start: number; end: number };
 
 export interface ParsedDocument {
   lines: string[];
@@ -64,7 +66,7 @@ export interface ParsedDocument {
   today: number;
 }
 
-export interface Context {
+export interface Context extends Settings {
   ops: Operations;
   parse: Parser;
   sum(values: Value[]): Value;
@@ -84,6 +86,7 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const WHOLE_LINE = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/;
 const FENCE = '```';
+const BLOCK_ENTRY = /^(\s*([^:"([\]]+?)\s*:\s+)?(.*?)\s*$/;
 
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, '_').replace(/^_|_$/g, '');
 export function columnName(index: number): string {
@@ -148,7 +151,7 @@ function readUnmarked(doc: ParsedDocument, context: Context, line: number): void
   const [, marker = '', formula = ''] = WHOLE_LINE.exec(source) ?? [];
   const { error, literal, refs } = context.parse(formula);
   const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
-  const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !LINES_ABOVE.has(formula);
+  const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !context.variables.has(formula) && !LINES_ABOVE.has(formula);
   const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown));
   const isMistyped = () => (error?.code === 'syntax' ? hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula) : looksLikeFormula(doc, context, formula));
   if (!isFormula && !isMistyped()) return;
@@ -156,9 +159,9 @@ function readUnmarked(doc: ParsedDocument, context: Context, line: number): void
 }
 
 // 20% of pric is clearly meant as a formula, so its error is shown. "Two of them" or "yes or no" is not.
-function looksLikeFormula(doc: ParsedDocument, { ops }: Context, source: string): boolean {
+function looksLikeFormula(doc: ParsedDocument, { ops, variables }: Context, source: string): boolean {
   const tokens = ops.locale.scan(source).filter(t => t.kind !== 'space');
-  const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
+  const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
   const startsLikeOne = tokens[0]?.kind === 'number' || /^[€$£(-]$/.test(tokens[0]?.text ?? '') || isKnown(0);
   return startsLikeOne && tokens.length > 1 && tokens.some((t, i) => /^[%*/+^×÷€$£]$/.test(t.text) || isKnown(i));
 }
@@ -209,13 +212,29 @@ function readTable(doc: ParsedDocument, context: Context, start: number, given: 
 
 const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
 
+/** The extension that draws the fenced block starting on this line, if any. */
+export function blockOn(source: string, context: Context) {
+  const [, name = '', info = ''] = /^```\s*([\p{L}\d_-]+)\s*(.*?)\s*$/u.exec(source) ?? [], extension = context.blocks.get(name.toLowerCase());
+  return extension && { name: name.toLowerCase(), info, extension };
+}
+export function readBlockEntry(source: string, textKeys: string[] = []) {
+  const [, marker = '', key = null, text = ''] = BLOCK_ENTRY.exec(source) ?? [];
+  return { start: marker.length, key, text, isText: key !== null && textKeys.includes(key.toLowerCase()) };
+}
+function readBlockLine(doc: ParsedDocument, context: Context, line: number, textKeys?: string[]): Line {
+  const entry = emptyLine('block'), { start, text, isText } = readBlockEntry(doc.lines[line]!, textKeys);
+  if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
+  return entry;
+}
+
 export function readDocument(source: string, context: Context): ParsedDocument {
   const lines = source.split(/\r?\n/), doc: ParsedDocument = { lines, entries: [], variables: new Map(), tables: new Map(), order: [], pending: [], calculated: 0, today: context.today().v };
-  let fenced = false;
+  let fenced = false, block: ReturnType<typeof blockOn>;
   for (let i = 0; i < lines.length; i++) {
     const isFence = lines[i]!.startsWith(FENCE);
     if (fenced || isFence) {
-      doc.entries[i] = emptyLine('code');
+      if (isFence && !fenced) block = blockOn(lines[i]!, context);
+      doc.entries[i] = !block ? emptyLine('code') : isFence ? emptyLine('block') : readBlockLine(doc, context, i, block.extension.textKeys);
       if (isFence) fenced = !fenced;
       continue;
     }
@@ -291,6 +310,10 @@ export function updateDocument(previous: ParsedDocument, source: string, context
   for (const i of added) {
     const { context: kind } = doc.entries[i]!;
     if (kind === 'text') doc.entries[i] = readText(doc, context, i);
+    if (kind === 'block') {
+      const start = lines.slice(0, i).findLast(line => line.startsWith(FENCE))!;
+      doc.entries[i] = readBlockLine(doc, context, i, blockOn(start, context)?.extension.textKeys);
+    }
     if (kind === 'table') {
       const [key, table] = [...doc.tables].find(([, t]) => i >= t.start + 2 && i < t.end) ?? [];
       if (!key || !table || !lines[i]!.includes('|')) return null;
@@ -346,7 +369,7 @@ export function updateDocument(previous: ParsedDocument, source: string, context
   return doc;
 }
 
-export function readBlocks(doc: ParsedDocument): Block[] {
+export function readBlocks(doc: ParsedDocument, settings: Context): Block[] {
   const blocks: Block[] = [], tables = [...doc.tables.values()];
   const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation', line: number) => {
     const last = blocks.at(-1);
@@ -355,10 +378,11 @@ export function readBlocks(doc: ParsedDocument): Block[] {
   };
   for (let i = 0; i < doc.lines.length; i++) {
     const line = doc.lines[i]!, { context, whole } = doc.entries[i]!, heading = HEADING.exec(line);
-    if (context === 'code') {
+    if (context === 'code' || context === 'block') {
       let end = i + 1;
       while (end < doc.lines.length && !doc.lines[end]!.startsWith(FENCE)) end++;
-      blocks.push({ type: 'code', start: i, end: Math.min(end + 1, doc.lines.length) });
+      const position = { start: i, end: Math.min(end + 1, doc.lines.length) }, block = context === 'block' && blockOn(line, settings);
+      blocks.push(block ? { type: 'extension', name: block.name, info: block.info, ...position } : { type: 'code', ...position });
       i = end;
     } else if (context === 'table') {
       const table = tables.find(t => t.end > i)!;
@@ -377,14 +401,14 @@ const single = (values: Value[]) => values[0]!;
 const constant = (value: Value): Reference => ({ cells: [value], combine: single });
 const unknown = (message: string) => new CalcError('unknown-name', message);
 
-function linesAbove(doc: ParsedDocument, { sum, average }: Context, name: string, line: number): Reference | CalcError {
+function linesAbove(doc: ParsedDocument, { sum, average, variables }: Context, name: string, line: number): Reference | CalcError {
   let i = line - 1;
   if (name === 'prev') {
     while (i >= 0 && !doc.entries[i]!.whole) i--;
     return i < 0 ? new CalcError('nothing-above', 'No result above this line') : { cells: [doc.entries[i]!.whole!], combine: single };
   }
   // Lines that use sum or avg themselves are skipped, so subtotals do not count twice.
-  const isTotal = (node: Node) => node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref));
+  const isTotal = (node: Node) => node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref) && !variables.has(ref));
   const cells: Node[] = [];
   while (i >= 0 && !doc.lines[i]!.trim()) i--;
   for (; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) {
@@ -427,8 +451,9 @@ function resolve(doc: ParsedDocument, context: Context, name: string, scope: str
     const c = table!.rows[0]!.findIndex(header => slug(header.text) === slug(key));
     return c < 0 ? unknown(`Table "${table!.name}" has no cell or column "${key}"`) : { cells: table!.rows.slice(1).map((_, r) => cellAt(r + 1, c)), combine: list };
   }
-  const variable = doc.variables.get(key), { ops } = context;
+  const variable = doc.variables.get(key), setting = context.variables.get(key), { ops } = context;
   if (variable) return { cells: [variable], combine: single };
+  if (setting) return constant(setting);
   if (LINES_ABOVE.has(key) && scope === null) return linesAbove(doc, context, key, line);
   if (key === 'today') return constant(context.today());
   if (key === 'pi') return constant(ops.number(ops.math.parse('3.1415926535897932384626433832795028841972')));

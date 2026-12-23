@@ -1,5 +1,5 @@
 import type { RawToken } from './locale.ts';
-import { CURRENCY_SYMBOLS, UNIT_DEFINITIONS } from './units.ts';
+import { CURRENCY_SYMBOLS } from './units.ts';
 
 export const PRECEDENCE = new Map(Object.entries({
   or: 1, and: 2, '=': 3, '==': 3, '!=': 3, '<>': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '&': 4, to: 5, in: 5, '+': 6, '-': 6, '*': 7, '/': 7, of: 7, '^': 9,
@@ -14,7 +14,7 @@ export const LINES_ABOVE = new Set(['sum', 'avg', 'prev']);
 
 export type TokenKind = 'number' | 'text' | 'function' | 'name' | 'operator';
 
-export function classify(tokens: RawToken[], index: number, isVariable: (name: string) => boolean): TokenKind | null {
+export function classify(tokens: RawToken[], index: number, isVariable: (name: string) => boolean, isUnit: (name: string) => boolean): TokenKind | null {
   const { kind, text } = tokens[index]!;
   if (kind === 'space' || kind === 'unknown') return null;
   if (kind === 'date' || CURRENCY_SYMBOLS.has(text)) return 'number';
@@ -26,5 +26,5 @@ export function classify(tokens: RawToken[], index: number, isVariable: (name: s
   const before = tokens.slice(Math.max(0, index - 2), index).findLast(t => t.kind !== 'space');
   const followsValue = before && (before.kind !== 'operator' || /^[)\]%€$£]$/.test(before.text));
   if ((SOFT_PRECEDENCE.has(text) && followsValue) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
-  return UNIT_DEFINITIONS.has(text) || SCALES.has(text) ? 'number' : 'name';
+  return isUnit(text) || SCALES.has(text) ? 'number' : 'name';
 }

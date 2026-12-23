@@ -8,7 +8,13 @@
   "exports": {
     ".": "./dist/index.js",
     "./json": "./dist/outputs/json.js",
-    "./markdown": "./dist/outputs/markdown.js"
+    "./markdown": "./dist/outputs/markdown.js",
+    "./html": "./dist/outputs/html.js",
+    "./csv": "./dist/outputs/csv.js",
+    "./xlsx": "./dist/outputs/xlsx.js",
+    "./chart": "./dist/extensions/chart.js"
   },
-  "files": ["dist"]
+  "files": [
+    "dist"
+  ]
 }

@@ -468,6 +468,10 @@
         "formula": "€5 in dollar",
         "error": "unit-mismatch",
         "message": "Can't convert EUR to USD"
+      },
+      {
+        "formula": "€-12 + €2",
+        "result": "-€10.00"
       }
     ],
     "documents": [
@@ -872,6 +876,16 @@
           "7": [],
           "8": []
         }
+      },
+      {
+        "name": "negative amounts with the sign after the currency",
+        "source": "€-5\n€10\nsum",
+        "shows": {
+          "0": [],
+          "2": [
+            "€5.00"
+          ]
+        }
       }
     ],
     "locale": "en-US"
@@ -960,6 +974,10 @@
         "formula": "31-02-2027",
         "error": "invalid-date",
         "message": "31-02-2027 is not a valid date"
+      },
+      {
+        "formula": "€ -12,50 * 2",
+        "result": "€ -25,00"
       }
     ],
     "documents": [

@@ -1,12 +1,8 @@
 import type { CalcDocument, Formula } from '../engine.ts';
+import { errorNote, isMistyped } from './errors.ts';
+import type { ErrorOptions } from './errors.ts';
 
-export interface MarkdownOptions {
-  /**
-   * What to do with formulas that failed. `skip` (default) leaves them out, `note` also adds a line at the end
-   * that says so, and `show` prints the error message in place.
-   */
-  errors?: 'skip' | 'note' | 'show';
-}
+export type MarkdownOptions = ErrorOptions;
 
 const escapeText = (s: string) => s.replace(/[\\`*_[\]<>]/g, '\\$&');
 
@@ -15,10 +11,6 @@ function resultOf({ result }: Formula, inTable: boolean): string {
   const text = result.value.type === 'text' ? escapeText(result.text) : result.text;
   return inTable ? text.replaceAll('|', '\\|') : text;
 }
-
-// Mistyped lines such as €12,50 or "20% of people" may just be text, so they are never left out.
-const isMistyped = ({ kind, start, outerStart, result }: Formula) =>
-  !result.ok && ((kind === 'line' && ['syntax', 'unknown-name', 'unknown-unit', 'unknown-function'].includes(result.error.code)) || (kind === 'cell' && outerStart === start));
 
 /** The line with results filled in, or null when the whole line is left out. */
 function renderLine(line: string, formulas: readonly Formula[], skipErrors: boolean): string | null {
@@ -37,13 +29,6 @@ function renderLine(line: string, formulas: readonly Formula[], skipErrors: bool
   return out + line.slice(at);
 }
 
-function errorNote(document: CalcDocument): string {
-  const failed = document.formulas.filter(f => !f.result.ok && !isMistyped(f));
-  if (!failed.length) return '';
-  const lines = [...new Set(failed.map(f => f.line + 1))].sort((a, b) => a - b);
-  return `\n\n> ⚠ ${failed.length} formula${failed.length > 1 ? 's' : ''} left out because of errors (line${lines.length > 1 ? 's' : ''} ${lines.join(', ')} of the original)`;
-}
-
 /** The document as Markdown, with formulas replaced by their results. */
 export function markdown(document: CalcDocument, { errors = 'skip' }: MarkdownOptions = {}): string {
   const lines = document.lines.map((line, i) => renderLine(line, document.formulasOnLine(i), errors !== 'show'));
@@ -53,6 +38,12 @@ export function markdown(document: CalcDocument, { errors = 'skip' }: MarkdownOp
       for (let i = block.start; i < block.end; i++) if (lines[i] !== null) kept.push(i);
       // Two spaces at the end keep calculations on separate lines instead of joining them into one paragraph.
       for (const i of kept.slice(0, -1)) lines[i] = `${lines[i]!.trimEnd()}  `;
+    }
+    if (block.type === 'extension') {
+      const drawing = document.drawExtension(block.start);
+      lines.fill(null, block.start, block.end);
+      if (drawing.ok) lines[block.start] = drawing.markdown ?? null;
+      else if (errors === 'show') lines[block.start] = `⚠ ${drawing.error.message}`;
     }
     if (block.type === 'table' && block.named) lines[block.start] = `**${escapeText(block.name)}**\n`;
   }
@@ -66,5 +57,6 @@ export function markdown(document: CalcDocument, { errors = 'skip' }: MarkdownOp
     }
   }
   const text = out.join('\n');
-  return errors === 'note' ? text.trimEnd() + errorNote(document) : text;
+  const note = errors === 'note' && errorNote(document);
+  return note ? `${text.trimEnd()}\n\n> ${note}` : text;
 }

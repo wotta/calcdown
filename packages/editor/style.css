@@ -8,6 +8,7 @@
   --calcdown-background: #fff;
   display: grid;
   height: 100%;
+  position: relative;
   overflow: hidden auto;
   color: var(--calcdown-text);
   background: var(--calcdown-background);
@@ -55,7 +56,14 @@
 .calcdown-result { background: var(--calcdown-result); }
 .calcdown-error { color: var(--calcdown-accent); background: var(--calcdown-background); }
 
+/* The width is that of the space that is always empty next to the text, see the padding above. */
+.calcdown-drawings { position: absolute; top: 0; left: 0; width: calc(17em - 32px); }
+.calcdown-drawings > div { position: absolute; font-size: 13px; background: var(--calcdown-background); }
+.calcdown-drawings svg { display: block; max-width: 100%; }
+.calcdown-chart-point:hover rect { fill: rgb(64 60 62 / .06); }
+
 @media (max-width: 760px) {
+  .calcdown-drawings { display: none; }
   .calcdown-input, .calcdown-mirror { padding: 16px 8em 40px 16px; }
   .calcdown-results { right: 0; }
 }
