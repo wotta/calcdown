@@ -20,7 +20,8 @@ const exampleText = name => (engine.evaluate('1,5').ok ? examples[name].replace(
 for (const name in examples) example.add(new Option(name));
 let stored = null;
 try { stored = localStorage.calcdown ?? null; } catch { /* storage is optional */ }
-let loaded = Object.keys(examples).find(name => exampleText(name) === stored) ?? example.value;
+const isExample = name => !!stored && stored.startsWith(name.endsWith('formulas') ? '# Stress test' : exampleText(name)) && exampleText(name) === stored;
+let loaded = Object.keys(examples).find(isExample) ?? example.value;
 example.value = loaded;
 
 function outputOf(document) {
@@ -68,9 +69,9 @@ example.addEventListener('change', () => {
 });
 for (const setting of [numbers, locale, charts]) {
   setting.addEventListener('change', () => {
-    const isExample = editor.value === exampleText(loaded);
+    const unchanged = editor.value === exampleText(loaded);
     engine = editor.engine = createSettings();
-    if (isExample && editor.value !== exampleText(loaded)) editor.value = exampleText(loaded);
+    if (unchanged && editor.value !== exampleText(loaded)) editor.value = exampleText(loaded);
   });
 }
 for (const setting of [format, errors]) setting.addEventListener('change', () => showOutput(editor.document));

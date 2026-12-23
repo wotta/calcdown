@@ -140,8 +140,8 @@ finish = start + CEIL(working_days / 5) * 1 week - 3 days
 With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
 Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
 `,
-  '1,000 formulas': stress(1000),
-  '10,000 formulas': stress(10000),
+  get '1,000 formulas'() { return stress(1000); },
+  get '10,000 formulas'() { return stress(10000); },
 };
 function stress(n) {
   const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];

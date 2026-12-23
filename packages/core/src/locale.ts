@@ -36,9 +36,14 @@ export function createLocale(name = detectLocale()) {
     if (!formatter) formats.set(key, formatter = new Intl.NumberFormat(name, { ...latin, ...options }));
     return formatter.format(decimal as Intl.StringNumericLiteral).replace(/[\u00a0\u202f]/g, ' ');
   }
-  const day = new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-  const dayAndTime = new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const weekday = new Intl.DateTimeFormat(name, { ...utc, weekday: 'long' });
+  // Made when first used, because each one takes about a millisecond.
+  const later = <T>(make: () => T) => {
+    let made: T | undefined;
+    return () => (made ??= make());
+  };
+  const day = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }));
+  const dayAndTime = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  const weekday = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'long' }));
 
   return {
     name,
@@ -62,7 +67,7 @@ export function createLocale(name = detectLocale()) {
     percent: (fraction: string) => format('percent', fraction, { style: 'percent', maximumFractionDigits: 2 }),
     money: (decimal: string, currency: string) => format(currency, decimal, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }),
     moneyDigits: (currency: string) => new Intl.NumberFormat(name, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2,
-    date: (seconds: number) => (seconds % 86400 ? dayAndTime : day).format(seconds * 1000).replace(/[\u00a0\u202f]/g, ' '),
-    weekday: (seconds: number) => weekday.format(seconds * 1000),
+    date: (seconds: number) => (seconds % 86400 ? dayAndTime() : day()).format(seconds * 1000).replace(/[\u00a0\u202f]/g, ' '),
+    weekday: (seconds: number) => weekday().format(seconds * 1000),
   };
 }

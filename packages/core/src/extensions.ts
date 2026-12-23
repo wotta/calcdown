@@ -4,6 +4,7 @@ import { CalcError, toCalcError } from './errors.ts';
 import { createLocale } from './locale.ts';
 import type { Operations } from './operations.ts';
 import { createParser } from './parser.ts';
+import type { Parser } from './parser.ts';
 import type { ResultValue, Value } from './values.ts';
 
 /** What an own function may return. `{ type: 'money', value: 4.95, currency: 'EUR' }`, or simply a number, text or boolean. */
@@ -68,10 +69,11 @@ function checkName(name: string, kind: string): string {
 
 export function applyExtensions(extensions: Extension[], ops: Operations, functions: Map<string, CalcFunction | string>): Settings {
   const settings: Settings = { variables: new Map(), blocks: new Map(), toValue };
-  const parse = createParser(ops, functions, createLocale('en-US'));
+  let parser: Parser | undefined;
 
   function evaluate(formula: string, where: string): Value {
-    const { run, refs } = parse(formula);
+    parser ??= createParser(ops, functions, createLocale('en-US'));
+    const { run, refs } = parser(formula);
     try {
       return run(index => {
         const name = refs[index]!, value = settings.variables.get(name) ?? ops.unitValue(name);
