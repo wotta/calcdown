@@ -16,5 +16,9 @@
   },
   "files": [
     "dist"
-  ]
+  ],
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  }
 }

@@ -1,0 +1,41 @@
+# @calcdown/editor
+
+A text field for [Calcdown](../core) documents, with highlighting and live results. It is a normal `<textarea>`, so typing, selecting and undo work as people expect.
+
+```ts
+import { createEngine } from '@calcdown/core';
+import { createEditor } from '@calcdown/editor';
+import '@calcdown/editor/style.css';
+
+const editor = createEditor(document.querySelector('#notes')!, {
+  engine: createEngine({ locale: 'nl-NL' }),
+  value: 'price = €12,50\nprice * 3',
+  label: 'Notes',
+  onChange({ value, document }) {
+    console.log(value, document.get('price'));
+  },
+});
+```
+
+The editor fills its parent, so give that element a height.
+
+| Option | Meaning |
+|---|---|
+| `engine` | From `createEngine`. By default one with the language of the browser. |
+| `value` | The text to start with |
+| `label` | Name for screen readers |
+| `onChange` | Called at the start and after every change, when everything is calculated. Gets `value`, `document` and `timing`. |
+
+| Member | Meaning |
+|---|---|
+| `value` | Read or replace the text |
+| `engine` | Assign another engine to change settings |
+| `document` | The current document |
+| `textarea` | The text field itself, for example to focus it |
+| `destroy()` | Removes the editor |
+
+## Styling
+
+Set these variables on `.calcdown-editor`: `--calcdown-text`, `--calcdown-accent`, `--calcdown-name`, `--calcdown-number`, `--calcdown-string`, `--calcdown-result`, `--calcdown-background`.
+
+Highlighting must not change the width of text. Use colors, not bold or another font size, or the results drift away from their line.

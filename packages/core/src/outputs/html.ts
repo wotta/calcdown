@@ -163,7 +163,7 @@ hr { border: 0; border-top: 1px solid #e6e0e3; margin: 1.6em 0; }
   @page { margin: 18mm; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   h1, h2, h3, h4, h5, h6 { break-after: avoid; }
-  tr, figure, blockquote { break-inside: avoid; }
+  table, tr, figure, blockquote { break-inside: avoid; }
   thead { display: table-header-group; }
 }
 `;

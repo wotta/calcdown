@@ -8,6 +8,15 @@
     ".": "./dist/index.js",
     "./style.css": "./style.css"
   },
-  "files": ["dist", "style.css"],
-  "dependencies": { "@calcdown/core": "0.1.0" }
+  "files": [
+    "dist",
+    "style.css"
+  ],
+  "dependencies": {
+    "@calcdown/core": "0.1.0"
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  }
 }

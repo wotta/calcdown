@@ -1,0 +1,163 @@
+# @calcdown/core
+
+Calculations inside Markdown text: variables, tables, units, money, percentages and dates. No dependencies.
+
+```ts
+import { createEngine } from '@calcdown/core';
+import { markdown } from '@calcdown/core/markdown';
+
+const engine = createEngine({ locale: 'en-US' });
+const document = engine.run(`
+price = €12.50
+total = price * 3 + 21%
+
+You pay {{ total }}.
+`);
+
+document.get('total');
+// { ok: true, value: { type: 'money', value: '45.375', currency: 'EUR' }, text: '€45.38' }
+
+document.render(markdown); // ... You pay €45.38.
+```
+
+## Writing documents
+
+| Write | Result |
+|---|---|
+| `price = €12.50` | Defines a variable. The order of lines does not matter. |
+| `price * 3` or `Total: price * 3` | A line that is a formula is calculated. |
+| `We need {{ qty = 3 }} for {{ qty * price }}` | Formulas and variables inside a sentence. |
+| `sum`, `avg`, `prev` | The block of lines above, or the last result. |
+| `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
+| `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
+| `2027-01-31 + 1 month`, `today + 2 weeks` | Dates. |
+| `[7, 8.5] * 2` | Lists. |
+| `"a" & 1` | Text needs quotes, and `&` joins. |
+
+A Markdown table can have a name on the line above. Cells that start with `=` are formulas. Row 1 is the header.
+
+```
+[costs]
+| Item  | Price  | Count | Total    |
+|-------|--------|-------|----------|
+| Train | €34.20 | 4     | =B2 * C2 |
+
+total = SUM(costs.Total)
+first = costs.D2
+```
+
+**Functions:** `SUM AVG MEDIAN MIN MAX COUNT COUNTIF SUMIF ROUND FLOOR CEIL ABS SQRT MOD CHANGE IF LEN UPPER LOWER JOIN SORT UNIQUE ITEM TODAY YEAR MONTH DAY WEEKDAY WORKDAYS`
+
+## Engine options
+
+| Option | Meaning |
+|---|---|
+| `locale` | Notation of numbers and dates. Defaults to the browser or system language. |
+| `numbers` | `'exact'` (default) uses fractions. `'fast'` uses JavaScript numbers, with about 15 digits. |
+| `now` | Function that gives the current time, for `today`. |
+| `functions`, `units`, `variables`, `rates`, `blocks` | Your own additions, see below. |
+| `extensions` | A list of such additions, for example `[chart()]`. |
+
+**Always pass `locale` for documents that are stored or shared.** `1.200` is 1200 in Dutch and 1.2 in English. In languages with a decimal comma, separate arguments with `;`, as in `SUM(1,5; 2)`.
+
+## Adding your own functions, units, variables and rates
+
+```ts
+const engine = createEngine({
+  locale: 'en-US',
+  functions: {
+    SHIPPING: weight => {
+      if (weight?.type !== 'quantity' || weight.unit !== 'kg') throw new Error('give a weight in kg');
+      return { type: 'money', value: Number(weight.value) > 2 ? 6.95 : 3.95, currency: 'EUR' };
+    },
+    SOM: 'SUM', // another name for an existing function
+  },
+  units: { 'piece, pieces': null, 'box, boxes': '24 piece' },
+  variables: { vat: '21%', price: '€12.50' },
+  rates: { EUR: 1, USD: '1.08' }, // the same value in each currency
+});
+
+engine.evaluate('SHIPPING(3 kg) + $10.80'); // €16.95
+```
+
+- Functions get and return plain data. Return a number, text, boolean, or an object with a `type`. An error you throw is shown to the user.
+- Functions must always give the same result for the same arguments, because results are reused.
+- Formulas in these settings always use a decimal point, whatever the `locale`.
+- To change settings later, create a new engine.
+
+## Charts
+
+Charts are an extension and off by default.
+
+```ts
+import { chart } from '@calcdown/core/chart';
+
+const engine = createEngine({ extensions: [chart()] });
+```
+
+````
+```chart bar
+title: Cost per item
+labels: costs.Item
+Total: costs.Total
+```
+````
+
+Use `bar`, `line` or `pie`. Every line besides `title` and `labels` is a series, with the word before the colon as its name. `chart({ colors: ['#0055aa'] })` changes the colors. A chart becomes an SVG in HTML and a table in Markdown.
+
+To draw your own blocks, add them under `blocks`:
+
+```ts
+const progress = {
+  blocks: {
+    progress: {
+      render({ entries }) {
+        const [first] = entries, value = first?.result?.ok ? first.result.value : null;
+        if (value?.type !== 'percent') throw new Error('Give a percentage');
+        return { html: `<progress max="100" value="${Number(value.value)}"></progress>`, markdown: `${value.value}%` };
+      },
+    },
+  },
+};
+```
+
+The HTML is used as it is, so escape any text that comes from the document.
+
+## Outputs
+
+| Import | Gives | Options |
+|---|---|---|
+| `@calcdown/core/markdown` | Text with results instead of formulas | `errors` |
+| `@calcdown/core/html` | HTML | `errors`, `page`, `title`, `width` |
+| `@calcdown/core/csv` | One table | `table`, `numbers`, `separator`, `bom` |
+| `@calcdown/core/xlsx` | Excel file as `Uint8Array` | |
+| `@calcdown/core/json` | All data | `indent` |
+
+- **Errors:** `errors: 'skip'` (default) leaves out formulas that failed. `'note'` also adds a line that says so. `'show'` prints the message.
+- **PDF:** use `html` with `page: true` and print it, in the browser or with headless Chrome.
+- **Excel:** simple formulas keep working. Formulas with units, percentages, dates or `sum` are written as their result, because Excel would calculate them differently.
+- **CSV:** use `bom: true` for files that people open in Excel.
+- **HTML** from a document is escaped. Only drawn blocks add their own HTML.
+
+An output is a function, so you can write your own:
+
+```ts
+const names = document => document.formulas.filter(f => f.kind === 'definition').map(f => f.name);
+document.render(names);
+```
+
+## Documents
+
+| Member | Meaning |
+|---|---|
+| `get(name)` | Result of a variable (`total`) or cell (`costs.B2`) |
+| `evaluate(formula)` | Calculates a formula with the variables of this document |
+| `formulas` | Every formula with its position, source, result and what it depends on |
+| `blocks` | Headings, paragraphs, lists, tables and so on, with their lines |
+| `errorCount`, `formulaCount` | Totals |
+| `render(output, options)` | Turns the document into something else |
+| `JSON.stringify(document)` | All of the above as data |
+
+A result is `{ ok: true, value, text }` or `{ ok: false, error: { code, message } }`. Numbers in `value` are strings such as `'45.375'`, so no digits get lost. Lines and positions count from 0.
+
+**While someone types,** pass the previous document: `engine.run(text, previous)`. Only what changed is calculated again. Results are calculated when you first read them. Use `document.calculate(8)` to work for about 8 milliseconds at a time; it returns `true` when everything is done.

@@ -9,6 +9,7 @@
     "rewriteRelativeImportExtensions": true,
     "composite": true,
     "declaration": true,
+    "stripInternal": true,
     "types": []
   }
 }
