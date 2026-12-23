@@ -1,0 +1,13 @@
+{
+  "name": "@calcdown/editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A plain textarea with Calcdown highlighting and live results.",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js",
+    "./style.css": "./style.css"
+  },
+  "files": ["dist", "style.css"],
+  "dependencies": { "@calcdown/core": "0.1.0" }
+}

@@ -1,0 +1,61 @@
+.calcdown-editor {
+  --calcdown-text: #403c3e;
+  --calcdown-accent: #E11486;
+  --calcdown-name: #F7F0FF;
+  --calcdown-number: #F9EFE3;
+  --calcdown-string: #DFFFF3;
+  --calcdown-result: #E0F5FF;
+  --calcdown-background: #fff;
+  display: grid;
+  height: 100%;
+  overflow: hidden auto;
+  color: var(--calcdown-text);
+  background: var(--calcdown-background);
+  font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif;
+}
+
+/* Both layers must wrap at exactly the same point. Highlighting may therefore never change the width of the text. */
+.calcdown-input, .calcdown-mirror {
+  box-sizing: border-box;
+  grid-area: 1 / 1;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 20px 17em 40px 24px;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+.calcdown-input {
+  color: transparent;
+  caret-color: var(--calcdown-text);
+  background: none;
+  resize: none;
+  overflow: hidden;
+  outline: 0;
+}
+.calcdown-input::selection { color: transparent; background: color-mix(in srgb, var(--calcdown-accent) 20%, transparent); }
+/* clip, unlike hidden, lets the text set the height of the editor. */
+.calcdown-mirror { overflow: clip; }
+.calcdown-mirror > div { min-height: 1.55em; }
+
+.calcdown-heading { -webkit-text-stroke: .6px; }
+.calcdown-function { color: var(--calcdown-accent); }
+.calcdown-name { background: var(--calcdown-name); box-shadow: 0 0 0 2px var(--calcdown-name); border-radius: 2px; }
+.calcdown-number { background: var(--calcdown-number); box-shadow: 0 0 0 1px var(--calcdown-number); border-radius: 2px; }
+.calcdown-text { background: var(--calcdown-string); }
+
+.calcdown-results { position: absolute; margin-left: 12px; white-space: nowrap; }
+.calcdown-results > span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-weight: 700; }
+.calcdown-result { background: var(--calcdown-result); }
+.calcdown-error { color: var(--calcdown-accent); background: var(--calcdown-background); }
+
+@media (max-width: 760px) {
+  .calcdown-input, .calcdown-mirror { padding: 16px 8em 40px 16px; }
+  .calcdown-results { right: 0; }
+}
