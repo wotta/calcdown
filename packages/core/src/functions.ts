@@ -55,7 +55,7 @@ export function createFunctions(ops: Operations, now: () => Date) {
     LEN: v => count(v?.t === 'list' ? v.v.length : format(v!).length),
     UPPER: v => text(format(v!).toUpperCase()),
     LOWER: v => text(format(v!).toLowerCase()),
-    JOIN: (v, by) => text(asList(v).map(format).join(by ? format(by) : ', ')),
+    JOIN: (v, by) => text(asList(v).map(format).join(by ? format(by) : ops.locale.listSeparator)),
     SORT: v => list(sorted(asList(v))),
     UNIQUE: v => list(asList(v).filter((x, i, all) => all.findIndex(other => isEqual(other, x)) === i)),
     ITEM: (v, i) => asList(v)[ops.wholeNumber(asNumber(i).v) - 1] ?? fail('argument', 'No item at that position'),
@@ -63,7 +63,7 @@ export function createFunctions(ops: Operations, now: () => Date) {
     YEAR: ofDate(d => count(d.getUTCFullYear())),
     MONTH: ofDate(d => count(d.getUTCMonth() + 1)),
     DAY: ofDate(d => count(d.getUTCDate())),
-    WEEKDAY: ofDate(d => text(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]!)),
+    WEEKDAY: ofDate(d => text(ops.locale.weekday(d.getTime() / 1000))),
     WORKDAYS: (from, to) => {
       const first = Math.floor(asDate(from).v / DAY), days = Math.floor(asDate(to).v / DAY) - first + 1;
       if (days < 0) fail('argument', 'WORKDAYS needs the earliest date first');

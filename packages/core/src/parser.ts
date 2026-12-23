@@ -3,12 +3,13 @@ import type { CalcError } from './errors.ts';
 import type { CalcFunction } from './functions.ts';
 import { parseDate } from './operations.ts';
 import type { Operations } from './operations.ts';
-import { PRECEDENCE, SCALES, SOFT_PRECEDENCE, scan } from './scanner.ts';
+import { OPERATOR_ALIASES, PRECEDENCE, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
 import { CURRENCY_SYMBOLS } from './units.ts';
 import { EMPTY, boolean, list, text } from './values.ts';
 import type { NumberValue, Value } from './values.ts';
 
-type Lookup = (name: string) => Value;
+/** Gives the value of the reference at this position in `refs`. */
+type Lookup = (index: number) => Value;
 type Expression = (get: Lookup) => Value;
 
 export interface ParsedFormula {
@@ -41,14 +42,14 @@ export function createParser(ops: Operations, functions: Map<string, CalcFunctio
 }
 
 function parse(source: string, ops: Operations, functions: Map<string, CalcFunction>): ParsedFormula {
-  const { math, asBoolean, asNumber, inUnit } = ops;
-  const tokens = scan(source).filter(t => t.kind !== 'space'), refs: string[] = [];
+  const { math, locale, asBoolean, asNumber, inUnit } = ops;
+  const tokens = locale.scan(locale.ungroup(source)).filter(t => t.kind !== 'space').map(t => (t.kind === 'operator' ? { ...t, text: OPERATOR_ALIASES.get(t.text) ?? t.text } : t)), refs: string[] = [];
   let p = 0;
 
   const is = (s: string, i = p) => tokens[i]?.text === s;
   const isKind = (kind: string, i = p) => tokens[i]?.kind === kind;
   const accept = (s: string) => is(s) && !!++p;
-  const unexpected = (): never => fail('syntax', !tokens[p] ? 'Formula is not finished' : is(',') ? 'Unexpected ",". Decimals use a point' : `Unexpected "${tokens[p]!.text}"`);
+  const unexpected = (): never => fail('syntax', !tokens[p] ? 'Formula is not finished' : is(locale.wrongDecimal) ? `Unexpected "${locale.wrongDecimal}". Decimals use a ${locale.decimalName}` : `Unexpected "${tokens[p]!.text}"`);
   const need = (s: string) => accept(s) || unexpected();
   const unitAt = (i: number) => {
     const s = tokens[i]?.text ?? '', name = CURRENCY_SYMBOLS.get(s) ?? s;
@@ -56,8 +57,8 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   };
   const exponent = () => (is('^') && /^\d+$/.test(tokens[p + 1]?.text ?? '') ? +tokens[(p += 2) - 1]!.text : 1);
   function amount(digits: string) {
-    const scale = isKind('name') && SCALES.get(tokens[p]!.text);
-    return scale ? (p++, math.multiply(math.parse(digits), math.fromNumber(scale))) : math.parse(digits);
+    const scale = isKind('name') && SCALES.get(tokens[p]!.text), v = math.parse(locale.toDecimal(digits));
+    return scale ? (p++, math.multiply(v, math.fromNumber(scale))) : v;
   }
   function items(close: string): Expression[] {
     const out: Expression[] = [];
@@ -82,7 +83,8 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
 
   function quantity(digits: string): Value {
     const v = amount(digits);
-    let unit = isKind('name') ? unitAt(p) : undefined;
+    // Also 5 €, but not when the sign belongs to a next amount.
+    let unit = isKind('name') || (CURRENCY_SYMBOLS.has(tokens[p]?.text ?? '') && !isKind('number', p + 1)) ? unitAt(p) : undefined;
     if (!unit) return ops.number(v);
     p++;
     let total: Value = inUnit(v, unit, exponent());
@@ -90,7 +92,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     while (isKind('number')) {
       const next = unitAt(p + 1), current = ops.unitInfo(unit)!, smaller = next && ops.unitInfo(next)!;
       if (!next || !smaller || smaller.dimension !== current.dimension || math.compare(smaller.factor, current.factor) >= 0) break;
-      total = ops.add(total, inUnit(math.parse(tokens[p]!.text), next));
+      total = ops.add(total, inUnit(math.parse(locale.toDecimal(tokens[p]!.text)), next));
       unit = next;
       p += 2;
     }
@@ -102,7 +104,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     const constant = (value: Value): Expression => () => value;
     p++;
     if (token.kind === 'number') return constant(quantity(s));
-    if (token.kind === 'date') return constant(parseDate(s));
+    if (token.kind === 'date') return constant(parseDate(locale.toIsoDate(s), s));
     if (token.kind === 'text') return constant(text(s.slice(1, -1)));
     const currency = CURRENCY_SYMBOLS.get(s);
     if (currency) return constant(inUnit(isKind('number') ? amount(tokens[p++]!.text) : fail('syntax', `Expected an amount after ${s}`), currency));
@@ -121,8 +123,8 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
       unexpected();
     }
     if (accept('(')) return call(s, items(')'));
-    refs.push(s);
-    return get => get(s);
+    const index = refs.push(s) - 1;
+    return get => get(index);
   }
 
   function call(name: string, args: Expression[]): Expression {
@@ -164,7 +166,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   function expression(minimum: number): Expression {
     let left = unary();
     for (;;) {
-      const op = isKind('text') ? '' : tokens[p]?.text ?? '', rank = PRECEDENCE.get(op) ?? SOFT_PRECEDENCE.get(op) ?? 0, a = left;
+      const word = isKind('text') ? '' : tokens[p]?.text ?? '', rank = PRECEDENCE.get(word) ?? SOFT_PRECEDENCE.get(word) ?? 0, op = OPERATOR_ALIASES.get(word) ?? word, a = left;
       if (rank <= minimum) return left;
       p++;
       if (rank === 5) {

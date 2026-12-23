@@ -1,20 +1,25 @@
 import { arithmetics } from './arithmetic.ts';
 import type { NumberMode } from './arithmetic.ts';
-import { calculate, columnName, readDocument } from './document.ts';
+import { calculate, calculatePending, columnName, createNode, readBlocks, readDocument, updateDocument } from './document.ts';
 import type { Alignment, Block as InternalBlock, Context, FormulaKind, Node, ParsedDocument } from './document.ts';
 import { toCalcError } from './errors.ts';
 import type { CalcError, ErrorCode } from './errors.ts';
 import { createFunctions } from './functions.ts';
+import { createLocale } from './locale.ts';
 import { createOperations } from './operations.ts';
 import { createParser } from './parser.ts';
-import { classify, scan } from './scanner.ts';
+import { classify } from './scanner.ts';
 import type { TokenKind } from './scanner.ts';
-import { EMPTY } from './values.ts';
 import type { ResultValue } from './values.ts';
 
 export interface EngineOptions {
   /** `exact` (default) calculates with fractions. `fast` uses JavaScript numbers, with about 15 digits. */
   numbers?: NumberMode;
+  /**
+   * How numbers and dates are written, for example `nl-NL`. Defaults to the language of the browser or system.
+   * Pass it when others read the document too: `1.200` is a different number in Dutch than in English.
+   */
+  locale?: string;
   /** The current time, used for `today`. */
   now?: () => Date;
 }
@@ -27,11 +32,14 @@ export type Result =
 export interface FormulaData {
   id: number;
   kind: FormulaKind;
-  /** The variable name for definitions, or a reference such as `costs.B2` for table cells. */
+  /** The variable it defines, or a reference such as `costs.B2` for table cells. */
   name: string | null;
   line: number;
   start: number;
   end: number;
+  /** The range including markup: `{{ }}`, or the `=` in a table cell. */
+  outerStart: number;
+  outerEnd: number;
   source: string;
   /** True for plain values such as `4` or `€12.50`, which have nothing to calculate. */
   literal: boolean;
@@ -46,37 +54,39 @@ export type BlockData =
   | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
   | { type: 'table'; start: number; end: number; name: string; named: boolean; alignments: Alignment[]; rows: CellData[][] };
 
-export interface DocumentData { lines: string[]; blocks: BlockData[]; formulas: FormulaData[] }
+export interface DocumentData { locale: string; lines: string[]; blocks: BlockData[]; formulas: FormulaData[] }
 
 export interface Token { start: number; end: number; kind: TokenKind }
 
 export type Renderer<Output, Options = undefined> = (document: CalcDocument, options?: Options) => Output;
 
-/** One calculation in a document. Results are formatted when they are first read. */
+const results = new WeakMap<Node, Result>();
+
+/** One calculation in a document. */
 export class Formula implements FormulaData {
   readonly #node: Node;
-  readonly #context: Context;
-  #result: Result | undefined;
+  readonly #document: CalcDocument;
+  readonly line: number;
 
-  constructor(node: Node, context: Context) {
+  constructor(node: Node, line: number, document: CalcDocument) {
     this.#node = node;
-    this.#context = context;
+    this.line = line;
+    this.#document = document;
   }
-  get id() { return this.#node.id; }
+  get id() { return this.#document.idOf(this.#node); }
   get kind() { return this.#node.kind; }
-  get name() { return this.#node.kind === 'definition' || this.#node.kind === 'cell' ? this.#node.label : null; }
-  get line() { return this.#node.line; }
+  get name() { return this.#node.name; }
   get start() { return this.#node.start; }
   get end() { return this.#node.end; }
+  get outerStart() { return this.#node.outerStart; }
+  get outerEnd() { return this.#node.outerEnd; }
   get source() { return this.#node.source.trim(); }
-  get literal() { return this.#context.parse(this.#node.source).literal; }
-  get dependsOn() { return this.#node.dependencies.map(n => n.id); }
-  get result(): Result {
-    return (this.#result ??= toResult(this.#node, this.#context));
-  }
+  get literal() { return this.#node.formula.literal; }
+  get dependsOn() { this.result; return [...new Set(this.#node.dependencies)].map(n => this.#document.idOf(n)); }
+  get result(): Result { return this.#document.resultOf(this.#node); }
   toJSON(): FormulaData {
-    const { id, kind, name, line, start, end, source, literal, dependsOn, result } = this;
-    return { id, kind, name, line, start, end, source, literal, dependsOn, result };
+    const { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result } = this;
+    return { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result };
   }
 }
 
@@ -90,53 +100,60 @@ function toResult({ error, value }: Node, { ops }: Context): Result {
   }
 }
 
+/** Formulas are calculated when their result is first read, so a large document does not have to wait for all of them. */
 export class CalcDocument {
-  readonly lines: readonly string[];
-  readonly formulas: readonly Formula[];
-  readonly errorCount: number;
   readonly #doc: ParsedDocument;
   readonly #context: Context;
-  #byLine: Formula[][] | undefined;
+  #formulas: Formula[] | undefined;
+  #ids: Map<Node, number> | undefined;
 
-  constructor(source: string, context: Context) {
-    const doc = readDocument(source, context);
-    for (const node of doc.nodes) calculate(doc, context, node);
-    this.#doc = doc;
+  constructor(source: string, context: Context, previous?: CalcDocument) {
+    const reusable = previous && previous.#context === context ? updateDocument(previous.#doc, source, context) : null;
+    this.#doc = reusable ?? readDocument(source, context);
     this.#context = context;
-    this.lines = doc.lines;
-    this.formulas = doc.nodes.map(node => new Formula(node, context));
-    this.errorCount = doc.nodes.filter(node => node.error).length;
   }
 
+  get formulaCount(): number {
+    return this.#doc.entries.reduce((n, { nodes }) => n + nodes.length, 0);
+  }
+  /** Calculates everything first. */
+  get errorCount(): number {
+    this.calculate();
+    return this.#doc.entries.reduce((n, { nodes }) => n + nodes.filter(node => node.error).length, 0);
+  }
+  /** Calculates what has not been read yet, for about the given number of milliseconds. Returns true when everything is done. */
+  calculate(milliseconds?: number): boolean {
+    return calculatePending(this.#doc, this.#context, milliseconds);
+  }
+
+  get locale(): string { return this.#context.ops.locale.name; }
+  get lines(): readonly string[] { return this.#doc.lines; }
+  get formulas(): readonly Formula[] {
+    return (this.#formulas ??= this.#doc.entries.flatMap((_, line) => this.formulasOnLine(line)));
+  }
   get blocks(): BlockData[] {
-    return this.#doc.blocks.map(toBlockData);
+    return readBlocks(this.#doc).map(block => toBlockData(block, node => this.idOf(node)));
   }
   /** The result of a variable (`total`) or table cell (`costs.B2`). */
   get(name: string): Result | undefined {
-    const node = this.#doc.variables.get(name) ?? this.#doc.nodes.find(n => n.kind === 'cell' && n.label.toLowerCase() === name.toLowerCase());
-    return node && this.formulas[node.id]!.result;
+    const isCell = (node: Node) => node.kind === 'cell' && node.name!.toLowerCase() === name.toLowerCase();
+    const node = this.#doc.variables.get(name) ?? this.#doc.entries.flatMap(entry => entry.nodes).find(isCell);
+    return node && this.resultOf(node);
   }
   /** Calculates a formula with the variables and tables of this document, without changing it. */
   evaluate(formula: string): Result {
-    const node: Node = {
-      id: -1, kind: 'inline', source: formula, label: 'this formula', table: null, line: this.lines.length, start: 0, end: formula.length,
-      state: 'new', value: EMPTY, error: null, dependencies: [], next: 0, circular: false,
-    };
+    const node = createNode(this.#context, 'inline', formula, this.lines.length, 0);
     calculate(this.#doc, this.#context, node);
     return toResult(node, this.#context);
   }
   formulasOnLine(line: number): readonly Formula[] {
-    if (!this.#byLine) {
-      this.#byLine = this.lines.map(() => []);
-      for (const formula of this.formulas) this.#byLine[formula.line]!.push(formula);
-      for (const formulas of this.#byLine) formulas.sort((a, b) => a.start - b.start);
-    }
-    return this.#byLine[line] ?? [];
+    const nodes = this.#doc.entries[line]?.nodes ?? [];
+    return (nodes.length > 1 ? [...nodes].sort((a, b) => a.start - b.start) : nodes).map(node => new Formula(node, line, this));
   }
   /** The parts of formulas on a line, for highlighting. */
   tokens(line: number): Token[] {
-    const marks = [...this.#doc.marks[line] ?? []].sort((a, b) => a.start - b.start);
-    return marks.flatMap(({ start, end }) => scan(this.lines[line]!.slice(start, end)).flatMap((token, i, all) => {
+    const marks = [...this.#doc.entries[line]?.marks ?? []].sort((a, b) => a.start - b.start);
+    return marks.flatMap(({ start, end }) => this.#context.ops.locale.scan(this.lines[line]!.slice(start, end)).flatMap((token, i, all) => {
       const kind = classify(all, i, name => this.#doc.variables.has(name)), at = start + token.start;
       return kind ? { start: at, end: at + token.text.length, kind } : [];
     }));
@@ -145,31 +162,50 @@ export class CalcDocument {
     return renderer(this, options);
   }
   toJSON(): DocumentData {
-    return { lines: [...this.lines], blocks: this.blocks, formulas: this.formulas.map(f => f.toJSON()) };
+    return { locale: this.locale, lines: [...this.lines], blocks: this.blocks, formulas: this.formulas.map(f => f.toJSON()) };
+  }
+
+  /** @internal */
+  idOf(node: Node): number {
+    if (!this.#ids) {
+      this.#ids = new Map();
+      for (const { nodes } of this.#doc.entries) for (const n of [...nodes].sort((a, b) => a.start - b.start)) this.#ids.set(n, this.#ids.size);
+    }
+    return this.#ids.get(node)!;
+  }
+  /** @internal */
+  resultOf(node: Node): Result {
+    calculate(this.#doc, this.#context, node, this.#doc.order);
+    let result = results.get(node);
+    if (!result) results.set(node, result = toResult(node, this.#context));
+    return result;
   }
 }
 
-function toBlockData(block: InternalBlock): BlockData {
+function toBlockData(block: InternalBlock, idOf: (node: Node) => number): BlockData {
   if (block.type !== 'table') return { ...block };
   const { table, ...rest } = block;
   return {
     ...rest, name: table.name, named: table.named, alignments: table.alignments,
-    rows: table.rows.map((row, r) => row.map(({ node, ...cell }, c) => ({ ...cell, reference: `${columnName(c)}${r + 1}`, formula: node?.id ?? null }))),
+    rows: table.rows.map((row, r) => row.map(({ node, ...cell }, c) => ({ ...cell, reference: `${columnName(c)}${r + 1}`, formula: node && idOf(node) }))),
   };
 }
 
 export interface Engine {
-  run(source: string): CalcDocument;
+  readonly locale: string;
+  /** Pass the previous version of the document while someone is typing. Only what changed is then calculated again. */
+  run(source: string, previous?: CalcDocument): CalcDocument;
   /** Calculates a single formula: `evaluate('20% of 50')`. */
   evaluate(formula: string): Result;
 }
 
-export function createEngine({ numbers = 'exact', now = () => new Date() }: EngineOptions = {}): Engine {
-  const ops = createOperations(arithmetics[numbers]);
+export function createEngine({ numbers = 'exact', locale, now = () => new Date() }: EngineOptions = {}): Engine {
+  const ops = createOperations(arithmetics[numbers], createLocale(locale));
   const { table, sum, average, today } = createFunctions(ops, now);
   const context: Context = { ops, parse: createParser(ops, table), sum, average, today };
   return {
-    run: source => new CalcDocument(source, context),
+    locale: ops.locale.name,
+    run: (source, previous) => new CalcDocument(source, context, previous),
     evaluate: formula => new CalcDocument('', context).evaluate(formula),
   };
 }

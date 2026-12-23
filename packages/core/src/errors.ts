@@ -3,11 +3,13 @@ export type ErrorCode =
   | 'division-by-zero' | 'not-finite' | 'invalid-date' | 'circular' | 'dependency' | 'duplicate' | 'reserved'
   | 'outside-table' | 'nothing-above' | 'too-complex' | 'internal';
 
-export class CalcError extends Error {
+// Not an Error on purpose: those record a stack trace, which is slow when thousands of formulas depend on a broken one.
+export class CalcError {
   readonly code: ErrorCode;
+  readonly message: string;
   constructor(code: ErrorCode, message: string) {
-    super(message);
     this.code = code;
+    this.message = message;
   }
 }
 

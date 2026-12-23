@@ -1,33 +1,50 @@
 import { CalcError, fail, toCalcError } from './errors.ts';
 import type { Operations } from './operations.ts';
-import type { Parser } from './parser.ts';
+import type { ParsedFormula, Parser } from './parser.ts';
 import { LINES_ABOVE, RESERVED } from './scanner.ts';
 import { EMPTY, list, text } from './values.ts';
-import type { Value } from './values.ts';
+import type { DateValue, Value } from './values.ts';
 
 export type FormulaKind = 'definition' | 'line' | 'inline' | 'cell';
 
+/** One calculation. Never changes after it is calculated, because documents share unchanged nodes. */
 export interface Node {
-  id: number;
   kind: FormulaKind;
-  /** What is calculated. Differs from the document text when digits are grouped: €1,200 becomes €1200. */
+  /** The variable it defines, or its cell such as `costs.B2`. */
+  name: string | null;
   source: string;
-  label: string;
-  table: Table | null;
+  formula: ParsedFormula;
+  table: string | null;
+  /** Where it was read. Lines can have moved since, so use its place in `entries` for the current line. */
   line: number;
   start: number;
   end: number;
+  /** The formula including its markup: `{{ }}` or `=`. */
+  outerStart: number;
+  outerEnd: number;
   state: 'new' | 'busy' | 'done';
   value: Value;
   error: CalcError | null;
+  references: (Reference | CalcError)[];
   dependencies: Node[];
   next: number;
   circular: boolean;
+  /** Uses sum, avg or prev, so it depends on the lines above. */
+  positional: boolean;
 }
 
 export interface Cell { line: number; start: number; end: number; text: string; node: Node | null }
 export type Alignment = 'left' | 'center' | 'right' | null;
 export interface Table { name: string; named: boolean; start: number; end: number; alignments: Alignment[]; rows: Cell[][] }
+
+interface Line {
+  context: 'text' | 'code' | 'table';
+  nodes: Node[];
+  /** Ranges to highlight. */
+  marks: { start: number; end: number }[];
+  /** The formula that makes up the whole line: a definition, or a line such as `20% of 50`. */
+  whole: Node | null;
+}
 
 export type Block =
   | { type: 'heading'; level: number; start: number; end: number }
@@ -36,14 +53,15 @@ export type Block =
 
 export interface ParsedDocument {
   lines: string[];
-  nodes: Node[];
+  entries: Line[];
   variables: Map<string, Node>;
   tables: Map<string, Table>;
-  /** The formula that makes up a whole line: a definition, or a line such as `20% of 50`. */
-  wholeLine: (Node | undefined)[];
-  /** Ranges to highlight per line. */
-  marks: { start: number; end: number }[][];
-  blocks: Block[];
+  /** Calculated nodes, each one after the nodes it depends on. */
+  order: Node[];
+  /** Nodes that may still have to be calculated, from `calculated` on. */
+  pending: Node[];
+  calculated: number;
+  today: number;
 }
 
 export interface Context {
@@ -51,8 +69,10 @@ export interface Context {
   parse: Parser;
   sum(values: Value[]): Value;
   average(values: Value[]): Value;
-  today(): Value;
+  today(): DateValue;
 }
+
+declare const performance: { now(): number };
 
 const NAME = '[\\p{L}_][\\p{L}\\d_]*';
 const DEFINITION = new RegExp(`^\\s*(${NAME})\\s*=(?!=)(.*)$`, 'u');
@@ -63,146 +83,290 @@ const HEADING = /^(#{1,6})\s/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const WHOLE_LINE = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/;
-const DECIMAL_COMMA = /^\D?\d+,\d\d?(?!\d)/;
+const FENCE = '```';
 
-const ungroupDigits = (s: string) => s.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '');
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, '_').replace(/^_|_$/g, '');
 export function columnName(index: number): string {
   return (index > 25 ? columnName(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26));
 }
 const columnIndex = (name: string) => [...name.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
+const labelOf = (node: Node) => node.name ?? `line ${node.line + 1}`;
+
+export function createNode(context: Context, kind: FormulaKind, source: string, line: number, start: number, options: Partial<Node> = {}): Node {
+  const end = start + source.length;
+  return {
+    kind, name: null, source, formula: context.parse(source), table: null, line, start, end, outerStart: start, outerEnd: end,
+    state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false, ...options,
+  };
+}
+
+const emptyLine = (context: Line['context']): Line => ({ context, nodes: [], marks: [], whole: null });
+function addNode(entry: Line, node: Node): Node {
+  entry.nodes.push(node);
+  entry.marks.push({ start: node.start, end: node.end });
+  return node;
+}
+
+function define(doc: ParsedDocument, node: Node): void {
+  const name = node.name!, first = doc.variables.get(name);
+  if (first || RESERVED.has(name)) {
+    node.state = 'done';
+    node.error = first
+      ? new CalcError('duplicate', `"${name}" is already defined on line ${first.line + 1}${node.kind === 'inline' ? '. Compare with ==' : ''}`)
+      : new CalcError('reserved', `"${name}" is a reserved word`);
+  } else doc.variables.set(name, node);
+}
+
+function readInline(doc: ParsedDocument, context: Context, line: number, entry: Line, table: string | null): void {
+  for (const m of doc.lines[line]!.matchAll(/`[^`]*`|\{\{(.+?)\}\}/g)) {
+    if (!m[1]) continue;
+    const start = m.index + 2, definition = DEFINITION.exec(m[1]), formula = definition?.[2]!.trim() ? definition[2]! : m[1];
+    const node = createNode(context, 'inline', formula, line, start + m[1].length - formula.length, { table, outerStart: m.index, outerEnd: m.index + m[0].length });
+    entry.nodes.push(node);
+    entry.marks.push({ start, end: start + m[1].length });
+    if (formula === m[1]) continue;
+    node.name = definition![1]!;
+    define(doc, node);
+  }
+}
+
+function readText(doc: ParsedDocument, context: Context, line: number): Line {
+  const source = doc.lines[line]!, entry = emptyLine('text'), definition = DEFINITION.exec(source);
+  if (definition) {
+    const [, name = '', formula = ''] = definition, start = source.indexOf(name);
+    entry.marks.push({ start, end: start + name.length });
+    entry.whole = addNode(entry, createNode(context, 'definition', formula, line, source.length - formula.length, { name }));
+    define(doc, entry.whole);
+  } else if (source.includes('{{')) readInline(doc, context, line, entry, null);
+  return entry;
+}
+
+// Lines without markup are calculated when they are valid formulas with only known names. Anything else is normal text.
+function readUnmarked(doc: ParsedDocument, context: Context, line: number): void {
+  const entry = doc.entries[line]!, source = doc.lines[line]!;
+  if (entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
+  const [, marker = '', formula = ''] = WHOLE_LINE.exec(source) ?? [];
+  const { error, literal, refs } = context.parse(formula);
+  const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
+  const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !LINES_ABOVE.has(formula);
+  const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown));
+  const isMistyped = () => (error?.code === 'syntax' ? hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula) : looksLikeFormula(doc, context, formula));
+  if (!isFormula && !isMistyped()) return;
+  entry.whole = addNode(entry, createNode(context, 'line', formula, line, marker.length));
+}
+
+// 20% of pric is clearly meant as a formula, so its error is shown. "Two of them" or "yes or no" is not.
+function looksLikeFormula(doc: ParsedDocument, { ops }: Context, source: string): boolean {
+  const tokens = ops.locale.scan(source).filter(t => t.kind !== 'space');
+  const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
+  const startsLikeOne = tokens[0]?.kind === 'number' || /^[€$£(-]$/.test(tokens[0]?.text ?? '') || isKnown(0);
+  return startsLikeOne && tokens.length > 1 && tokens.some((t, i) => /^[%*/+^×÷€$£]$/.test(t.text) || isKnown(i));
+}
+
+function hasWrongDecimal({ ops }: Context, source: string): boolean {
+  return ops.locale.wrongDecimal === ',' ? /^\D?\d+,\d\d?(?!\d)/.test(source) : /^\D?\d+\.\d\d?(?!\d)/.test(source);
+}
+
+function readRow(doc: ParsedDocument, context: Context, line: number, table: Table, row: number): { entry: Line; cells: Cell[] } {
+  const parts = doc.lines[line]!.split('|'), cells: Cell[] = [], entry = emptyLine('table'), scope = table.name.toLowerCase();
+  let at = 0;
+  parts.forEach((part, i) => {
+    const start = at + part.length - part.trimStart().length, raw = part.trim(), end = start + raw.length;
+    at += part.length + 1;
+    if ((!i || i === parts.length - 1) && !raw) return;
+    const name = `${table.name}.${columnName(cells.length)}${row + 1}`;
+    let node: Node | null = null;
+    if (raw[0] === '=' && raw[1]) node = addNode(entry, createNode(context, 'cell', raw.slice(1), line, start + 1, { name, table: scope, outerStart: start }));
+    else if (context.parse(raw).literal || (hasWrongDecimal(context, raw) && /\d$/.test(raw)) || context.ops.locale.isDate(raw)) {
+      node = createNode(context, 'cell', raw, line, start, { name, table: scope });
+      entry.nodes.push(node);
+    }
+    cells.push({ line, start, end, text: raw, node });
+  });
+  readInline(doc, context, line, entry, scope);
+  return { entry, cells };
+}
+
+function readTable(doc: ParsedDocument, context: Context, start: number, given: string | undefined): Table {
+  const { lines, tables, entries } = doc, named = !!given && !tables.has(given.toLowerCase());
+  const alignments = lines[start + 1]!.trim().replace(/^\||\|$/g, '').split('|').map((s): Alignment => {
+    const left = s.trim().startsWith(':'), right = s.trim().endsWith(':');
+    return left && right ? 'center' : right ? 'right' : left ? 'left' : null;
+  });
+  const table: Table = { name: named ? given : `T${tables.size + 1}`, named, start, end: start, alignments, rows: [] };
+  tables.set(table.name.toLowerCase(), table);
+  for (; table.end < start + 2 || lines[table.end]?.includes('|'); table.end++) {
+    if (table.end === start + 1) {
+      entries[table.end] = emptyLine('table');
+      continue;
+    }
+    const { entry, cells } = readRow(doc, context, table.end, table, table.rows.length);
+    entries[table.end] = entry;
+    table.rows.push(cells);
+  }
+  return table;
+}
+
+const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
 
 export function readDocument(source: string, context: Context): ParsedDocument {
-  const lines = source.split(/\r?\n/);
-  const doc: ParsedDocument = { lines, nodes: [], variables: new Map(), tables: new Map(), wholeLine: [], marks: lines.map(() => []), blocks: [] };
-  const { parse } = context;
-
-  function addNode(kind: FormulaKind, line: number, start: number, end: number, label: string, table: Table | null = null): Node {
-    const node: Node = {
-      id: doc.nodes.length, kind, source: lines[line]!.slice(start, end), label, table, line, start, end,
-      state: 'new', value: EMPTY, error: null, dependencies: [], next: 0, circular: false,
-    };
-    doc.nodes.push(node);
-    return node;
-  }
-  function addFormula(...args: Parameters<typeof addNode>): Node {
-    const node = addNode(...args);
-    doc.marks[node.line]!.push({ start: node.start, end: node.end });
-    return node;
-  }
-
-  function readRow(line: number, table: Table): Cell[] {
-    const parts = lines[line]!.split('|'), row: Cell[] = [];
-    let at = 0;
-    parts.forEach((part, i) => {
-      const start = at + part.length - part.trimStart().length, raw = part.trim(), end = start + raw.length;
-      at += part.length + 1;
-      if ((!i || i === parts.length - 1) && !raw) return;
-      const label = `${table.name}.${columnName(row.length)}${table.rows.length + 1}`;
-      let node: Node | null = null;
-      if (raw[0] === '=' && raw[1]) node = addFormula('cell', line, start + 1, end, label, table);
-      else if (parse(ungroupDigits(raw)).literal || /^\D?\d+,\d\d?$|^\d{4}-\d\d-\d\d$/.test(raw)) {
-        node = addNode('cell', line, start, end, label, table);
-        node.source = ungroupDigits(raw);
-      }
-      row.push({ line, start, end, text: raw, node });
-    });
-    return row;
-  }
-
-  function define(line: number, name: string, formula: string): void {
-    const start = lines[line]!.indexOf(name), first = doc.variables.get(name);
-    doc.marks[line]!.push({ start, end: start + name.length });
-    const node = addFormula('definition', line, lines[line]!.length - formula.length, lines[line]!.length, name);
-    if (parse(ungroupDigits(formula)).literal) node.source = ungroupDigits(formula);
-    doc.wholeLine[line] = node;
-    if (first || RESERVED.has(name)) {
-      node.state = 'done';
-      node.error = first ? new CalcError('duplicate', `"${name}" is already defined on line ${first.line + 1}`) : new CalcError('reserved', `"${name}" is a reserved word`);
-    } else doc.variables.set(name, node);
-  }
-
-  const unclaimed: number[] = [];
-  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation', line: number) => {
-    const last = doc.blocks.at(-1);
-    if (last?.type === type && last.end === line) last.end++;
-    else doc.blocks.push({ type, start: line, end: line + 1 });
-  };
-
+  const lines = source.split(/\r?\n/), doc: ParsedDocument = { lines, entries: [], variables: new Map(), tables: new Map(), order: [], pending: [], calculated: 0, today: context.today().v };
+  let fenced = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (line.startsWith('```')) {
-      let end = i + 1;
-      while (end < lines.length && !lines[end]!.startsWith('```')) end++;
-      doc.blocks.push({ type: 'code', start: i, end: Math.min(end + 1, lines.length) });
-      i = end;
+    const isFence = lines[i]!.startsWith(FENCE);
+    if (fenced || isFence) {
+      doc.entries[i] = emptyLine('code');
+      if (isFence) fenced = !fenced;
       continue;
     }
-    const given = TABLE_NAME.exec(line)?.[1], first = given ? i + 1 : i;
-    if (lines[first]?.includes('|') && lines[first + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[first + 1]!)) {
-      if (given) doc.marks[i]!.push({ start: 1, end: 1 + given.length });
-      const named = !!given && !doc.tables.has(given.toLowerCase());
-      const alignments = lines[first + 1]!.trim().replace(/^\||\|$/g, '').split('|').map((s): Alignment => {
-        const left = s.trim().startsWith(':'), right = s.trim().endsWith(':');
-        return left && right ? 'center' : right ? 'right' : left ? 'left' : null;
-      });
-      const table: Table = { name: named ? given : `T${doc.tables.size + 1}`, named, start: first, end: first + 2, alignments, rows: [] };
-      doc.tables.set(table.name.toLowerCase(), table);
-      table.rows.push(readRow(first, table));
-      while (lines[table.end]?.includes('|')) table.rows.push(readRow(table.end++, table));
-      for (const { line: at } of table.rows.map(r => r[0]!).filter(Boolean)) readInline(at, table);
-      doc.blocks.push({ type: 'table', start: i, end: table.end, table });
-      i = table.end - 1;
+    const given = TABLE_NAME.exec(lines[i]!)?.[1], start = given ? i + 1 : i;
+    if (!isTableStart(lines, start)) {
+      doc.entries[i] = readText(doc, context, i);
       continue;
     }
-    const definition = DEFINITION.exec(line), heading = HEADING.exec(line);
-    if (definition) define(i, definition[1]!, definition[2]!);
-    else if (line.includes('{{')) readInline(i);
-    else if (line.trim()) unclaimed.push(i);
-
-    if (heading) doc.blocks.push({ type: 'heading', level: heading[1]!.length, start: i, end: i + 1 });
-    else if (RULE.test(line)) doc.blocks.push({ type: 'rule', start: i, end: i + 1 });
-    else if (line.trim()) append(definition ? 'calculation' : LIST_ITEM.test(line) ? 'list' : line.startsWith('>') ? 'quote' : 'paragraph', i);
+    if (given) doc.entries[i] = { ...emptyLine('table'), marks: [{ start: 1, end: 1 + given.length }] };
+    i = readTable(doc, context, start, given).end - 1;
   }
-
-  function readInline(line: number, table: Table | null = null): void {
-    for (const m of lines[line]!.matchAll(/`[^`]*`|\{\{(.+?)\}\}/g)) if (m[1]) addFormula('inline', line, m.index + 2, m.index + 2 + m[1].length, `line ${line + 1}`, table);
-  }
-
-  // Lines without markup are calculated when they are valid formulas with only known names. Anything else is normal text.
-  for (const i of unclaimed) {
-    const [, marker = '', formula = ''] = WHOLE_LINE.exec(lines[i]!) ?? [];
-    const plain = ungroupDigits(formula), isAmount = parse(plain).literal, { error, literal, refs } = parse(isAmount ? plain : formula);
-    const isKnown = (name: string) => {
-      try {
-        return LINES_ABOVE.has(name) || !!resolve(doc, context, name, null, i);
-      } catch {
-        return false;
-      }
-    };
-    const isSingleName = refs.includes(formula) && !doc.variables.has(formula) && !LINES_ABOVE.has(formula);
-    const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName && refs.every(isKnown));
-    if (!isFormula && (isAmount || !DECIMAL_COMMA.test(formula) || /\s\S+\s/.test(formula))) continue;
-    const node = addFormula('line', i, marker.length, marker.length + formula.length, `line ${i + 1}`);
-    if (isAmount) node.source = plain;
-    doc.wholeLine[i] = node;
-  }
-  doc.blocks = splitCalculations(doc);
+  for (let i = 0; i < lines.length; i++) readUnmarked(doc, context, i);
+  doc.pending = doc.entries.flatMap(entry => entry.nodes);
   return doc;
 }
 
-function splitCalculations(doc: ParsedDocument): Block[] {
-  const blocks: Block[] = [];
-  for (const block of doc.blocks) {
-    if (block.type !== 'paragraph' && block.type !== 'calculation') {
-      blocks.push(block);
-      continue;
+const namesDefinedBy = (doc: ParsedDocument, entry: Line) => entry.nodes.filter(n => n.name && doc.variables.get(n.name) === n).map(n => n.name!);
+const isDuplicate = (node: Node) => node.error?.code === 'duplicate';
+const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i);
+
+interface Change { removed: number[]; added: number[]; head: number; shift: number }
+
+function findChange(previous: string[], lines: string[]): Change {
+  const shift = lines.length - previous.length;
+  if (!shift) {
+    const changed: number[] = [];
+    for (let i = 0; i < lines.length; i++) if (lines[i] !== previous[i]) changed.push(i);
+    return { removed: changed, added: changed, head: 0, shift };
+  }
+  const shortest = Math.min(lines.length, previous.length);
+  let head = 0, tail = 0;
+  while (head < shortest && lines[head] === previous[head]) head++;
+  while (tail < shortest - head && lines[lines.length - 1 - tail] === previous[previous.length - 1 - tail]) tail++;
+  return { removed: range(head, previous.length - tail), added: range(head, lines.length - tail), head, shift };
+}
+
+/**
+ * Reads a changed document by reusing everything the change does not touch.
+ * Returns null when the change affects the structure, then the document has to be read from scratch.
+ */
+export function updateDocument(previous: ParsedDocument, source: string, context: Context): ParsedDocument | null {
+  const lines = source.split(/\r?\n/), { removed, added, head, shift } = findChange(previous.lines, lines);
+  if (context.today().v !== previous.today || removed.length > 100 || added.length > 100) return null;
+  if (!removed.length && !added.length) return previous;
+
+  const contextOf = (line: number) => previous.entries[line]?.context;
+  if (removed.some(i => previous.lines[i]!.startsWith(FENCE)) || added.some(i => lines[i]!.startsWith(FENCE))) return null;
+  if (shift) {
+    if ([head - 1, ...removed, head + removed.length].some(i => (contextOf(i) ?? 'text') !== 'text') || added.some(i => lines[i]!.includes('|'))) return null;
+    if (lines[head - 1]?.includes('|')) return null; // Can become a table together with the line that is now below it.
+  } else if (removed.some(i => contextOf(i) === 'text' && (lines[i]!.includes('|') || contextOf(i + 1) === 'table'))) return null;
+
+  const doc: ParsedDocument = { ...previous, lines, entries: previous.entries.slice(), variables: new Map(previous.variables), tables: new Map(previous.tables) };
+  const hasDuplicates = previous.entries.some(entry => entry.nodes.some(isDuplicate));
+  const affected = new Set<Node>(), editedTables = new Set<string>(), before: string[] = [], after: string[] = [];
+  for (const i of removed) {
+    const entry = previous.entries[i]!;
+    if (entry.nodes.some(isDuplicate)) return null;
+    before.push(...namesDefinedBy(previous, entry));
+    for (const node of entry.nodes) affected.add(node);
+  }
+  // Those errors mention the line of the first definition, which may move.
+  if (hasDuplicates && (shift || before.length)) return null;
+  for (const name of before) doc.variables.delete(name);
+  if (shift) {
+    doc.entries.splice(head, removed.length, ...added.map(() => emptyLine('text')));
+    for (const [key, table] of doc.tables) {
+      if (table.start < head) continue;
+      const rows = table.rows.map(row => row.map(cell => ({ ...cell, line: cell.line + shift })));
+      doc.tables.set(key, { ...table, start: table.start + shift, end: table.end + shift, rows });
     }
-    for (let i = block.start; i < block.end; i++) {
-      const type = doc.wholeLine[i] ? 'calculation' : 'paragraph', last = blocks.at(-1);
-      if (last?.type === type && last.end === i) last.end++;
-      else blocks.push({ type, start: i, end: i + 1 });
+  }
+  for (const i of added) {
+    const { context: kind } = doc.entries[i]!;
+    if (kind === 'text') doc.entries[i] = readText(doc, context, i);
+    if (kind === 'table') {
+      const [key, table] = [...doc.tables].find(([, t]) => i >= t.start + 2 && i < t.end) ?? [];
+      if (!key || !table || !lines[i]!.includes('|')) return null;
+      const row = i - table.start - 1, { entry, cells } = readRow(doc, context, i, table, row);
+      doc.entries[i] = entry;
+      doc.tables.set(key, { ...table, rows: table.rows.with(row, cells) });
+      editedTables.add(key);
     }
+    after.push(...namesDefinedBy(doc, doc.entries[i]!));
+    if (doc.entries[i]!.nodes.some(isDuplicate)) return null;
+  }
+  // Other lines can start or stop being formulas when names appear or disappear.
+  if (before.join() !== after.join()) return null;
+  for (const i of added) readUnmarked(doc, context, i);
+
+  // Cells that were text have no node, so formulas that use an edited table cannot be found through their dependencies.
+  const usesEditedTable = (node: Node) => editedTables.size > 0 && node.formula.refs.some(ref =>
+    (node.table !== null && editedTables.has(node.table)) || editedTables.has(ref.slice(0, Math.max(0, ref.indexOf('.'))).toLowerCase()));
+  for (const node of previous.order) if (node.circular) affected.add(node);
+  // Messages mention the line number of a broken line, so those move along.
+  if (shift) for (const { whole } of previous.entries.slice(head)) if (whole?.kind === 'line' && whole.error) affected.add(whole);
+  for (const node of previous.order) {
+    if (!affected.has(node) && (node.positional || node.dependencies.some(d => affected.has(d)) || usesEditedTable(node))) affected.add(node);
+  }
+
+  // Nodes the previous document never got to are copied too, because only calculated nodes can be shared.
+  const mustRead = (node: Node) => node.state !== 'done' || affected.has(node);
+  const isAdded = new Set(added), fresh: Node[] = [], copies = new Map<Node, Node>(), copiedTables = new Set<string>();
+  for (let i = 0; i < doc.entries.length; i++) {
+    const entry = doc.entries[i]!;
+    if (isAdded.has(i)) fresh.push(...entry.nodes);
+    else if (entry.nodes.some(mustRead)) {
+      const nodes = entry.nodes.map(node => {
+        if (!mustRead(node)) return node;
+        // Unchanged nodes keep the line they were read on. Copies get the current one, as sum and prev count from there.
+        const copy: Node = { ...node, line: i, state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false };
+        copies.set(node, copy);
+        fresh.push(copy);
+        if (copy.name && doc.variables.get(copy.name) === node) doc.variables.set(copy.name, copy);
+        if (copy.table !== null) copiedTables.add(copy.table);
+        return copy;
+      });
+      doc.entries[i] = { ...entry, nodes, whole: entry.whole && (copies.get(entry.whole) ?? entry.whole) };
+    }
+  }
+  for (const key of copiedTables) {
+    const table = doc.tables.get(key)!;
+    doc.tables.set(key, { ...table, rows: table.rows.map(row => row.map(cell => (cell.node && copies.has(cell.node) ? { ...cell, node: copies.get(cell.node)! } : cell))) });
+  }
+  doc.order = previous.order.filter(node => !affected.has(node));
+  doc.pending = fresh;
+  doc.calculated = 0;
+  return doc;
+}
+
+export function readBlocks(doc: ParsedDocument): Block[] {
+  const blocks: Block[] = [], tables = [...doc.tables.values()];
+  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation', line: number) => {
+    const last = blocks.at(-1);
+    if (last?.type === type && last.end === line) last.end++;
+    else blocks.push({ type, start: line, end: line + 1 });
+  };
+  for (let i = 0; i < doc.lines.length; i++) {
+    const line = doc.lines[i]!, { context, whole } = doc.entries[i]!, heading = HEADING.exec(line);
+    if (context === 'code') {
+      let end = i + 1;
+      while (end < doc.lines.length && !doc.lines[end]!.startsWith(FENCE)) end++;
+      blocks.push({ type: 'code', start: i, end: Math.min(end + 1, doc.lines.length) });
+      i = end;
+    } else if (context === 'table') {
+      const table = tables.find(t => t.end > i)!;
+      blocks.push({ type: 'table', start: i, end: table.end, table });
+      i = table.end - 1;
+    } else if (heading) blocks.push({ type: 'heading', level: heading[1]!.length, start: i, end: i + 1 });
+    else if (RULE.test(line)) blocks.push({ type: 'rule', start: i, end: i + 1 });
+    else if (line.trim()) append(LIST_ITEM.test(line) ? 'list' : line.startsWith('>') ? 'quote' : whole ? 'calculation' : 'paragraph', i);
   }
   return blocks;
 }
@@ -210,27 +374,35 @@ function splitCalculations(doc: ParsedDocument): Block[] {
 type Reference = { cells: (Node | Value)[]; combine: (values: Value[]) => Value };
 
 const single = (values: Value[]) => values[0]!;
+const constant = (value: Value): Reference => ({ cells: [value], combine: single });
+const unknown = (message: string) => new CalcError('unknown-name', message);
 
-function linesAbove(doc: ParsedDocument, { parse, sum, average }: Context, name: string, line: number): Reference {
+function linesAbove(doc: ParsedDocument, { sum, average }: Context, name: string, line: number): Reference | CalcError {
   let i = line - 1;
   if (name === 'prev') {
-    while (i >= 0 && !doc.wholeLine[i]) i--;
-    return i < 0 ? fail('nothing-above', 'No result above this line') : { cells: [doc.wholeLine[i]!], combine: single };
+    while (i >= 0 && !doc.entries[i]!.whole) i--;
+    return i < 0 ? new CalcError('nothing-above', 'No result above this line') : { cells: [doc.entries[i]!.whole!], combine: single };
   }
   // Lines that use sum or avg themselves are skipped, so subtotals do not count twice.
-  const isTotal = (node: Node) => parse(node.source).refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref));
+  const isTotal = (node: Node) => node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref));
   const cells: Node[] = [];
   while (i >= 0 && !doc.lines[i]!.trim()) i--;
   for (; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) {
-    const node = doc.wholeLine[i];
-    if (node && !isTotal(node)) cells.unshift(node);
+    const node = doc.entries[i]!.whole;
+    if (node && !isTotal(node)) cells.push(node);
   }
-  return cells.length ? { cells, combine: name === 'sum' ? sum : average } : fail('nothing-above', `No values above this line for ${name}`);
+  return cells.length ? { cells: cells.reverse(), combine: name === 'sum' ? sum : average } : new CalcError('nothing-above', `No values above this line for ${name}`);
 }
 
-function resolve(doc: ParsedDocument, context: Context, name: string, scope: Table | null, line: number): Reference {
+function resolve(doc: ParsedDocument, context: Context, name: string, scope: string | null, line: number): Reference | CalcError {
+  // Plain variables are by far the most common, and need none of the work below.
+  if (scope === null) {
+    const variable = doc.variables.get(name);
+    if (variable) return { cells: [variable], combine: single };
+  }
   const [path = '', end] = name.split(':'), dot = path.indexOf('.'), key = path.slice(dot + 1);
-  const table = dot > 0 ? doc.tables.get(path.slice(0, dot).toLowerCase()) ?? fail('unknown-name', `Unknown table "${path.slice(0, dot)}"`) : scope;
+  const table = dot > 0 ? doc.tables.get(path.slice(0, dot).toLowerCase()) : scope !== null ? doc.tables.get(scope) : undefined;
+  if (dot > 0 && !table) return unknown(`Unknown table "${path.slice(0, dot)}"`);
   const cellAt = (row: number, column: number): Node | Value => {
     const cell = table!.rows[row]?.[column];
     return cell?.node ?? (cell?.text ? text(cell.text) : EMPTY);
@@ -244,7 +416,7 @@ function resolve(doc: ParsedDocument, context: Context, name: string, scope: Tab
   const from = position(key);
   if (end) {
     const to = position(end), cells: (Node | Value)[] = [];
-    if (!from || !to) return fail('outside-table', table ? `${name} is outside the table` : `Put a table name before the range, such as T1.${name}`);
+    if (!from || !to) return new CalcError('outside-table', table ? `${name} is outside the table` : `Put a table name before the range, such as T1.${name}`);
     for (let r = Math.min(from.r, to.r); r <= Math.max(from.r, to.r); r++) {
       for (let c = Math.min(from.c, to.c); c <= Math.max(from.c, to.c); c++) cells.push(cellAt(r, c));
     }
@@ -253,39 +425,46 @@ function resolve(doc: ParsedDocument, context: Context, name: string, scope: Tab
   if (from) return { cells: [cellAt(from.r, from.c)], combine: single };
   if (dot > 0) {
     const c = table!.rows[0]!.findIndex(header => slug(header.text) === slug(key));
-    return c < 0 ? fail('unknown-name', `Table "${table!.name}" has no cell or column "${key}"`) : { cells: table!.rows.slice(1).map((_, r) => cellAt(r + 1, c)), combine: list };
+    return c < 0 ? unknown(`Table "${table!.name}" has no cell or column "${key}"`) : { cells: table!.rows.slice(1).map((_, r) => cellAt(r + 1, c)), combine: list };
   }
-  const variable = doc.variables.get(key), constant = (value: Value): Reference => ({ cells: [value], combine: single });
+  const variable = doc.variables.get(key), { ops } = context;
   if (variable) return { cells: [variable], combine: single };
-  if (LINES_ABOVE.has(key) && !scope) return linesAbove(doc, context, key, line);
+  if (LINES_ABOVE.has(key) && scope === null) return linesAbove(doc, context, key, line);
   if (key === 'today') return constant(context.today());
-  if (key === 'pi') return constant(context.ops.number(context.ops.math.parse('3.1415926535897932384626433832795028841972')));
-  if (context.ops.unitInfo(key)) return constant(context.ops.inUnit(context.ops.math.fromNumber(1), key));
-  return fail('unknown-name', CELL_NAME.test(key) ? `${key} is not a cell here. From outside a table, use T1.${key}` : `Unknown name "${key}". Text needs "quotes"`);
+  if (key === 'pi') return constant(ops.number(ops.math.parse('3.1415926535897932384626433832795028841972')));
+  if (ops.unitInfo(key)) return constant(ops.inUnit(ops.math.fromNumber(1), key));
+  return unknown(CELL_NAME.test(key) ? `${key} is not a cell here. From outside a table, use T1.${key}` : `Unknown name "${key}". Text needs "quotes"`);
 }
 
 const isNode = (x: Node | Value): x is Node => 'state' in x;
 function valueOf(x: Node | Value): Value {
   if (!isNode(x)) return x;
-  return x.error ? fail('dependency', `Depends on ${x.label}, which has an error`) : x.value;
+  return x.error ? fail('dependency', `Depends on ${labelOf(x)}, which has an error`) : x.value;
+}
+
+/** Calculates what is left, for at most about the given time. Returns whether everything is done. */
+export function calculatePending(doc: ParsedDocument, context: Context, milliseconds = Infinity): boolean {
+  const end = milliseconds === Infinity ? Infinity : performance.now() + milliseconds;
+  while (doc.calculated < doc.pending.length) {
+    calculate(doc, context, doc.pending[doc.calculated++]!, doc.order);
+    if (doc.calculated % 50 === 0 && end !== Infinity && performance.now() >= end) break;
+  }
+  return doc.calculated === doc.pending.length;
 }
 
 // An explicit stack instead of recursion, so chains of any length work.
-export function calculate(doc: ParsedDocument, context: Context, root: Node): void {
+export function calculate(doc: ParsedDocument, context: Context, root: Node, order: Node[] = []): void {
   const stack = root.state === 'new' ? [root] : [];
   while (stack.length) {
-    const node = stack.at(-1)!, formula = context.parse(node.source);
-    const find = (name: string) => resolve(doc, context, name, node.table, node.line);
+    const node = stack[stack.length - 1]!;
     if (node.state === 'new') {
       node.state = 'busy';
-      const found = formula.refs.flatMap(name => {
-        try {
-          return find(name).cells.filter(isNode);
-        } catch {
-          return [];
-        }
-      });
-      node.dependencies = [...new Set(found)];
+      for (const name of node.formula.refs) {
+        const reference = resolve(doc, context, name, node.table, node.line);
+        node.references.push(reference);
+        if (LINES_ABOVE.has(name) && !doc.variables.has(name)) node.positional = true;
+        if (!(reference instanceof CalcError)) for (const cell of reference.cells) if (isNode(cell)) node.dependencies.push(cell);
+      }
     }
     const dependency = node.dependencies[node.next];
     if (dependency) {
@@ -296,14 +475,16 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node): vo
     }
     try {
       if (node.circular) fail('circular', 'Circular reference');
-      node.value = formula.run(name => {
-        const { cells, combine } = find(name);
-        return combine(cells.map(valueOf));
+      node.value = node.formula.run(index => {
+        const reference = node.references[index]!;
+        if (reference instanceof CalcError) throw reference;
+        return reference.combine(reference.cells.map(valueOf));
       });
     } catch (e) {
       node.error = toCalcError(e);
     }
     node.state = 'done';
+    order.push(node);
     stack.pop();
   }
 }

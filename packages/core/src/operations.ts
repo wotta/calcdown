@@ -1,5 +1,6 @@
 import type { Amount, Arithmetic } from './arithmetic.ts';
 import { fail } from './errors.ts';
+import type { Locale } from './locale.ts';
 import * as rational from './rational.ts';
 import type { Rational } from './rational.ts';
 import { CURRENCIES, UNIT_DEFINITIONS } from './units.ts';
@@ -10,9 +11,9 @@ const DAY = 86400;
 
 export const date = (seconds: number): DateValue => (Math.abs(seconds) < 8.64e12 ? { t: 'date', v: seconds } : fail('invalid-date', 'Date is out of range'));
 
-export function parseDate(source: string): DateValue {
-  const ms = Date.parse(source);
-  return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(source) ? date(ms / 1000) : fail('invalid-date', `${source} is not a valid date`);
+export function parseDate(iso: string, source = iso): DateValue {
+  const ms = Date.parse(iso);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(iso) ? date(ms / 1000) : fail('invalid-date', `${source} is not a valid date`);
 }
 
 const isPlain = (q: NumberValue) => !Object.keys(q.dimensions).length;
@@ -25,18 +26,9 @@ function sameUnits(a: NumberValue, b: NumberValue): boolean {
 const ONE = rational.integer(1);
 const superscript = (n: number) => String(n).replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]!);
 
-function group(number: string): string {
-  const [whole = '', fraction] = number.split('.');
-  return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (fraction ? `.${fraction}` : '');
-}
-function plainNumber(x: Rational): string {
-  const size = Math.abs(rational.toNumber(x));
-  return size && (size < 1e-4 || size >= 1e21) ? String(+rational.toNumber(x).toPrecision(6)) : group(rational.toFixed(x, 6, 0));
-}
-
 export type Operations = ReturnType<typeof createOperations>;
 
-export function createOperations(math: Arithmetic) {
+export function createOperations(math: Arithmetic, locale: Locale) {
   const units = new Map([...UNIT_DEFINITIONS].map(([alias, u]) => [alias, { dimension: u.dimension, name: u.name, factor: math.parse(u.factor) }]));
   const unit = (name: string) => units.get(name)!;
 
@@ -70,6 +62,10 @@ export function createOperations(math: Arithmetic) {
     return (top && ' ' + top) + (bottom && '/' + bottom);
   }
 
+  function plainNumber(x: Rational): string {
+    const size = Math.abs(rational.toNumber(x));
+    return size && (size < 1e-4 || size >= 1e21) ? locale.scientific(rational.toNumber(x)) : locale.number(rational.toFixed(x, 6, 0));
+  }
   const isoDate = (d: DateValue) => {
     const iso = new Date(Math.round(d.v) * 1000).toISOString();
     return iso.slice(0, iso.indexOf('T') + (d.v % DAY ? 6 : 0));
@@ -80,15 +76,13 @@ export function createOperations(math: Arithmetic) {
       case 'empty': return '';
       case 'text': return v.v;
       case 'boolean': return String(v.v);
-      case 'list': return `[${v.v.map(format).join(', ')}]`;
-      case 'date': return `${new Date(v.v * 1000).toUTCString().slice(0, 3)} ${isoDate(v).replace('T', ' ')}`;
+      case 'list': return `[${v.v.map(format).join(locale.listSeparator)}]`;
+      case 'date': return locale.date(Math.round(v.v));
     }
-    if (v.percent) return group(rational.toFixed(rational.multiply(math.toExact(v.v), rational.integer(100)), 2, 0)) + '%';
+    if (v.percent) return locale.percent(rational.toFixed(math.toExact(v.v), 4));
     const amount = amountOf(v), currency = currencyOf(v);
     const tail = unitText(v, rational.compare(amount.n < 0n ? { n: -amount.n, d: amount.d } : amount, ONE) !== 0, currency);
-    if (!currency) return plainNumber(amount) + tail;
-    const digits = group(rational.toFixed(amount, 2));
-    return (digits.startsWith('-') ? '-' : '') + CURRENCIES.get(currency) + digits.replace('-', '') + tail;
+    return (currency ? locale.money(rational.toFixed(amount, locale.moneyDigits(currency)), currency) : plainNumber(amount)) + tail;
   }
 
   function toData(v: Value): ResultValue {
@@ -202,6 +196,8 @@ export function createOperations(math: Arithmetic) {
   function convert(v: Value, target: NumberValue): Value {
     if (v.t === 'list') return list(v.v.map(x => convert(x, target)));
     const q = asNumber(v);
+    // A plain number has no unit yet, so it gets this one: 500 in euro.
+    if (isPlain(q) && !q.percent && !isPlain(target)) return number(math.multiply(q.v, target.v), target.dimensions, target.units);
     return sameUnits(q, target) ? number(q.v, target.dimensions, target.units, target.percent) : fail('unit-mismatch', `Can't convert ${describe(q)} to ${describe(target)}`);
   }
 
@@ -215,7 +211,7 @@ export function createOperations(math: Arithmetic) {
   }
 
   return {
-    math, number, count, percentage, inUnit, isPlain, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
+    math, locale, number, count, percentage, inUnit, isPlain, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
     add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round,
     unitInfo: (name: string) => units.get(name),
   };

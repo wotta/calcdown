@@ -4,15 +4,15 @@ import type { CalcDocument, Engine, Token } from '@calcdown/core';
 export interface EditorChange {
   value: string;
   document: CalcDocument;
-  /** Milliseconds spent on calculating and on updating the page. */
-  timing: { calculate: number; render: number };
+  /** Milliseconds until the change was visible, and the total including calculations outside the screen. */
+  timing: { visible: number; total: number };
 }
 export interface EditorOptions {
   engine?: Engine;
   value?: string;
   /** Name for screen readers. */
   label?: string;
-  /** Called after every change, and once at the start. */
+  /** Called once at the start and after every change, when everything is calculated. */
   onChange?: (change: EditorChange) => void;
 }
 export interface Editor {
@@ -21,6 +21,8 @@ export interface Editor {
   readonly textarea: HTMLTextAreaElement;
   destroy(): void;
 }
+
+const FIRST_SLICE = 2, SLICE = 8;
 
 const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const span = (name: string, content: string) => `<span class="calcdown-${name}">${content}</span>`;
@@ -55,7 +57,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
   root.append(mirror, textarea);
   parent.append(root);
 
-  let current: CalcDocument, lines: readonly string[] = [], drawn = new WeakMap<Element, string>();
+  let current: CalcDocument | undefined, lines: readonly string[] = [], drawn = new WeakMap<Element, string>();
 
   // The mirror holds plain text for every line. Only lines on screen get highlighting and results.
   function decorate(): void {
@@ -68,7 +70,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     }
     for (; i < rows.length && rows[i]!.offsetTop < bottom; i++) visible.push(i);
     for (const line of visible) {
-      const html = lineHtml(current, line), row = rows[line]!;
+      const html = lineHtml(current!, line), row = rows[line]!;
       if (drawn.get(row) === html) continue;
       row.innerHTML = html;
       drawn.set(row, html);
@@ -90,13 +92,27 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     lines = next;
   }
 
+  // What is on screen comes first. The rest is calculated in slices, so typing never has to wait for it.
+  let timer: ReturnType<typeof setTimeout> | undefined, frame = 0;
+  function stop(): void {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  }
   function update(): void {
-    const start = performance.now();
-    current = engine.run(textarea.value);
-    const calculated = performance.now();
-    updateLines(current.lines);
+    stop();
+    const start = performance.now(), value = textarea.value, document = (current = engine.run(value, current));
+    updateLines(document.lines);
     decorate();
-    onChange?.({ value: textarea.value, document: current, timing: { calculate: calculated - start, render: performance.now() - calculated } });
+    const visible = performance.now() - start;
+    let total = visible;
+    const finish = (slice: number) => {
+      const sliceStart = performance.now(), done = document.calculate(slice);
+      total += performance.now() - sliceStart;
+      if (done) onChange?.({ value, document, timing: { visible, total } });
+      else if (slice === FIRST_SLICE) frame = requestAnimationFrame(() => { timer = setTimeout(finish, 0, SLICE); });
+      else timer = setTimeout(finish, 0, SLICE);
+    };
+    finish(FIRST_SLICE);
   }
 
   const resizing = new ResizeObserver(decorate);
@@ -112,9 +128,10 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
       root.scrollTop = 0;
       update();
     },
-    get document() { return current; },
+    get document() { return current!; },
     textarea,
     destroy() {
+      stop();
       resizing.disconnect();
       root.remove();
     },

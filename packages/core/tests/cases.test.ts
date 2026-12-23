@@ -5,16 +5,17 @@ import { createEngine } from '../src/index.ts';
 import type { Result } from '../src/index.ts';
 
 interface Cases {
+  locale: string;
   formulas: ({ formula: string; result: string } | { formula: string; error: string; message: string })[];
   /** Results per line. An error is written as "! code". */
   documents: { name: string; source: string; shows?: Record<string, string[]>; errors?: Record<string, string>; evaluate?: Record<string, string> }[];
 }
-const cases: Cases = JSON.parse(readFileSync(new URL('cases.json', import.meta.url), 'utf8'));
+const all: Cases[] = JSON.parse(readFileSync(new URL('cases.json', import.meta.url), 'utf8'));
 const short = (result: Result) => (result.ok ? result.text : `! ${result.error.code}`);
 
-for (const numbers of ['exact', 'fast'] as const) {
-  const engine = createEngine({ numbers });
-  describe(`${numbers} numbers`, () => {
+for (const cases of all) for (const numbers of ['exact', 'fast'] as const) {
+  const { locale } = cases, engine = createEngine({ numbers, locale });
+  describe(`${locale}, ${numbers} numbers`, () => {
     for (const test of cases.formulas) {
       it(test.formula, () => {
         const result = engine.evaluate(test.formula);

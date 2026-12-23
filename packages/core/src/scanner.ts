@@ -1,18 +1,12 @@
+import type { RawToken } from './locale.ts';
 import { CURRENCY_SYMBOLS, UNIT_DEFINITIONS } from './units.ts';
-
-export interface RawToken { kind: 'space' | 'date' | 'number' | 'text' | 'name' | 'operator' | 'unknown'; text: string; start: number }
-
-const KINDS = ['space', 'date', 'number', 'text', 'name', 'operator', 'unknown'] as const;
-const TOKEN = /(\s+)|(\d{4}-\d\d-\d\d)|(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+)|("[^"]*")|([\p{L}_][\p{L}\d_]*(?:\.[\p{L}_][\p{L}\d_]*)?(?::[A-Za-z]{1,2}\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\],;€$£])|([^])/gu;
-
-export const scan = (source: string): RawToken[] =>
-  Array.from(source.matchAll(TOKEN), m => ({ kind: KINDS[m.slice(1).findIndex(g => g !== undefined)]!, text: m[0], start: m.index }));
 
 export const PRECEDENCE = new Map(Object.entries({
   or: 1, and: 2, '=': 3, '==': 3, '!=': 3, '<>': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '&': 4, to: 5, in: 5, '+': 6, '-': 6, '*': 7, '/': 7, of: 7, '^': 9,
 }));
 // Operators only after a value, so they stay available as variable names.
-export const SOFT_PRECEDENCE = new Map([['as', 5], ['on', 7], ['off', 7]]);
+export const SOFT_PRECEDENCE = new Map([['as', 5], ['plus', 6], ['minus', 6], ['on', 7], ['off', 7], ['van', 7], ['per', 7], ['times', 7], ['x', 7]]);
+export const OPERATOR_ALIASES = new Map([['plus', '+'], ['minus', '-'], ['van', 'of'], ['per', '/'], ['times', '*'], ['x', '*'], ['×', '*'], ['÷', '/'], ['−', '-']]);
 export const SCALES = new Map([['k', 1e3], ['M', 1e6], ['million', 1e6], ['billion', 1e9]]);
 export const RESERVED = new Set(['or', 'and', 'to', 'in', 'of', 'not', 'true', 'false', 'today']);
 /** Names that refer to the lines above. */
@@ -29,6 +23,8 @@ export function classify(tokens: RawToken[], index: number, isVariable: (name: s
   if (RESERVED.has(text)) return 'operator';
   if (isVariable(text)) return 'name';
   if (LINES_ABOVE.has(text)) return 'function';
-  if (SOFT_PRECEDENCE.has(text) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
+  const before = tokens.slice(Math.max(0, index - 2), index).findLast(t => t.kind !== 'space');
+  const followsValue = before && (before.kind !== 'operator' || /^[)\]%€$£]$/.test(before.text));
+  if ((SOFT_PRECEDENCE.has(text) && followsValue) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
   return UNIT_DEFINITIONS.has(text) || SCALES.has(text) ? 'number' : 'name';
 }

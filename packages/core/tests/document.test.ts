@@ -5,7 +5,7 @@ import type { DocumentData } from '../src/index.ts';
 import { json } from '../src/outputs/json.ts';
 import { markdown } from '../src/outputs/markdown.ts';
 
-const engine = createEngine({ now: () => new Date(2026, 11, 23, 23, 30) });
+const engine = createEngine({ locale: 'en-US', now: () => new Date(2026, 11, 23, 23, 30) });
 const value = (formula: string) => {
   const result = engine.evaluate(formula);
   return result.ok ? result.value : result.error.code;
@@ -70,6 +70,11 @@ describe('document', () => {
     for (const f of document.formulas) assert.equal(document.lines[f.line]!.slice(f.start, f.end).trim(), f.source);
     const total = document.formulas.find(f => f.source === 'SUM(costs.Total)')!;
     assert.deepEqual(total.dependsOn.map(id => document.formulas[id]!.name), ['costs.C2']);
+  });
+  it('defines variables inside sentences', () => {
+    const doc = engine.run('We need {{ qty = 3 }} chairs for {{ qty * €20 }}.');
+    assert.deepEqual(doc.formulas.map(f => [f.kind, f.name, f.source, doc.lines[0]!.slice(f.outerStart, f.outerEnd)]), [['inline', 'qty', '3', '{{ qty = 3 }}'], ['inline', null, 'qty * €20', '{{ qty * €20 }}']]);
+    assert.equal(doc.render(markdown), 'We need 3 chairs for €60.00.');
   });
   it('looks up variables and cells', () => {
     const texts = ['half', 'costs.c2', 'people'].map(name => document.get(name)).map(r => r?.ok && r.text);
