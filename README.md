@@ -16,6 +16,8 @@ We need {{ chairs = 4 }} chairs, so {{ chairs * €12.50 }} in total.
 | [`@calcdown/core`](packages/core) | Reads and calculates documents, and turns them into Markdown, HTML, CSV, Excel or JSON. Works in browsers and Node, without dependencies. |
 | [`@calcdown/editor`](packages/editor) | A text field with highlighting and live results. Needs no framework. |
 
+See the [release plan](PLAN.md) for what is still open.
+
 ## Development
 
 ```sh
