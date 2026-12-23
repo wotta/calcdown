@@ -1,0 +1,103 @@
+export const examples = {
+  'Tour of everything': `# Weekend in Antwerp
+
+Change any number. Results appear on the same line as you type.
+
+people = 4
+nights = 2
+budget = €900
+
+[costs]
+| Item       | Category | Price   | Count              | Total   |
+|------------|----------|---------|--------------------|---------|
+| Hotel room | stay     | €118.50 | =people / 2 * nights | =C2 * D2 |
+| Train      | travel   | €34.20  | =people            | =C3 * D3 |
+| Dinner     | food     | €41     | =people * nights   | =C4 * D4 |
+| Museum     | fun      | €12     | =people            | =C5 * D5 |
+
+total = SUM(costs.Total)
+per_person = total / people
+left = budget - total
+
+The trip costs {{ total }}, so **{{ per_person }}** each. Food takes {{ SUMIF(costs.Category, "food", costs.Total) / total to % }} of it.
+
+> {{ IF(left >= 0 EUR, "Within budget, " & left & " to spare", "Over budget by " & ABS(left)) }}
+
+## Dates
+
+departure = 2027-04-16
+back = departure + nights * 1 day
+
+- Leaving on a {{ WEEKDAY(departure) }}, back on {{ back }}
+- Final payment due {{ departure - 1 month }}
+
+## Units and rates
+
+distance = 195 km
+speed = 90 km/h
+travel_time = distance / speed to min
+fuel = distance * 6.4 L / 100 km
+
+That is {{ distance to mi }} and {{ ROUND(travel_time) }} of driving.
+
+## Percentages, text and lists
+
+ex_vat = €250
+with_vat = ex_vat + 21%
+scores = [7, 8.5, 6, 9]
+
+- Discount: {{ 15% off ex_vat }}, surcharge: {{ 10% on ex_vat }}
+- Share: {{ 50 as % of 80 }}, change: {{ CHANGE(€50, €60) }}
+- Average score {{ AVG(scores) }}, sorted {{ SORT(scores) }}
+- Doubled {{ scores * 2 }}
+- No rounding noise: \`0.1 + 0.2\` gives {{ 0.1 + 0.2 }}
+`,
+  'Quick notes': `# Quick notes
+
+Rent: €1,200
+Energy: €150
+Groceries: €400
+sum
+avg
+
+New laptop
+€1,100
+15% off prev
+prev / 12
+
+- 2 h 30 min
+- 45 min
+- 1 h
+
+time = sum
+time * 85 EUR/h
+`,
+  'Project planning': `# Project planning
+
+rate = 85 EUR/h
+start = 2027-01-11
+buffer = 15%
+
+[tasks]
+| Task     | Estimate | Cost       |
+|----------|----------|------------|
+| Design   | 24 h     | =B2 * rate |
+| Build    | 80 h     | =B3 * rate |
+| Testing  | 20 h     | =B4 * rate |
+
+hours = SUM(tasks.Estimate) + buffer
+cost = hours * rate
+working_days = CEIL(hours / 8 h)
+finish = start + CEIL(working_days / 5) * 1 week - 3 days
+
+With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
+Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
+`,
+  '1,000 formulas': stress(1000),
+  '10,000 formulas': stress(10000),
+};
+function stress(n) {
+  const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];
+  for (let i = 1; i < n; i++) lines.push(`v${i} = (v${i - 1} + ${i} * 2) / 1.5 - v${i >> 1} / 3`);
+  return lines.join('\n');
+}

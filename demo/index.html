@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calcdown</title>
+<link rel="icon" href="data:,">
+<!-- editor style -->
+<style>
+:root { color-scheme: light; --ink: #403c3e; --accent: #E11486; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: var(--ink); background: #fff; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; border-bottom: 1px solid #e6e0e3; }
+header strong { font-size: 22px; font-weight: 900; }
+select, button { font: inherit; color: inherit; padding: 4px 10px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; }
+button { cursor: pointer; }
+:is(select, button):focus-visible { outline: 2px solid var(--accent); }
+#stats { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+main { display: grid; min-height: 0; }
+main.split { grid-template-columns: 1fr 1fr; }
+#output { margin: 0; padding: 20px 24px; overflow: auto; background: #FAF1F7; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+[hidden] { display: none; }
+@media (max-width: 760px) { #stats { margin-left: 0; } main.split { grid-template: 1fr 1fr / 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <strong>Calcdown</strong>
+  <label>Example <select id="example" name="example"></select></label>
+  <label>Numbers <select id="numbers" name="numbers"><option value="exact">Exact</option><option value="fast">Fast</option></select></label>
+  <label>Output <select id="format" name="format"><option value="">None</option><option value="markdown">Markdown</option><option value="json">JSON</option></select></label>
+  <button id="copy" hidden>Copy</button>
+  <span id="stats"></span>
+</header>
+<main id="main"><pre id="output" tabindex="0" aria-label="Output" hidden></pre></main>
+<!-- script -->
+</body>
+</html>
