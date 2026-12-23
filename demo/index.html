@@ -29,6 +29,7 @@ main.split { grid-template-columns: 1fr 1fr; }
   <label>Example <select id="example" name="example"></select></label>
   <label>Numbers <select id="numbers" name="numbers"><option value="exact">Exact</option><option value="fast">Fast</option></select></label>
   <label>Output <select id="format" name="format"><option value="">None</option><option value="markdown">Markdown</option><option value="json">JSON</option></select></label>
+  <label id="errorsLabel" hidden>Errors <select id="errors" name="errors"><option value="skip">Leave out</option><option value="note">Leave out, add note</option><option value="show">Show message</option></select></label>
   <button id="copy" hidden>Copy</button>
   <span id="stats"></span>
 </header>

@@ -4,7 +4,7 @@ import { markdown } from '@calcdown/core/markdown';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
-const [main, output, example, numbers, format, copy, stats] = ['main', 'output', 'example', 'numbers', 'format', 'copy', 'stats'].map(id => document.getElementById(id));
+const [main, output, example, numbers, format, errors, errorsLabel, copy, stats] = ['main', 'output', 'example', 'numbers', 'format', 'errors', 'errorsLabel', 'copy', 'stats'].map(id => document.getElementById(id));
 const renderers = { json, markdown };
 
 for (const name in examples) example.add(new Option(name));
@@ -18,8 +18,9 @@ example.value = loaded;
 function showOutput(document) {
   const renderer = renderers[format.value];
   output.hidden = copy.hidden = !renderer;
+  errorsLabel.hidden = format.value !== 'markdown';
   main.classList.toggle('split', !!renderer);
-  output.textContent = renderer ? document.render(renderer) : '';
+  output.textContent = renderer ? document.render(renderer, { errors: errors.value }) : '';
 }
 function start(value) {
   editor?.destroy();
@@ -50,6 +51,7 @@ example.addEventListener('change', () => {
 });
 numbers.addEventListener('change', () => start(editor.value));
 format.addEventListener('change', () => showOutput(editor.document));
+errors.addEventListener('change', () => showOutput(editor.document));
 copy.addEventListener('click', async () => {
   await navigator.clipboard.writeText(output.textContent);
   copy.textContent = 'Copied';

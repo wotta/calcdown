@@ -131,7 +131,14 @@ x = 1
     const broken = engine.run('# A\n\n€5 + 3 km\n\n1 + 1\nx = 1 / 0\n2 + 2\n1 / 0\n\nCosts {{ x }} each.\n- 1 / 0\n- 3 + 3\n\n| a | b |\n|---|---|\n| =x | 5 |\n| 1,50 | =2*3 |\n\nRent: €12,50');
     assert.equal(broken.render(markdown), '# A\n\n1 + 1 = 2  \n2 + 2 = 4\n\nCosts … each.\n- 3 + 3 = 6\n\n| a | b |\n|---|---|\n|  | 5 |\n| 1,50 | 6 |\n\nRent: €12,50');
     assert.ok(broken.render(markdown, { errors: 'show' }).includes("€5 + 3 km = ⚠ Can't combine EUR and km"));
+    assert.ok(broken.render(markdown, { errors: 'show' }).endsWith('Rent: €12,50 = ⚠ Unexpected ",". Decimals use a point'));
     assert.ok(broken.render(json).includes("Can't combine EUR and km"));
+  });
+  it('can note that formulas were left out of Markdown', () => {
+    const note = (source: string) => engine.run(source).render(markdown, { errors: 'note' });
+    assert.equal(note('1 + 1\nx = 1 / 0\n{{ x }} and {{ x }}\n'), '1 + 1 = 2\n… and …\n\n> ⚠ 3 formulas left out because of errors (lines 2, 3 of the original)');
+    assert.equal(note('a\n\n1 / 0'), 'a\n\n> ⚠ 1 formula left out because of errors (line 3 of the original)');
+    assert.equal(note('1 + 1\n\nRent: €12,50'), '1 + 1 = 2\n\nRent: €12,50');
   });
   it('accepts custom renderers', () => {
     const names = (doc: typeof document, options?: { upper: boolean }) => doc.formulas.filter(f => f.kind === 'definition').map(f => (options?.upper ? f.name!.toUpperCase() : f.name));
