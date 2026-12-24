@@ -44,9 +44,13 @@
   outline: 0;
 }
 .calcdown-input::selection { color: transparent; background: color-mix(in srgb, var(--calcdown-accent) 20%, transparent); }
-/* clip, unlike hidden, lets the text set the height of the editor. */
+/* The height of the text field is set by the editor, and the mirror follows. */
+.calcdown-input { min-height: 100%; }
 .calcdown-mirror { overflow: clip; }
 .calcdown-mirror > div { min-height: 1.55em; }
+/* Measures how text wraps, out of sight. */
+.calcdown-ruler { height: 0; padding-top: 0; padding-bottom: 0; align-self: start; visibility: hidden; contain: layout paint; }
+.calcdown-ruler > span { position: absolute; }
 
 .calcdown-heading { -webkit-text-stroke: .6px; }
 .calcdown-function { color: var(--calcdown-accent); }
@@ -70,5 +74,6 @@
 @media (max-width: 760px) {
   .calcdown-drawings { display: none; }
   .calcdown-input, .calcdown-mirror { padding: 16px 8em 40px 16px; }
+  .calcdown-ruler { padding-top: 0; padding-bottom: 0; }
   .calcdown-results { right: 0; }
 }
