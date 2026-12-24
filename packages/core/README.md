@@ -135,7 +135,7 @@ The HTML is used as it is, so escape any text that comes from the document.
 
 - **Errors:** `errors: 'skip'` (default) leaves out formulas that failed. `'note'` also adds a line that says so. `'show'` prints the message.
 - **PDF:** use `html` with `page: true` and print it, in the browser or with headless Chrome.
-- **Excel:** simple formulas keep working. Formulas with units, percentages, dates or `sum` are written as their result, because Excel would calculate them differently.
+- **Excel:** formulas keep working, including `sum`, `avg`, `prev`, percentages and units. Dates, comparisons, powers, `IF` and other functions are written as their result, as is anything that Excel would calculate differently.
 - **CSV:** use `bom: true` for files that people open in Excel.
 - **HTML** from a document is escaped. Only drawn blocks add their own HTML.
 

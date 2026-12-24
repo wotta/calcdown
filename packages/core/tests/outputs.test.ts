@@ -60,15 +60,36 @@ describe('Excel', () => {
     const out = content(`people = 4\nprice = €12.50\ntotal = price * people\nplus = price + 21%\nsquare = people ^ 2\ntime = 90 min\n\n${TABLE}\n\n[k]\n| Item | Total |\n|---|---|\n| Tea, green | €2 |\n| Tea | €3 |\n\nall = SUM(k.Total) + total\nif = SUMIF(k.Item, "Tea, green", k.Total)`);
     assert.ok(out.includes('<f>B3*B2</f><v>50</v>'), 'variables');
     assert.ok(out.includes('<f>B2*C2</f><v>2401</v>'), 'cells');
-    assert.ok(/<v>15\.125<\/v>/.test(out) && !/<f>[^<]*21/.test(out), 'percentages are values');
+    assert.ok(out.includes('<f>B3*(1+21%)</f><v>15.125</v>'), 'percentages');
     assert.ok(out.includes('<v>16</v>') && !/<f>[^<]*\^/.test(out), 'powers are values');
-    assert.ok(out.includes('formatCode="#,##0.###### &#34;min&#34;"'), 'units are formats');
+    assert.ok(out.includes('formatCode="General &#34;min&#34;"'), 'units are formats');
     assert.ok(out.includes("<f>SUMIF('k'!A2:A3,&#34;Tea, green&#34;,'k'!B2:B3)</f>") && out.includes("<f>SUM('k'!B2:B3)+B4</f><v>55</v>"), 'other sheets');
     assert.ok(!out.includes('<f>B3/0</f>'), 'errors are left out');
   });
-  it('writes sum and prev as values', () => {
-    const out = content('5\n6\nsum\nprev * 2');
-    assert.ok(out.includes('<v>11</v>') && out.includes('<v>22</v>') && !out.includes('<f>'));
+  it('shows no loose decimal point', () => {
+    const out = content('a = 45 min\nb = 2.5 h\nc = 10%\nd = 12.5%');
+    assert.deepEqual([...out.matchAll(/formatCode="([^"]*)"/g)].map(m => m[1]), ['General', 'General &#34;min&#34;', 'General &#34;h&#34;', '0%', '0.00%']);
+  });
+  it('names a calculation after the line of text above it', () => {
+    const names = (source: string) => [...content(source).matchAll(/r="A(\d+)" t="inlineStr"><is><t[^>]*>([^<]*)/g)].map(m => `${m[1]} ${m[2]}`);
+    assert.deepEqual(names('Rent: €5\n\nNew laptop\n€1,100\n15% off prev\n\n**Desk**:\n€200'), ['2 Rent', '3 New laptop', '5 Desk']);
+    assert.deepEqual(names('Text\n\n€1\n\nThis is a sentence.\n€2\n\nTitle\nRent: €3\n\nTitle\nx = 4'), ['4 Rent', '5 x']);
+  });
+  const formulas = (source: string) => [...content(source).matchAll(/<f>([^<]*)<\/f>/g)].map(m => m[1]);
+  it('keeps sum, avg and prev', () => {
+    assert.deepEqual(formulas('5\n6\nsum\navg\nprev * 2'), ['SUM(B2:B3)', 'AVERAGE(B2:B3)', 'B5*2']);
+    assert.deepEqual(formulas('1\n2\nsum\n4\nsum\n\n# New\n8\nsum + 1'), ['SUM(B2:B3)', 'SUM(B2:B3,B5)', 'SUM(B7)+1']);
+  });
+  it('keeps percentages', () => {
+    assert.deepEqual(formulas('a = 200\nb = 10%\na - b\n15% off a\n5% on a\n20% of a\na + b + 5\n(a + 1) * 2\na - (a - 1)\na / (a * 2)'),
+      ['B2*(1-B3)', 'B2*(1-15%)', 'B2*(1+5%)', '20%*B2', 'B2*(1+B3)+5', '(B2+1)*2', 'B2-(B2-1)', 'B2/(B2*2)']);
+  });
+  it('converts units', () => {
+    assert.deepEqual(formulas('- 2 h 30 min\n- 45 min\n- 1 h\n\ntime = sum\ntime * 85 EUR/h\ntime in min\ntime + 15 min\nd = 90 km\nd / time\n30 min * 85 EUR/h'),
+      ['SUM(B2,B3/60,B4)', 'B5*85', 'B5*60', 'B5+15/60', 'B9/B5', '30*85/60']);
+  });
+  it('writes what Excel would calculate differently as values', () => {
+    assert.deepEqual(formulas('a = 3\na ^ 2\na > 2\nd = 2027-04-16\nd + 3 days\nROUND(a / 2, 0)\nx = "a" & "b"\nIF(a > 2, 1, 2)\nrate = 85 EUR/h'), []);
   });
   it('writes dates and texts', () => {
     const out = content('d = 2027-04-16\nt = "a <b> & " & "c"\nl = [1, 2]\nn = -5 * 1');

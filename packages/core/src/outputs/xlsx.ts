@@ -1,28 +1,24 @@
-import type { BlockData, CalcDocument, Formula } from '../engine.ts';
+import type { CalcDocument, Formula } from '../engine.ts';
 import type { ResultValue } from '../values.ts';
+import { columnLetters as column, createTranslator } from './excel-formula.ts';
+import type { Position, TableBlock } from './excel-formula.ts';
 import { zip } from './zip.ts';
-
-type TableBlock = BlockData & { type: 'table' };
-interface Position { sheet: string; cell: string }
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
 const xml = (s: string) => s.replace(CONTROL, '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const column = (index: number): string => (index > 25 ? column(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26));
-
-// Functions that give the same answer in Excel for plain numbers.
-const FUNCTIONS = new Map([['SUM', 'SUM'], ['AVG', 'AVERAGE'], ['MEDIAN', 'MEDIAN'], ['MIN', 'MIN'], ['MAX', 'MAX'], ['ABS', 'ABS'], ['SQRT', 'SQRT'], ['SUMIF', 'SUMIF'], ['COUNTIF', 'COUNTIF']]);
 
 function numberFormat(value: ResultValue): string {
   switch (value.type) {
     case 'money': return `[$${{ EUR: '€', USD: '$', GBP: '£' }[value.currency] ?? value.currency}] #,##0.00`;
-    case 'percent': return '0.##%';
-    case 'quantity': return `#,##0.###### "${value.unit.replaceAll('"', '')}"`;
+    // Excel always prints the point of a format such as 0.##, so 10% would become 10.%
+    case 'percent': return Math.round(Number(value.value) * 100) % 100 ? '0.00%' : '0%';
+    case 'quantity': return `General "${value.unit.replaceAll('"', '')}"`;
     case 'date': return value.value.includes('T') ? 'yyyy-mm-dd hh:mm' : 'yyyy-mm-dd';
     default: return 'General';
   }
 }
 
-/** An Excel file with one sheet for the calculations and one per table. Simple formulas keep working in Excel. */
+/** An Excel file with one sheet for the calculations and one per table. Formulas keep working in Excel where it calculates the same. */
 export function xlsx(document: CalcDocument): Uint8Array {
   const formats = ['General'], sheets: { name: string; rows: string[] }[] = [];
   const styleOf = (format: string) => (formats.includes(format) ? formats.indexOf(format) : formats.push(format) - 1);
@@ -34,82 +30,26 @@ export function xlsx(document: CalcDocument): Uint8Array {
   };
 
   const calculations = document.formulas.filter(f => f.kind === 'definition' || f.kind === 'line' || (f.kind === 'inline' && f.name)), tables = document.blocks.filter((b): b is TableBlock => b.type === 'table');
-  const variables = new Map<string, Position>(), tableSheets = new Map<string, string>();
+  const variables = new Map<string, Formula>(), tableSheets = new Map<string, string>();
   const positions = new Map<Formula, Position>();
 
   if (calculations.length) sheets.push({ name: 'Calculations', rows: [] });
   calculations.forEach((formula, i) => {
     const position = { sheet: 'Calculations', cell: `B${i + 2}` };
     positions.set(formula, position);
-    if (formula.name && !variables.has(formula.name)) variables.set(formula.name, position);
+    if (formula.name && !variables.has(formula.name)) variables.set(formula.name, formula);
   });
   for (const table of tables) {
     const name = sheetName(table.name);
     sheets.push({ name, rows: [] });
     tableSheets.set(table.name.toLowerCase(), name);
+    table.rows.forEach((row, r) => row.forEach(({ formula }, c) => {
+      if (formula !== null) positions.set(document.formulas[formula]!, { sheet: name, cell: `${column(c)}${r + 1}` });
+    }));
   }
 
   const formulasById = document.formulas;
-  /**
-   * The same formula for Excel, or null when Excel would calculate something else. Excel knows no units, and adds
-   * percentages differently: 200 + 10% is 200.1 there.
-   */
-  function translate(formula: Formula, scope: TableBlock | null, sheet: string): string | null {
-    if (formula.literal || !formula.result.ok) return null;
-    const values = [formula.result.value, ...formula.dependsOn.flatMap(id => (formulasById[id]!.result.ok ? [formulasById[id]!.result.value] : []))];
-    const kinds = new Set(values.map(v => (v.type === 'money' ? v.currency : v.type)).filter(t => t !== 'number' && t !== 'text' && t !== 'empty'));
-    if (kinds.size > 1 || [...kinds].some(kind => !/^[A-Z]{3}$/.test(kind))) return null;
-
-    const quote = (name: string) => `'${name}'!`;
-    const cellIn = (table: TableBlock, reference: string) => {
-      const [, letters = '', row = ''] = /^([A-Za-z]{1,2})(\d+)$/.exec(reference) ?? [];
-      return +row >= 1 && +row <= table.rows.length && [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) <= table.rows[0]!.length ? `${letters.toUpperCase()}${row}` : null;
-    };
-    const reference = (name: string): string | null => {
-      const dot = name.indexOf('.'), table = dot > 0 ? tables.find(t => t.name.toLowerCase() === name.slice(0, dot).toLowerCase()) : scope;
-      const [key = '', to] = name.slice(dot + 1).split(':'), prefix = table && (tableSheets.get(table.name.toLowerCase()) === sheet ? '' : quote(tableSheets.get(table.name.toLowerCase())!));
-      const first = table && cellIn(table, key);
-      if (to !== undefined) return first && cellIn(table, to) ? `${prefix}${first}:${cellIn(table, to)}` : null;
-      if (first) return prefix + first;
-      if (dot > 0 && table) {
-        const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, '_').replace(/^_|_$/g, '');
-        const index = table.rows[0]!.findIndex(cell => slug(cell.text) === slug(key));
-        return index < 0 || table.rows.length < 2 ? null : `${prefix}${column(index)}2:${column(index)}${table.rows.length}`;
-      }
-      const variable = dot < 0 ? variables.get(name) : undefined;
-      return variable ? (variable.sheet === sheet ? '' : quote(variable.sheet)) + variable.cell : null;
-    };
-
-    let out = '', inConditional = false;
-    const line = document.lines[formula.line]!, tokens = document.tokens(formula.line).filter(t => t.start >= formula.start && t.end <= formula.end);
-    let at = formula.start;
-    for (const token of tokens) {
-      if (line.slice(at, token.start).trim()) return null;
-      at = token.end;
-      const text = line.slice(token.start, token.end);
-      if (token.kind === 'name') {
-        const target = reference(text);
-        if (!target) return null;
-        out += target;
-      } else if (token.kind === 'function') {
-        const name = FUNCTIONS.get(text.toUpperCase());
-        // Without a bracket it is sum or avg of the lines above.
-        if (!name || !/^\s*\(/.test(line.slice(at))) return null;
-        inConditional ||= name.endsWith('IF');
-        out += name;
-      } else if (token.kind === 'number') {
-        if (/^[€$£]$/.test(text)) continue;
-        const value = document.evaluate(text);
-        if (!/^[\d.,]+$/.test(text) || !value.ok || value.value.type !== 'number') return null;
-        out += value.value.value;
-      } else if (token.kind === 'text') {
-        if (!inConditional || /[*?~<>=]/.test(text)) return null;
-        out += text;
-      } else if (/^[-+*/(),;]$/.test(text)) out += text === ';' ? ',' : text;
-      else return null;
-    }
-    return line.slice(at, formula.end).trim() ? null : out;
-  }
+  const translate = createTranslator(document, { positions, variables, tables, tableSheets });
 
   function cell(reference: string, value: ResultValue | string, formula: string | null = null, bold = false): string {
     const f = formula ? `<f>${xml(formula)}</f>` : '';
@@ -130,8 +70,16 @@ export function xlsx(document: CalcDocument): Uint8Array {
   if (calculations.length) {
     const { rows } = sheets[0]!;
     rows.push(cell('A1', 'Name', null, true) + cell('B1', 'Result', null, true) + cell('C1', 'Formula', null, true));
+    // A short line of text directly above a calculation names it, such as `New laptop` above `€1,100`.
+    const titles = new Map<number, string>();
+    for (const block of document.blocks) {
+      if (block.type !== 'paragraph' || block.end - block.start !== 1 || document.formulasOnLine(block.start).length) continue;
+      const title = document.lines[block.start]!.replace(/\*\*|[*`]/g, '').trim();
+      if (!/[.!?]$/.test(title)) titles.set(block.end, title.replace(/:$/, ''));
+    }
     calculations.forEach((formula, i) => {
-      const label = formula.name ?? document.lines[formula.line]!.slice(0, formula.start).trim().replace(/:$/, '').replace(/^(?:[-*+>]|\d+[.)])(?:\s+|$)/, '');
+      const ownLabel = formula.name ?? document.lines[formula.line]!.slice(0, formula.start).trim().replace(/:$/, '').replace(/^(?:[-*+>]|\d+[.)])(?:\s+|$)/, '');
+      const label = ownLabel || (formula.kind === 'line' && titles.get(formula.line)) || '';
       rows.push(cell(`A${i + 2}`, label) + resultCell(`B${i + 2}`, formula, null, 'Calculations') + (formula.literal ? '' : cell(`C${i + 2}`, formula.source)));
     });
   }
