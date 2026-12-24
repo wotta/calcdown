@@ -79,7 +79,7 @@
       },
       {
         "formula": "5 km to mi",
-        "result": "3.106856 mi"
+        "result": "3.11 mi"
       },
       {
         "formula": "3 m * 2 m",
@@ -243,7 +243,7 @@
       },
       {
         "formula": "5 km as mi",
-        "result": "3.106856 mi"
+        "result": "3.11 mi"
       },
       {
         "formula": "CHANGE(€50, €60)",
@@ -617,7 +617,7 @@
       },
       {
         "formula": "60 days to months",
-        "result": "1.972603 months"
+        "result": "1.97 months"
       },
       {
         "formula": "2027-01-31 + 1 month + 2 weeks",
@@ -630,7 +630,7 @@
       },
       {
         "formula": "850 km / 95 km/h to min",
-        "result": "536.842105 min"
+        "result": "536.84 min"
       },
       {
         "formula": "5 GB / 10 MB/s",
@@ -773,6 +773,30 @@
       {
         "formula": "[20 / 3, 2]",
         "result": "[6.67, 2]"
+      },
+      {
+        "formula": "850 km / 95 km/h",
+        "result": "8.95 h"
+      },
+      {
+        "formula": "5 mm to m",
+        "result": "0.005 m"
+      },
+      {
+        "formula": "6.5 L/100 km",
+        "result": "0.065 L/km"
+      },
+      {
+        "formula": "1.234 km * 2",
+        "result": "2.468 km"
+      },
+      {
+        "formula": "ROUND(5 km to mi, 4)",
+        "result": "3.1069 mi"
+      },
+      {
+        "formula": "6 h 45 min",
+        "result": "6.75 h"
       }
     ],
     "documents": [
@@ -899,7 +923,7 @@
             "62.5%"
           ],
           "3": [
-            "3.106856 mi"
+            "3.11 mi"
           ],
           "4": [
             "10"
@@ -1926,7 +1950,7 @@
             "7,44 m²"
           ],
           "1": [
-            "8,184 m²"
+            "8,18 m²"
           ],
           "2": [],
           "3": [

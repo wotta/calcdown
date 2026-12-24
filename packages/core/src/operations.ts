@@ -71,7 +71,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   }
 
   /** Shows two decimals, or as many as were written. Small numbers such as 0.0033 keep two digits that are not zero. */
-  function plainNumber(x: Rational, written = 6): string {
+  function plainNumber(x: Rational, written: number): string {
     const size = Math.abs(rational.toNumber(x)), digits = Math.min(6, Math.max(2, written, size && size < 1 ? Math.ceil(-Math.log10(size)) + 1 : 0));
     return size && (size < 1e-4 || size >= 1e21) ? locale.scientific(rational.toNumber(x)) : locale.number(rational.toFixed(x, digits, 0));
   }
@@ -91,7 +91,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     if (v.percent) return locale.percent(rational.toFixed(math.toExact(v.v), 4));
     const amount = amountOf(v), currency = currencyOf(v);
     const tail = unitText(v, rational.compare(amount.n < 0n ? { n: -amount.n, d: amount.d } : amount, ONE) !== 0, currency);
-    return (currency ? locale.money(rational.toFixed(amount, locale.moneyDigits(currency)), currency) : plainNumber(amount, isPlain(v) ? v.decimals : 6)) + tail;
+    return (currency ? locale.money(rational.toFixed(amount, locale.moneyDigits(currency)), currency) : plainNumber(amount, v.decimals)) + tail;
   }
 
   function toData(v: Value): ResultValue {

@@ -79,7 +79,7 @@ Amounts per week, month, quarter or year can be in one total with other amounts.
 
 When a line has an amount that `sum`, `avg` or a total could not read, such as `Bread €2.49` without a colon, the editor shows that it is not counted. Use `skipped` of a formula to show this yourself.
 
-Numbers without a unit show at most two decimals, or as many as you wrote: `20 / 3` shows 6.67, and `ROUND(20 / 3, 4)` shows 6.6667. Calculations always use the exact number, and so does `value`.
+Numbers show at most two decimals, or as many as you wrote: `20 / 3` shows 6.67, and `ROUND(20 / 3, 4)` shows 6.6667. Calculations always use the exact number, and so does `value`.
 
 ## Engine options
 
