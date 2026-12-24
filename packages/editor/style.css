@@ -8,6 +8,9 @@
   --calcdown-background: #fff;
   display: grid;
   height: 100%;
+  /* The text never changes the size of the editor. Without this, browsers lay out all lines twice for every key. */
+  contain: strict;
+  contain-intrinsic-height: 20em;
   position: relative;
   overflow: hidden auto;
   color: var(--calcdown-text);

@@ -21,7 +21,7 @@ const editor = createEditor(document.querySelector('#notes')!, {
 });
 ```
 
-The editor fills its parent, so give that element a height.
+The editor fills its parent, so give that element a height. Without one the editor is about 13 lines high, and scrolls.
 
 | Option | Meaning |
 |---|---|

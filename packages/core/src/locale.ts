@@ -54,7 +54,15 @@ export function createLocale(name = detectLocale()) {
     /** The sign people use for decimals in the other notation, and that is an error here. */
     wrongDecimal: decimalComma ? '.' : ',',
     listSeparator: decimalComma ? '; ' : ', ',
-    scan: (source: string): RawToken[] => Array.from(source.matchAll(token), m => ({ kind: KINDS[m.slice(1).findIndex(g => g !== undefined)]!, text: m[0], start: m.index })),
+    scan(source: string): RawToken[] {
+      const tokens: RawToken[] = [];
+      for (const m of source.matchAll(token)) {
+        let group = 1;
+        while (m[group] === undefined) group++;
+        tokens.push({ kind: KINDS[group - 1]!, text: m[0], start: m.index });
+      }
+      return tokens;
+    },
     /** Removes the commas from 1,200. Between brackets a comma can also separate arguments, so there it stays. */
     ungroup: (source: string) => (decimalComma || /[(["]/.test(source) ? source : source.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')),
     /** "1.200,50" becomes "1200.50". */

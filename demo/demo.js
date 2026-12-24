@@ -31,14 +31,24 @@ function outputOf(document) {
     default: return '';
   }
 }
+const MOST_SHOWN = 100_000;
+let waiting;
+/** Large documents wait for a pause in typing, because their output takes longer than a key. */
+function updateOutput(document) {
+  clearTimeout(waiting);
+  if (format.value && document.lines.length > 500) waiting = setTimeout(showOutput, 500, document);
+  else showOutput(document);
+}
 function showOutput(document) {
+  clearTimeout(waiting);
   const isHtml = format.value === 'html', text = outputOf(document);
   output.hidden = !format.value || isHtml;
   preview.hidden = !isHtml;
   copy.hidden = !format.value;
   errorsLabel.hidden = !['markdown', 'html'].includes(format.value);
   main.classList.toggle('split', !!format.value);
-  output.textContent = isHtml ? '' : text;
+  // Browsers need seconds to show millions of characters. Copy still gives all of it.
+  output.textContent = isHtml ? '' : text.length > MOST_SHOWN ? `${text.slice(0, MOST_SHOWN)}\n\n… ${(text.length - MOST_SHOWN).toLocaleString(document.locale)} more characters. Copy gives all of them.` : text;
   if (isHtml) preview.srcdoc = text;
 }
 
@@ -51,7 +61,7 @@ const editor = createEditor(container, {
   label: 'Markdown with formulas',
   onChange({ value, document, timing }) {
     stats.textContent = `${document.formulaCount.toLocaleString(document.locale)} formulas · ${document.errorCount} errors · visible in ${timing.visible.toFixed(1)} ms · everything in ${timing.total.toFixed(1)} ms`;
-    showOutput(document);
+    updateOutput(document);
     try { localStorage.calcdown = value; } catch { /* storage is optional */ }
   },
 });
