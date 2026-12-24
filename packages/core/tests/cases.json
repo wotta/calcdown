@@ -582,6 +582,51 @@
       {
         "formula": "20 km/day * 3 days",
         "result": "60 km"
+      },
+      {
+        "formula": "2 nights * €118.50/night",
+        "result": "€237.00"
+      },
+      {
+        "formula": "2 nights * €118.50 per night",
+        "result": "€237.00"
+      },
+      {
+        "formula": "3 days * 2 * €50/day",
+        "result": "€300.00"
+      },
+      {
+        "formula": "€50/week * 2 months",
+        "result": "€434.52"
+      },
+      {
+        "formula": "2 months * €50/week",
+        "result": "€434.52"
+      },
+      {
+        "formula": "€5/day * 1 year",
+        "result": "€1,825.00"
+      },
+      {
+        "formula": "€1200/month to EUR/week",
+        "result": "€276.16/week"
+      },
+      {
+        "formula": "1 year to days",
+        "result": "365 days"
+      },
+      {
+        "formula": "60 days to months",
+        "result": "1.972603 months"
+      },
+      {
+        "formula": "2027-01-31 + 1 month + 2 weeks",
+        "result": "Sun, Mar 14, 2027"
+      },
+      {
+        "formula": "1 month + 2 weeks",
+        "error": "unit-mismatch",
+        "message": "Can't combine month and week"
       }
     ],
     "documents": [
@@ -1114,43 +1159,79 @@
         }
       },
       {
-        "name": "the same dinner as a table with what each person pays",
-        "source": "# Dinner with friends\n\ndinner = €240\ndrinks = €30\n\n[bill]\n| Friend   | Drank | Dinner                       | Drinks | Pays |\n|----------|-------|------------------------------|--------|------|\n| Friend 1 | yes   | =dinner / COUNT(bill.Friend) | =IF(B2 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C2 + D2 |\n| Friend 2 | yes   | =dinner / COUNT(bill.Friend) | =IF(B3 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C3 + D3 |\n| Friend 3 | no    | =dinner / COUNT(bill.Friend) | =IF(B4 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C4 + D4 |\n| Friend 4 | no    | =dinner / COUNT(bill.Friend) | =IF(B5 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C5 + D5 |\n| Friend 5 | no    | =dinner / COUNT(bill.Friend) | =IF(B6 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C6 + D6 |\n| Friend 6 | no    | =dinner / COUNT(bill.Friend) | =IF(B7 = \"yes\", drinks / COUNTIF(bill.Drank, \"yes\"), €0) | =C7 + D7 |\n\npaid = SUM(bill.Pays)\npaid == dinner + drinks",
+        "name": "the same dinner with what each person pays, without functions",
+        "source": "# Dinner with friends\n\ndinner = €240\ndrinks = €30\n\neach = dinner / 6 people\nwith_drinks = each + drinks / 2 people\n\n| Friend   | Pays         |\n|----------|--------------|\n| Friend 1 | =with_drinks |\n| Friend 2 | =with_drinks |\n| Friend 3 | =each        |\n| Friend 4 | =each        |\n| Friend 5 | =each        |\n| Friend 6 | =each        |",
         "shows": {
-          "8": [
-            "€40.00",
-            "€15.00",
-            "€55.00"
+          "5": [
+            "€40.00"
           ],
-          "9": [
-            "€40.00",
-            "€15.00",
+          "6": [
             "€55.00"
           ],
           "10": [
-            "€40.00",
-            "€0.00",
+            "€55.00"
+          ],
+          "11": [
+            "€55.00"
+          ],
+          "12": [
             "€40.00"
+          ],
+          "13": [
+            "€40.00"
+          ],
+          "14": [
+            "€40.00"
+          ],
+          "15": [
+            "€40.00"
+          ]
+        }
+      },
+      {
+        "name": "the same dinner as a table that counts who drank",
+        "source": "# Dinner with friends\n\ndinner = €240\ndrinks = €30\n\neach = dinner / COUNT(bill.Friend)\nextra = drinks / COUNTIF(bill.Drank, \"yes\")\n\n[bill]\n| Friend   | Drank | Dinner | Drinks                     | Pays     |\n|----------|-------|--------|----------------------------|----------|\n| Friend 1 | yes   | =each  | =IF(B2 = \"yes\", extra, €0) | =C2 + D2 |\n| Friend 2 | yes   | =each  | =IF(B3 = \"yes\", extra, €0) | =C3 + D3 |\n| Friend 3 | no    | =each  | =IF(B4 = \"yes\", extra, €0) | =C4 + D4 |\n| Friend 4 | no    | =each  | =IF(B5 = \"yes\", extra, €0) | =C5 + D5 |\n| Friend 5 | no    | =each  | =IF(B6 = \"yes\", extra, €0) | =C6 + D6 |\n| Friend 6 | no    | =each  | =IF(B7 = \"yes\", extra, €0) | =C7 + D7 |\n\npaid = SUM(bill.Pays)\npaid == dinner + drinks",
+        "shows": {
+          "5": [
+            "€40.00"
+          ],
+          "6": [
+            "€15.00"
           ],
           "11": [
             "€40.00",
-            "€0.00",
-            "€40.00"
+            "€15.00",
+            "€55.00"
           ],
           "12": [
             "€40.00",
-            "€0.00",
-            "€40.00"
+            "€15.00",
+            "€55.00"
           ],
           "13": [
             "€40.00",
             "€0.00",
             "€40.00"
           ],
+          "14": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
           "15": [
-            "€270.00"
+            "€40.00",
+            "€0.00",
+            "€40.00"
           ],
           "16": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
+          "18": [
+            "€270.00"
+          ],
+          "19": [
             "true"
           ]
         }

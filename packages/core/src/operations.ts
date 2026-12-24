@@ -3,7 +3,7 @@ import { fail } from './errors.ts';
 import type { Locale } from './locale.ts';
 import * as rational from './rational.ts';
 import type { Rational } from './rational.ts';
-import { CURRENCIES, PERIODS, UNIT_DEFINITIONS } from './units.ts';
+import { CURRENCIES, PERIODS, SECONDS_PER_MONTH, UNIT_DEFINITIONS } from './units.ts';
 import { boolean, list, text } from './values.ts';
 import type { BooleanValue, DateValue, NumberValue, ResultValue, Value } from './values.ts';
 
@@ -190,9 +190,20 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     if (a.t === 'date' && b.t === 'date') return number(math.fromNumber(a.v - b.v), { time: 1 }, { time: 'day' });
     return b.t === 'number' ? add(a, negate(b)) : fail('type', `Can't subtract ${describe(b)} from ${describe(a)}`);
   }
+  /** Expresses months in days, or days in months, with the average length of a month. */
+  function exchangePeriod(q: NumberValue, from: 'month' | 'time', to: 'month' | 'time'): NumberValue {
+    const { [from]: power = 0, ...others } = q.dimensions, rest: Record<string, number> = others, total = (rest[to] ?? 0) + power;
+    if (total) rest[to] = total;
+    else delete rest[to];
+    const length = math.power(math.fromNumber(SECONDS_PER_MONTH), math.fromNumber(from === 'month' ? power : -power));
+    return number(math.multiply(q.v, length), rest, { [to]: to === 'time' ? 'day' : 'month', ...q.units }, q.percent);
+  }
+  /** €50/week * 2 months has a week and a month that cancel each other out. */
+  const cancelPeriods = (q: NumberValue) => ((q.dimensions.month ?? 0) * (q.dimensions.time ?? 0) < 0 ? exchangePeriod(q, 'month', 'time') : q);
+
   function multiply(a: Value, b: Value): NumberValue {
     const x = asNumber(a), y = asNumber(b);
-    return number(math.multiply(x.v, y.v), combine(x, y, 1), { ...y.units, ...x.units });
+    return cancelPeriods(number(math.multiply(x.v, y.v), combine(x, y, 1), { ...y.units, ...x.units }));
   }
   /** Money times a period, such as €90 * 2 nights, counts the nights. Money per night has a unit, so that is not affected. */
   function times(a: Value, b: Value): NumberValue {
@@ -206,7 +217,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   function divide(a: Value, b: Value): NumberValue {
     const x = asNumber(a), y = asNumber(b);
     if (math.isZero(y.v)) fail('division-by-zero', 'Division by zero');
-    return number(math.divide(x.v, y.v), combine(x, y, -1), { ...y.units, ...x.units }, x.percent && !y.percent && isPlain(y));
+    return cancelPeriods(number(math.divide(x.v, y.v), combine(x, y, -1), { ...y.units, ...x.units }, x.percent && !y.percent && isPlain(y)));
   }
   const unitPower = (p: number) => (Number.isInteger(p) && Math.abs(p) <= 20 ? p : fail('unit-mismatch', 'That gives an impossible unit'));
   function combine(a: NumberValue, b: NumberValue, sign: number) {
@@ -257,7 +268,10 @@ export function createOperations(math: Arithmetic, locale: Locale) {
 
   function convert(v: Value, target: NumberValue): Value {
     if (v.t === 'list') return list(v.v.map(x => convert(x, target)));
-    const q = exchange(asNumber(v), target);
+    let q = exchange(asNumber(v), target);
+    const has = (x: NumberValue, dimension: string) => dimension in x.dimensions;
+    if (has(q, 'month') && has(target, 'time') && !has(target, 'month')) q = exchangePeriod(q, 'month', 'time');
+    else if (has(q, 'time') && has(target, 'month') && !has(target, 'time')) q = exchangePeriod(q, 'time', 'month');
     // A plain number has no unit yet, so it gets this one: 500 in euro.
     if (isPlain(q) && !q.percent && !isPlain(target)) return number(math.multiply(q.v, target.v), target.dimensions, target.units);
     return sameUnits(q, target) ? number(q.v, target.dimensions, target.units, target.percent) : fail('unit-mismatch', `Can't convert ${describe(q)} to ${describe(target)}`);

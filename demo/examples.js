@@ -74,23 +74,22 @@ time * 85 EUR/h
 `,
   'Splitting a bill': `# Dinner with friends
 
-Everyone shares the dinner. Only those who drank share the drinks: change a yes or no and see.
+Six friends share the dinner. Two of them also share the drinks.
 
 dinner = €240
 drinks = €30
 
-[bill]
-| Friend   | Drank | Dinner                       | Drinks | Pays |
-|----------|-------|------------------------------|--------|------|
-| Friend 1 | yes   | =dinner / COUNT(bill.Friend) | =IF(B2 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C2 + D2 |
-| Friend 2 | yes   | =dinner / COUNT(bill.Friend) | =IF(B3 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C3 + D3 |
-| Friend 3 | no    | =dinner / COUNT(bill.Friend) | =IF(B4 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C4 + D4 |
-| Friend 4 | no    | =dinner / COUNT(bill.Friend) | =IF(B5 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C5 + D5 |
-| Friend 5 | no    | =dinner / COUNT(bill.Friend) | =IF(B6 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C6 + D6 |
-| Friend 6 | no    | =dinner / COUNT(bill.Friend) | =IF(B7 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C7 + D7 |
+each = dinner / 6 people
+with_drinks = each + drinks / 2 people
 
-paid = SUM(bill.Pays)
-paid == dinner + drinks
+| Friend   | Pays         |
+|----------|--------------|
+| Friend 1 | =with_drinks |
+| Friend 2 | =with_drinks |
+| Friend 3 | =each        |
+| Friend 4 | =each        |
+| Friend 5 | =each        |
+| Friend 6 | =each        |
 `,
   'Charts': `# Charts
 

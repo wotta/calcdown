@@ -1,6 +1,6 @@
 import type { BlockData, CalcDocument, Formula, Token } from '../engine.ts';
 import { OPERATOR_ALIASES } from '../scanner.ts';
-import { CURRENCIES, CURRENCY_SYMBOLS, PERIODS, UNIT_DEFINITIONS } from '../units.ts';
+import { CURRENCIES, CURRENCY_SYMBOLS, PERIODS, SECONDS_PER_MONTH, UNIT_DEFINITIONS } from '../units.ts';
 import type { ResultValue } from '../values.ts';
 
 export type TableBlock = BlockData & { type: 'table' };
@@ -40,8 +40,17 @@ function scale(part: Part, by: number): Part {
   const change = by < 1 && close(1 / by) ? `/${Math.round(1 / by)}` : `*${close(by) ? Math.round(by) : String(by).toUpperCase()}`;
   return { ...part, excel: wrap(part, PRODUCT) + change, rank: PRODUCT, value: part.value * by, unitOnly: false };
 }
+/** Months as days or days as months, with the average length of a month. */
+function exchangePeriod(part: Part, from: 'month' | 'time', to: 'month' | 'time'): Part {
+  const { [from]: [name, power] = unsupported(), ...units } = part.units, [other, otherPower] = units[to] ?? [to === 'time' ? 'day' : 'month', 0];
+  if (power + otherPower) units[to] = [other, power + otherPower];
+  else delete units[to];
+  return { ...scale(part, ((factor(name) / factor(other)) * SECONDS_PER_MONTH ** (from === 'month' ? 1 : -1)) ** power), units };
+}
 /** The same amount in other units: minutes to hours is `/60`. */
 function convert(part: Part, units: Units): Part {
+  if (part.units.month && units.time && !units.month) part = exchangePeriod(part, 'month', 'time');
+  else if (part.units.time && units.month && !units.time) part = exchangePeriod(part, 'time', 'month');
   const dimensions = Object.keys(units);
   if (dimensions.length !== Object.keys(part.units).length || dimensions.some(d => part.units[d]?.[1] !== units[d]![1])) return unsupported();
   return { ...scale(part, dimensions.reduce((n, d) => n * (factor(part.units[d]![0]) / factor(units[d]![0])) ** units[d]![1], 1)), units };
@@ -100,7 +109,8 @@ function multiply(a: Part, b: Part, sign: '*' | '/'): Part {
   const excel = b.unitOnly ? a.excel : a.unitOnly && sign === '*' ? b.excel : `${wrap(a, PRODUCT)}${sign}${wrap(b, sign === '/' ? SINGLE : PRODUCT)}`;
   const rank = b.unitOnly ? a.rank : a.unitOnly && sign === '*' ? b.rank : PRODUCT;
   const percent = sign === '/' && a.percent && !b.percent && !Object.keys(b.units).length;
-  return scale({ type: 'number', excel, rank, value: a.value * b.value ** direction, units, percent, unitOnly: !!a.unitOnly && !!b.unitOnly }, by);
+  const result = scale({ type: 'number', excel, rank, value: a.value * b.value ** direction, units, percent, unitOnly: !!a.unitOnly && !!b.unitOnly }, by);
+  return (units.month?.[1] ?? 0) * (units.time?.[1] ?? 0) < 0 ? exchangePeriod(result, 'month', 'time') : result;
 }
 
 export interface Sheets {
@@ -316,7 +326,8 @@ export function createTranslator(document: CalcDocument, { positions, variables,
           left = conversion(a);
           continue;
         }
-        const b = numeric(expression(rank));
+        let b = numeric(expression(rank));
+        while (operator === '*' && isOperator('/') && PERIODS.has(UNIT_DEFINITIONS.get(unitAt(p + 1) ?? '')?.name ?? '')) b = multiply(b, numeric((p++, primary())), '/');
         if (operator === '+' || operator === '-') left = add(a, b, operator);
         else if (operator === 'on' || operator === 'off') left = a.percent ? add(b.percent ? unsupported() : b, a, operator === 'on' ? '+' : '-') : unsupported();
         else left = multiply(a, b, operator === '/' ? '/' : '*');

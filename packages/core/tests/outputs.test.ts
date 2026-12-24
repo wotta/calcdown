@@ -91,6 +91,7 @@ describe('Excel', () => {
   it('converts to rates and percentages', () => {
     assert.deepEqual(formulas('d = 90 km\nt = 45 min\nd / t to km/h\nd / t to mi/h\nt to %\n€20 / €80 to %\n€20 as % of €80\n€20 as a % of €80'),
       ['B2/B3*60', 'B2/B3*37.28227153424004', '20/80', '20/80', '20/80']);
+    assert.deepEqual(formulas('€40/week * 1 year\n2 nights * €90/night\n1 year to days'), ['40*1*52.142857142857146', '2*90', '1*365']);
   });
   it('reads on and off like the document does', () => {
     assert.deepEqual(formulas('on = 200\noff = 10% off on\n10% on off\non * off'), ['B2*(1-10%)', 'B3*(1+10%)', 'B2*B3']);

@@ -36,6 +36,7 @@ document.render(markdown); // ... You pay €45.38.
 | `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
 | `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
 | `€118.50/night * 2 nights`, `€40/month * 1 year` | Prices per night, day, week, month or year. `€118.50 * 2 nights` gives the same. |
+| `€50/week * 2 months`, `1 year to weeks` | A year counts as 365 days and a month as a twelfth of that. Dates follow the calendar. |
 | `2027-01-31 + 1 month`, `today + 2 weeks` | Dates. |
 | `[7, 8.5] * 2` | Lists. |
 | `"a" & 1` | Text needs quotes, and `&` joins. |

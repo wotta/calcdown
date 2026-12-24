@@ -5,7 +5,7 @@ import type { Locale } from './locale.ts';
 import { parseDate } from './operations.ts';
 import type { Operations } from './operations.ts';
 import { LINES_ABOVE, OPERATOR_ALIASES, PRECEDENCE, RESERVED, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
-import { CURRENCY_SYMBOLS } from './units.ts';
+import { CURRENCY_SYMBOLS, PERIODS } from './units.ts';
 import { EMPTY, boolean, list, text } from './values.ts';
 import type { NumberValue, Value } from './values.ts';
 
@@ -204,26 +204,33 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
         left = conversion(a);
         continue;
       }
-      const b = (isProduct ? operand : expression)(op === '^' ? rank - 1 : rank), wordA = words.get(a), wordB = words.get(b);
+      let b = (isProduct ? operand : expression)(op === '^' ? rank - 1 : rank);
+      // In 2 nights * €90/night the price is per night, not the total.
+      while (op === '*' && (is('/') || is('per')) && !words.has(b) && PERIODS.has(ops.unitInfo(tokens[p + 1]?.text ?? '')?.name ?? '')) {
+        p++;
+        const price = b, period = primary();
+        b = get => ops.apply('/', price(get), period(get));
+      }
+      const right = b, wordA = words.get(a), wordB = words.get(right);
       if (wordA ?? wordB) {
         // €90 * 2 nights is clear, but in 90 km * 2 hrs the word is probably a mistyped unit.
         const accepts = (value: Value, word: string | undefined) => word === undefined || ops.isCountable(value) || unknownUnit(word);
         left = get => {
-          const x = a(get), y = b(get);
+          const x = a(get), y = right(get);
           accepts(x, wordB);
           accepts(y, wordA);
           return ops.apply(op, x, y);
         };
         continue;
       }
-      if (op === 'and') left = get => boolean(asBoolean(a(get)).v && asBoolean(b(get)).v);
-      else if (op === 'or') left = get => boolean(asBoolean(a(get)).v || asBoolean(b(get)).v);
+      if (op === 'and') left = get => boolean(asBoolean(a(get)).v && asBoolean(right(get)).v);
+      else if (op === 'or') left = get => boolean(asBoolean(a(get)).v || asBoolean(right(get)).v);
       else if (op === 'on' || op === 'off') {
         left = get => {
           const part = asNumber(a(get));
-          return part.percent ? ops.apply(op === 'on' ? '+' : '-', b(get), part) : fail('type', `Put a percentage before "${op}", such as 20% ${op} €50`);
+          return part.percent ? ops.apply(op === 'on' ? '+' : '-', right(get), part) : fail('type', `Put a percentage before "${op}", such as 20% ${op} €50`);
         };
-      } else left = get => ops.apply(op, a(get), b(get));
+      } else left = get => ops.apply(op, a(get), right(get));
     }
   }
 
