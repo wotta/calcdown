@@ -17,7 +17,25 @@
   "files": [
     "dist"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wotta/calcdown.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/wotta/calcdown/tree/main/packages/core#readme",
+  "bugs": "https://github.com/wotta/calcdown/issues",
+  "keywords": [
+    "markdown",
+    "calculator",
+    "spreadsheet",
+    "formula",
+    "units",
+    "currency",
+    "percentage",
+    "table",
+    "notes"
+  ],
   "engines": {
     "node": ">=20"
   }

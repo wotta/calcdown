@@ -2,6 +2,10 @@
 
 Calculations inside Markdown text: variables, tables, units, money, percentages and dates. No dependencies.
 
+```sh
+npm install @calcdown/core
+```
+
 ```ts
 import { createEngine } from '@calcdown/core';
 import { markdown } from '@calcdown/core/markdown';
@@ -161,3 +165,9 @@ document.render(names);
 A result is `{ ok: true, value, text }` or `{ ok: false, error: { code, message } }`. Numbers in `value` are strings such as `'45.375'`, so no digits get lost. Lines and positions count from 0.
 
 **While someone types,** pass the previous document: `engine.run(text, previous)`. Only what changed is calculated again. Results are calculated when you first read them. Use `document.calculate(8)` to work for about 8 milliseconds at a time; it returns `true` when everything is done.
+
+## Support
+
+Node 20 or newer, and Chrome 111 or newer. Firefox, Safari and phones have not been tested yet.
+
+[Changes per version](https://github.com/wotta/calcdown/blob/main/CHANGELOG.md) · MIT license

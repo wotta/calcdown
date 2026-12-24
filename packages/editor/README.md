@@ -1,6 +1,10 @@
 # @calcdown/editor
 
-A text field for [Calcdown](../core) documents, with highlighting and live results. It is a normal `<textarea>`, so typing, selecting and undo work as people expect.
+A text field for [Calcdown](https://www.npmjs.com/package/@calcdown/core) documents, with highlighting and live results. It is a normal `<textarea>`, so typing, selecting and undo work as people expect.
+
+```sh
+npm install @calcdown/core @calcdown/editor
+```
 
 ```ts
 import { createEngine } from '@calcdown/core';
@@ -39,3 +43,9 @@ The editor fills its parent, so give that element a height.
 Set these variables on `.calcdown-editor`: `--calcdown-text`, `--calcdown-accent`, `--calcdown-name`, `--calcdown-number`, `--calcdown-string`, `--calcdown-result`, `--calcdown-background`.
 
 Highlighting must not change the width of text. Use colors, not bold or another font size, or the results drift away from their line.
+
+## Support
+
+Chrome 111 or newer. Firefox, Safari and phones have not been tested yet.
+
+[Changes per version](https://github.com/wotta/calcdown/blob/main/CHANGELOG.md) · MIT license
