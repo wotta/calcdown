@@ -72,6 +72,26 @@ prev / 12
 time = sum
 time * 85 EUR/h
 `,
+  'Splitting a bill': `# Dinner with friends
+
+Everyone shares the dinner. Only those who drank share the drinks: change a yes or no and see.
+
+dinner = €240
+drinks = €30
+
+[bill]
+| Friend   | Drank | Dinner                       | Drinks | Pays |
+|----------|-------|------------------------------|--------|------|
+| Friend 1 | yes   | =dinner / COUNT(bill.Friend) | =IF(B2 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C2 + D2 |
+| Friend 2 | yes   | =dinner / COUNT(bill.Friend) | =IF(B3 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C3 + D3 |
+| Friend 3 | no    | =dinner / COUNT(bill.Friend) | =IF(B4 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C4 + D4 |
+| Friend 4 | no    | =dinner / COUNT(bill.Friend) | =IF(B5 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C5 + D5 |
+| Friend 5 | no    | =dinner / COUNT(bill.Friend) | =IF(B6 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C6 + D6 |
+| Friend 6 | no    | =dinner / COUNT(bill.Friend) | =IF(B7 = "yes", drinks / COUNTIF(bill.Drank, "yes"), €0) | =C7 + D7 |
+
+paid = SUM(bill.Pays)
+paid == dinner + drinks
+`,
   'Charts': `# Charts
 
 Turn on Charts in the bar above. They are an extension, so off by default.
