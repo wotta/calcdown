@@ -717,6 +717,14 @@
         "formula": "€5 coupon",
         "error": "syntax",
         "message": "Unexpected \"coupon\""
+      },
+      {
+        "formula": "€43/quarter * 1 year",
+        "result": "€172.00"
+      },
+      {
+        "formula": "1 year to quarters",
+        "result": "4 quarters"
       }
     ],
     "documents": [
@@ -1525,6 +1533,73 @@
             "€45.00"
           ]
         }
+      },
+      {
+        "name": "monthly budget with amounts per week and year",
+        "source": "# Monthly budget\nRent: €1,150\nEnergy: €140/month\nGroceries: €84/week\nCar: €600/year\ntotal costs = sum",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "€140.00/month"
+          ],
+          "3": [
+            "€84.00/week"
+          ],
+          "4": [
+            "€600.00/year"
+          ],
+          "5": [
+            "€1,705.00"
+          ]
+        }
+      },
+      {
+        "name": "amounts per month without a period for the total",
+        "source": "Rent: €1,150\nEnergy: €140/month\nsum",
+        "shows": {
+          "0": [],
+          "1": [
+            "€140.00/month"
+          ],
+          "2": [
+            "! unit-mismatch"
+          ]
+        }
+      },
+      {
+        "name": "amounts that are all per some period",
+        "source": "€120/year\n€20/month\nper month = sum",
+        "shows": {
+          "0": [
+            "€120.00/year"
+          ],
+          "1": [
+            "€20.00/month"
+          ],
+          "2": [
+            "€30.00/month"
+          ]
+        }
+      },
+      {
+        "name": "a dash after an amount is not a minus",
+        "source": "x =\na = €189,- -\nb = €9,-",
+        "shows": {
+          "0": [
+            "€180.00"
+          ],
+          "1": [],
+          "2": []
+        }
+      },
+      {
+        "name": "text that ends with a dash is left alone",
+        "source": "Walk 5 km -\nNote to self -",
+        "shows": {
+          "0": [],
+          "1": []
+        }
       }
     ],
     "locale": "en-US"
@@ -1751,6 +1826,27 @@
           "4": [
             "€ 1.659,52"
           ]
+        }
+      },
+      {
+        "name": "month with income, costs and an amount per quarter",
+        "source": "# Kosten december\n\nover =\nwerk = 2000 +\nbonus werk = 500 -\nhuur = 750 -\ntelefoon = 3*50+20 -\nbelasting = 60/kwartaal -\nverzekering = 170",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "1.390"
+          ],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [
+            "170"
+          ],
+          "7": [
+            "60/quarter"
+          ],
+          "8": []
         }
       }
     ]

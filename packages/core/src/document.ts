@@ -33,8 +33,8 @@ export interface Node {
   circular: boolean;
   /** Uses sum, avg or prev, so it depends on the lines above. */
   positional: boolean;
-  /** Ended with a + that joins it to the next line of a total. */
-  joined: boolean;
+  /** The + or - at the end, that joins it to the next line of a total. */
+  joined: '+' | '-' | null;
 }
 
 export interface Cell { line: number; start: number; end: number; text: string; node: Node | null }
@@ -84,7 +84,8 @@ const DEFINITION = new RegExp(`^\\s*(${NAME})\\s*=(?!=)(.*)$`, 'u');
 /** Like `side job = €300`. The name to use in formulas is side_job. */
 const WORDS_DEFINITION = new RegExp(`^\\s*(${NAME}(?:[ \\t]+[\\p{L}\\d_]+)+)\\s*=(?!=)(.*)$`, 'u');
 const NOT_IN_NAMES = new Set(['and', 'or', 'not', 'to', 'x', 'times', 'plus', 'minus', 'on', 'off']);
-const JOINED = /\s*\+\s*$/;
+/** In €189,- the sign is part of the amount. */
+const JOINED = /(?<=[^,.\s])\s*([-+−–])\s*$/;
 /** A name with nothing after the = is the total of the lines below it. */
 const BELOW = '↓', TOTAL_BELOW: ParsedFormula = { refs: [BELOW], counted: [], described: false, literal: false, run: get => get(0) };
 const TABLE_NAME = new RegExp(`^\\[(${NAME})\\]\\s*$`, 'u');
@@ -111,7 +112,7 @@ export function createNode(context: Context, kind: FormulaKind, source: string, 
   const end = start + source.length;
   return {
     kind, name: null, source, formula: context.parse(source), table: null, line, start, end, outerStart: start, outerEnd: end,
-    state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false, joined: false, ...options,
+    state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false, joined: null, ...options,
   };
 }
 
@@ -145,25 +146,25 @@ function readInline(doc: ParsedDocument, context: Context, line: number, entry: 
   }
 }
 
-/** Takes off the + at the end of a line. */
-function withoutPlus(source: string): { formula: string; joined: boolean } {
-  const formula = source.replace(JOINED, '');
-  return formula.trim() && formula !== source ? { formula, joined: true } : { formula: source, joined: false };
+/** Takes off the + or - at the end of a line. */
+function withoutSign(source: string): { formula: string; joined: Node['joined'] } {
+  const match = JOINED.exec(source);
+  return match ? { formula: source.slice(0, match.index), joined: match[1] === '+' ? '+' : '-' } : { formula: source, joined: null };
 }
 /** Only when what follows is a formula for certain, as "the answer = yes" is text. */
 function readWordsDefinition(context: Context, source: string): RegExpExecArray | null {
   if (!source.includes('=')) return null;
   const match = WORDS_DEFINITION.exec(source), [, words = '', text = ''] = match ?? [];
   if (!match || words.split(/\s+/).some(word => NOT_IN_NAMES.has(word))) return null;
-  const { formula } = withoutPlus(text), { error, refs } = context.parse(formula);
-  return !formula.trim() || (!error && !refs.includes(formula.trim())) ? match : null;
+  const { formula } = withoutSign(text), { error, refs } = context.parse(formula);
+  return !formula.trim() || (!error && (LINES_ABOVE.has(formula.trim()) || !refs.includes(formula.trim()))) ? match : null;
 }
 
 function readText(doc: ParsedDocument, context: Context, line: number): Line {
   const source = doc.lines[line]!, entry = emptyLine('text'), definition = DEFINITION.exec(source) ?? readWordsDefinition(context, source);
   if (definition) {
     const [, words = '', text = ''] = definition, start = source.indexOf(words), name = words.replace(/\s+/g, '_');
-    const { formula, joined } = withoutPlus(text), at = source.length - text.length;
+    const { formula, joined } = withoutSign(text), at = source.length - text.length;
     entry.marks.push({ start, end: start + words.length });
     entry.whole = addNode(entry, createNode(context, 'definition', formula, line, at, { name, joined, ...(!formula.trim() && { formula: TOTAL_BELOW }) }));
     define(doc, entry.whole);
@@ -175,7 +176,7 @@ function readText(doc: ParsedDocument, context: Context, line: number): Line {
 function readUnmarked(doc: ParsedDocument, context: Context, line: number): void {
   const entry = doc.entries[line]!, source = doc.lines[line]!;
   if (entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
-  const [, marker = '', text = ''] = WHOLE_LINE.exec(source) ?? [], { formula, joined } = /\s\+\s*$/.test(text) ? withoutPlus(text) : { formula: text, joined: false };
+  const [, marker = '', text = ''] = WHOLE_LINE.exec(source) ?? [], { formula, joined } = /\s[-+−–]\s*$/.test(text) ? withoutSign(text) : { formula: text, joined: null };
   const { error, literal, refs, counted, described } = context.parse(formula);
   const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
   const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !context.variables.has(formula) && !LINES_ABOVE.has(formula);
@@ -488,7 +489,7 @@ const isTotal = (doc: ParsedDocument, { variables }: Context, node: Node) =>
 function linesOfTotal(doc: ParsedDocument, line: number, below: boolean): number[] {
   const found: number[] = [], isPart = (i: number) => !!doc.lines[i]?.trim() && !HEADING.test(doc.lines[i]!);
   if (below) {
-    // With a + at the end of lines, the first line without one is the last.
+    // With a + or - at the end of lines, the first line without one is the last.
     let hasJoined = false;
     for (let i = line + 1; isPart(i) && !isTotalBelow(doc.entries[i]!.whole); i++) {
       const { whole } = doc.entries[i]!;
@@ -504,12 +505,33 @@ function linesOfTotal(doc: ParsedDocument, line: number, below: boolean): number
   }
   return found;
 }
+const PERIOD_WORDS: [string, RegExp][] = [
+  ['month', /maand|month|\b(?:januar|februar|maart|march|april|mei\b|may\b|jun[ei]\b|jul[iy]\b|august|september|o[kc]tober|november|december)/i],
+  ['quarter', /kwarta|quarter/i], ['week', /week(?!end)|wekelijks/i], ['year', /jaar|year|annual/i], ['day', /\bper da[gy]\b|dagelijks|daily/i],
+];
+/** The period a total is for, from its name or else the heading above it: "December" and "costs per month" are a month. */
+function periodOfTotal(doc: ParsedDocument, line: number): string | null {
+  const find = (text: string) => PERIOD_WORDS.find(([, words]) => words.test(text))?.[0];
+  const own = find(doc.lines[line]!.replaceAll('_', ' '));
+  if (own) return own;
+  for (let i = line - 1; i >= 0; i--) {
+    const found = HEADING.test(doc.lines[i]!) && doc.entries[i]!.context === 'text' && find(doc.lines[i]!);
+    if (found) return found;
+  }
+  return null;
+}
 const AMOUNT = /[€$£]\s?-?\d|\d\s?(?:[€$£]|(?:euros?|eur|dollars?|usd|gbp)(?!\p{L}))|^[^:]*:\s+\d/iu;
 /** Lines with an amount that a total does not count, because they could not be read as a calculation. */
 export function skippedBy(doc: ParsedDocument, context: Context, node: Node, line: number): number[] {
   const below = isTotalBelow(node);
   if (!node.positional || !isTotal(doc, context, node)) return [];
   return linesOfTotal(doc, line, below).filter(i => doc.entries[i]!.context === 'text' && !doc.entries[i]!.whole && !doc.lines[i]!.includes('{{') && AMOUNT.test(doc.lines[i]!));
+}
+/** Whether the total above takes this line off, because the line before it ends with a -. */
+export function isSubtracted(doc: ParsedDocument, node: Node, line: number): boolean {
+  if (doc.entries[line]?.whole !== node || isTotalBelow(node) || !line) return false;
+  const before = doc.entries[line - 1]!.whole, sign = before ? before.joined : withoutSign(doc.lines[line - 1]!).joined;
+  return sign === '-' && isInTotal(doc, line);
 }
 /** Whether this line is part of a total above it. */
 function isInTotal(doc: ParsedDocument, line: number): boolean {
@@ -529,8 +551,22 @@ function linesAbove(doc: ParsedDocument, context: Context, name: string, line: n
     while (i >= 0 && !doc.entries[i]!.whole) i--;
     return i < 0 ? new CalcError('nothing-above', 'No result above this line') : { cells: [doc.entries[i]!.whole!], combine: single };
   }
-  const cells = linesOfTotal(doc, line, name === BELOW).flatMap(i => doc.entries[i]!.whole ?? []).filter(node => !isTotal(doc, context, node));
-  if (cells.length) return { cells, combine: name === 'avg' ? context.average : context.sum };
+  const cells: Node[] = [], isSubtracted: boolean[] = [];
+  let sign: Node['joined'] = null;
+  for (const i of linesOfTotal(doc, line, name === BELOW)) {
+    const { whole } = doc.entries[i]!;
+    if (whole && !isTotal(doc, context, whole)) isSubtracted[cells.push(whole) - 1] = name === BELOW && sign === '-';
+    sign = whole ? whole.joined : withoutSign(doc.lines[i]!).joined;
+  }
+  if (cells.length) {
+    return {
+      cells,
+      combine(values) {
+        const all = context.ops.alignPeriods(values, values.some(context.ops.isPerPeriod) ? periodOfTotal(doc, line) : null);
+        return (name === 'avg' ? context.average : context.sum)(all.map((v, i) => (isSubtracted[i] ? context.ops.negate(context.ops.asNumber(v)) : v)));
+      },
+    };
+  }
   return name === BELOW ? new CalcError('syntax', 'Formula is not finished') : new CalcError('nothing-above', `No values above this line for ${name}`);
 }
 

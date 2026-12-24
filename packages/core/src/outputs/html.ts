@@ -14,8 +14,8 @@ export interface HtmlOptions extends ErrorOptions {
 const escape = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const tag = (name: string, content: string, attributes = '') => `<${name}${attributes}>${content}</${name}>`;
 
-function resultHtml({ result }: Formula): string {
-  return result.ok ? tag('span', escape(result.text), ' class="calcdown-result"') : tag('span', escape(`⚠ ${result.error.message}`), ' class="calcdown-error"');
+function resultHtml({ result, subtracted }: Formula): string {
+  return result.ok ? tag('span', escape((subtracted ? '-' : '') + result.text), ' class="calcdown-result"') : tag('span', escape(`⚠ ${result.error.message}`), ' class="calcdown-error"');
 }
 
 /** Bold, italic, code and links. Everything else is escaped, so a document cannot add its own HTML. */
@@ -58,7 +58,7 @@ export function html(document: CalcDocument, { errors = 'skip', page = false, ti
       if (isLeftOut(formula)) return [];
       const label = lines[line]!.slice(0, formula.start).trim().replace(/\s*[:=]$/, '');
       const isInput = (formula.literal && formula.result.ok) || (isMistyped(formula) && skipErrors);
-      return tag('tr', tag('th', escape(label || (isInput ? '' : formula.source)), ' scope="row"') + tag('td', isInput ? escape(formula.source) : resultHtml(formula)));
+      return tag('tr', tag('th', escape(label || (isInput ? '' : formula.source)), ' scope="row"') + tag('td', isInput ? escape((formula.subtracted ? '-' : '') + formula.source) : resultHtml(formula)));
     });
     return rows.length ? tag('table', tag('tbody', rows.join('')), ' class="calcdown-calculation"') : '';
   }

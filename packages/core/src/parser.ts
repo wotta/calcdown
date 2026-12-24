@@ -46,7 +46,7 @@ export function createParser(ops: Operations, functions: Map<string, CalcFunctio
   };
 }
 
-const PER_LETTER = new Map([['d', 'day'], ['w', 'week'], ['m', 'month'], ['y', 'year'], ['j', 'year']]);
+const PER_LETTER = new Map([['d', 'day'], ['w', 'week'], ['m', 'month'], ['q', 'quarter'], ['y', 'year'], ['j', 'year']]);
 const isTight = (a: RawToken | undefined, b: RawToken | undefined) => !!a && !!b && a.start + a.text.length === b.start;
 
 /** Rewrites other ways to write something: `p/m` is per month, and `m2` and `m²` are `m^2`. */

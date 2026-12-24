@@ -38,7 +38,7 @@ document.render(markdown); // ... You pay €45.38.
 | `side job = €300` | A name can have spaces. In formulas it is `side_job`. |
 | `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
 | `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
-| `€118.50/night * 2 nights`, `€40/month * 1 year` | Prices per night, day, week, month or year. `€118.50 * 2 nights` gives the same. |
+| `€118.50/night * 2 nights`, `€40/month * 1 year` | Prices per night, day, week, month, quarter or year. `€118.50 * 2 nights` gives the same. |
 | `€50/week * 2 months`, `1 year to weeks` | A year counts as 365 days and a month as a twelfth of that. Dates follow the calendar. |
 | `2027-01-31 + 1 month`, `today + 2 weeks` | Dates. |
 | `[7, 8.5] * 2` | Lists. |
@@ -60,15 +60,21 @@ first = costs.D2
 
 Words for what you count work when you multiply or divide money or plain numbers. Next to a real unit they are an error, because `90 km * 2 hrs` is probably a mistake. A line that is clearly a calculation but can't be read shows an error too, instead of being left out of a total.
 
-Lines of a total can end with a `+`. The first line without one is then the last:
+Lines of a total can end with a `+` or `-`, which goes for the next line. The first line without one is then the last:
 
 ```
-income =
+# Budget for May
+
+left =
 job = €2,000 +
-side job = €300
+side job = €300 -
+rent = €900 -
+car tax = €43/quarter
 
-income * 12
+left * 12
 ```
+
+Amounts per week, month, quarter or year can be in one total with other amounts. The total is then for the period in its own name or the heading above it, here a month.
 
 When a line has an amount that `sum`, `avg` or a total could not read, such as `Bread €2.49` without a colon, the editor shows that it is not counted. Use `skipped` of a formula to show this yourself.
 

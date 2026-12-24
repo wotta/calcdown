@@ -280,6 +280,24 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     return sameUnits(q, target) ? number(q.v, target.dimensions, target.units, target.percent) : fail('unit-mismatch', `Can't convert ${describe(q)} to ${describe(target)}`);
   }
 
+  /** Whether this is an amount per night, day, week, month, quarter or year. */
+  const isPerPeriod = (v: Value): v is NumberValue => v.t === 'number' && ['time', 'month'].some(k => v.dimensions[k] === -1 && PERIODS.has(unit(v.units[k]!).name));
+  /** Makes amounts per different periods, or some with and some without a period, fit in one total for the given period. */
+  function alignPeriods(values: Value[], period: string | null): Value[] {
+    const rates = values.filter(isPerPeriod), [first] = rates, others = values.filter(v => v.t === 'number' && !v.percent && !isPerPeriod(v));
+    if (!first) return values;
+    const unitOfRate = (v: NumberValue) => unit(v.units[v.dimensions.month === -1 ? 'month' : 'time']!).name;
+    const isSame = !others.length && rates.every(v => sameUnits(v, first));
+    if (isSame && (!period || rates.every(v => unitOfRate(v) === unitOfRate(first)))) return values;
+    if (!period) return fail('unit-mismatch', 'Some amounts are per week, month or year. Put the period of the total in its name or the heading, such as "costs per month"');
+    const one = inUnit(math.fromNumber(1), period);
+    return values.map(v => {
+      if (!isPerPeriod(v)) return v;
+      const amount = multiply(v, one);
+      return others.length ? amount : { ...divide(amount, one), units: { ...amount.units, ...one.units } };
+    });
+  }
+
   function round(q: NumberValue, places: number, mode: rational.RoundingMode): NumberValue {
     if (Math.abs(places) > 100) fail('argument', 'Can round to at most 100 decimals');
     const display = q.percent ? rational.multiply(math.toExact(q.v), rational.integer(100)) : amountOf(q);
@@ -291,7 +309,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
 
   return {
     math, locale, number, count, percentage, inUnit, isPlain, isCountable, acceptsCount, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
-    add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round,
+    add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round, alignPeriods, isPerPeriod,
     fromData, defineUnit, setRates,
     isCurrency: (dimension: string) => currencies.has(dimension),
     unitInfo: (name: string) => units.get(name),

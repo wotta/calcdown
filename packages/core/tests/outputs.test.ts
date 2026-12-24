@@ -97,6 +97,10 @@ describe('Excel', () => {
     assert.deepEqual(formulas('income =\njob = 1100 +\nside job = 300\n\nincome * 12'), ['SUM(B3:B4)', 'B2*12']);
     assert.deepEqual(formulas('a = €500 + 21% vat\na - €5 coupon\n3 beds at €95\n850 km / 95 km/h'), ['500*(1+21%)', 'B2-5', '3*95', '850/95']);
   });
+  it('subtracts lines in a total, and converts amounts per period', () => {
+    assert.deepEqual(formulas('left =\njob = 1100 +\nside job = 300 -\nrent = 850 -\nphone = 30'), ['SUM(B3:B4)-B5-B6']);
+    assert.deepEqual(formulas('left per month =\njob = €1100 -\ncar tax = €43/quarter'), ['B3-B4/3']);
+  });
   it('reads on and off like the document does', () => {
     assert.deepEqual(formulas('on = 200\noff = 10% off on\n10% on off\non * off'), ['B2*(1-10%)', 'B3*(1+10%)', 'B2*B3']);
   });

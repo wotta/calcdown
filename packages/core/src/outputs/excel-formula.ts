@@ -149,7 +149,7 @@ export function createTranslator(document: CalcDocument, { positions, variables,
     return found.reverse();
   }
 
-  function parse(formula: Formula, scope: TableBlock | null, sheet: string): Part {
+  function parse(formula: Formula, scope: TableBlock | null, sheet: string, period: string | null = null): Part {
     const line = lines[formula.line]!, tokens: (Token & { text: string })[] = [], dependsOn = new Set(formula.dependsOn);
     let at = formula.start, p = 0;
     for (const token of tokensOf(formula)) {
@@ -351,7 +351,15 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       }
     }
 
-    if (isTotalBelow(formula)) return above('sum', formula.dependsOn.map(id => formulas[id]!));
+    /** The total of the lines below, for a period when some of them are per month and such. */
+    function below(period: string | null): Part {
+      const parts = formula.dependsOn.map(id => formulas[id]!), added = parts.filter(part => !part.subtracted);
+      const inPeriod = (part: Part) => (period && ['time', 'month'].some(k => part.units[k]?.[1] === -1) ? multiply(part, { ...single('1', 1, unitOf(period)), unitOnly: true }, '*') : part);
+      if (!period && added.length) return parts.filter(part => part.subtracted).reduce((sum, part) => add(sum, cellOf(part), '-'), above('sum', added));
+      const [first, ...rest] = parts;
+      return rest.reduce((sum, part) => add(sum, inPeriod(cellOf(part)), part.subtracted ? '-' : '+'), inPeriod(cellOf(first!)));
+    }
+    if (isTotalBelow(formula)) return below(period);
     const result = numeric(expression(0));
     return p === tokens.length ? result : unsupported();
   }
@@ -359,8 +367,20 @@ export function createTranslator(document: CalcDocument, { positions, variables,
   return (formula: Formula, scope: TableBlock | null, sheet: string): string | null => {
     const expected = !formula.literal && formula.result.ok && contentOf(formula.result.value);
     if (!expected) return null;
+    // Which period the total is for is not in the document data, so the one that gives the same result is used.
+    if (isTotalBelow(formula)) {
+      for (const period of [null, ...PERIODS]) {
+        const excel = translate(formula, scope, sheet, expected, period);
+        if (excel) return excel;
+      }
+      return null;
+    }
+    return translate(formula, scope, sheet, expected);
+  };
+
+  function translate(formula: Formula, scope: TableBlock | null, sheet: string, expected: NonNullable<ReturnType<typeof contentOf>>, period: string | null = null): string | null {
     try {
-      const { excel, value, percent } = convert(parse(formula, scope, sheet), expected.units);
+      const { excel, value, percent } = convert(parse(formula, scope, sheet, period), expected.units);
       const same = Number.isNaN(value) || Math.abs(value - expected.value) <= 1e-9 * Math.max(1e-6, Math.abs(expected.value));
       // Excel allows 8192 characters.
       // A rate such as 85 EUR/h is a number to fill in, not a formula.
@@ -369,5 +389,5 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       if (e instanceof Unsupported) return null;
       throw e;
     }
-  };
+  }
 }

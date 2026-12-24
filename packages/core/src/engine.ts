@@ -1,6 +1,6 @@
 import { arithmetics } from './arithmetic.ts';
 import type { NumberMode } from './arithmetic.ts';
-import { blockOn, calculate, calculatePending, columnName, createNode, readBlockEntry, readBlocks, readDocument, skippedBy, updateDocument } from './document.ts';
+import { blockOn, calculate, calculatePending, columnName, createNode, isSubtracted, readBlockEntry, readBlocks, readDocument, skippedBy, updateDocument } from './document.ts';
 import type { Alignment, Block as InternalBlock, Context, FormulaKind, Node, ParsedDocument } from './document.ts';
 import { toCalcError } from './errors.ts';
 import type { CalcError, ErrorCode } from './errors.ts';
@@ -53,6 +53,8 @@ export interface FormulaData {
   result: Result;
   /** For a total: lines with an amount that are not counted, because they could not be read. Left out when there are none. */
   skipped?: number[];
+  /** True when the total above takes this line off, because the line before it ends with a `-`. */
+  subtracted?: boolean;
 }
 
 export interface CellData { line: number; start: number; end: number; reference: string; text: string; formula: number | null }
@@ -95,9 +97,10 @@ export class Formula implements FormulaData {
   get dependsOn() { this.result; return [...new Set(this.#node.dependencies)].map(n => this.#document.idOf(n)); }
   get result(): Result { return this.#document.resultOf(this.#node); }
   get skipped(): number[] { this.result; return this.#document.skippedBy(this.#node, this.line); }
+  get subtracted(): boolean { return this.#document.isSubtracted(this.#node, this.line); }
   toJSON(): FormulaData {
-    const { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, skipped } = this;
-    return { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, ...(skipped.length && { skipped }) };
+    const { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, skipped, subtracted } = this;
+    return { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, ...(skipped.length && { skipped }), ...(subtracted && { subtracted }) };
   }
 }
 
@@ -217,6 +220,10 @@ export class CalcDocument {
   /** @internal */
   skippedBy(node: Node, line: number): number[] {
     return skippedBy(this.#doc, this.#context, node, line);
+  }
+  /** @internal */
+  isSubtracted(node: Node, line: number): boolean {
+    return isSubtracted(this.#doc, node, line);
   }
   /** @internal */
   resultOf(node: Node): Result {
