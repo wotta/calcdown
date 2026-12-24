@@ -79,7 +79,7 @@
       },
       {
         "formula": "5 km to mi",
-        "result": "3.106856 mi"
+        "result": "3.11 mi"
       },
       {
         "formula": "3 m * 2 m",
@@ -119,7 +119,7 @@
       },
       {
         "formula": "1 / 3",
-        "result": "0.333333"
+        "result": "0.33"
       },
       {
         "formula": "2027-01-31 + 1 month",
@@ -243,7 +243,7 @@
       },
       {
         "formula": "5 km as mi",
-        "result": "3.106856 mi"
+        "result": "3.11 mi"
       },
       {
         "formula": "CHANGE(€50, €60)",
@@ -287,7 +287,7 @@
       },
       {
         "formula": "2^0.5",
-        "result": "1.414214"
+        "result": "1.41"
       },
       {
         "formula": "1e-7 * 1",
@@ -472,6 +472,331 @@
       {
         "formula": "€-12 + €2",
         "result": "-€10.00"
+      },
+      {
+        "formula": "€90 * 2 nights",
+        "result": "€180.00"
+      },
+      {
+        "formula": "4 people * €40",
+        "result": "€160.00"
+      },
+      {
+        "formula": "€100 * 2 nights / 4 people + €5",
+        "result": "€55.00"
+      },
+      {
+        "formula": "20% of 50 people",
+        "result": "10"
+      },
+      {
+        "formula": "€40 * 2k people",
+        "result": "€80,000.00"
+      },
+      {
+        "formula": "ROUND(€100 / 3 people, 0)",
+        "result": "€33.00"
+      },
+      {
+        "formula": "90 km * 2 hrs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"hrs\""
+      },
+      {
+        "formula": "85 EUR/h * 3 hrs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"hrs\""
+      },
+      {
+        "formula": "€5 + 3 frogs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"frogs\""
+      },
+      {
+        "formula": "2 beds",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"beds\""
+      },
+      {
+        "formula": "€5 * 2 beds ^ 2",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"beds\""
+      },
+      {
+        "formula": "€5 * -2 beds",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"beds\""
+      },
+      {
+        "formula": "€118.50/night * 2 nights",
+        "result": "€237.00"
+      },
+      {
+        "formula": "€118.50 per night * 2 nights",
+        "result": "€237.00"
+      },
+      {
+        "formula": "€118.50/day * 3 days",
+        "result": "€355.50"
+      },
+      {
+        "formula": "€300/week * 2 weeks",
+        "result": "€600.00"
+      },
+      {
+        "formula": "€40/month * 6 months",
+        "result": "€240.00"
+      },
+      {
+        "formula": "€120/year * 6 months",
+        "result": "€60.00"
+      },
+      {
+        "formula": "€118.50/night * 1 week",
+        "result": "€829.50"
+      },
+      {
+        "formula": "€237 / 2 nights",
+        "result": "€118.50/night"
+      },
+      {
+        "formula": "€50 * 3 days",
+        "result": "€150.00"
+      },
+      {
+        "formula": "3 months * €12",
+        "result": "€36.00"
+      },
+      {
+        "formula": "€50 * (2027-04-19 - 2027-04-16)",
+        "result": "€150.00"
+      },
+      {
+        "formula": "€85/h * 3 h",
+        "result": "€255.00"
+      },
+      {
+        "formula": "2027-04-16 + 2 nights",
+        "result": "Sun, Apr 18, 2027"
+      },
+      {
+        "formula": "20 km/day * 3 days",
+        "result": "60 km"
+      },
+      {
+        "formula": "2 nights * €118.50/night",
+        "result": "€237.00"
+      },
+      {
+        "formula": "2 nights * €118.50 per night",
+        "result": "€237.00"
+      },
+      {
+        "formula": "3 days * 2 * €50/day",
+        "result": "€300.00"
+      },
+      {
+        "formula": "€50/week * 2 months",
+        "result": "€434.52"
+      },
+      {
+        "formula": "2 months * €50/week",
+        "result": "€434.52"
+      },
+      {
+        "formula": "€5/day * 1 year",
+        "result": "€1,825.00"
+      },
+      {
+        "formula": "€1200/month to EUR/week",
+        "result": "€276.16/week"
+      },
+      {
+        "formula": "1 year to days",
+        "result": "365 days"
+      },
+      {
+        "formula": "60 days to months",
+        "result": "1.97 months"
+      },
+      {
+        "formula": "2027-01-31 + 1 month + 2 weeks",
+        "result": "Sun, Mar 14, 2027"
+      },
+      {
+        "formula": "1 month + 2 weeks",
+        "error": "unit-mismatch",
+        "message": "Can't combine month and week"
+      },
+      {
+        "formula": "850 km / 95 km/h to min",
+        "result": "536.84 min"
+      },
+      {
+        "formula": "5 GB / 10 MB/s",
+        "result": "500 s"
+      },
+      {
+        "formula": "€600 / €50/week",
+        "result": "12 weeks"
+      },
+      {
+        "formula": "100 km / 2 h",
+        "result": "50 km/h"
+      },
+      {
+        "formula": "€100 / 4 / 5",
+        "result": "€5.00"
+      },
+      {
+        "formula": "€5,- * 2",
+        "result": "€10.00"
+      },
+      {
+        "formula": "SUM(5,-3)",
+        "result": "2"
+      },
+      {
+        "formula": "25 m² + 5 m2",
+        "result": "30 m²"
+      },
+      {
+        "formula": "€1.45/m3 * 100 m³",
+        "result": "€145.00"
+      },
+      {
+        "formula": "100 kWh * €0.32/kWh",
+        "result": "€32.00"
+      },
+      {
+        "formula": "€25 p/m * 1 year",
+        "result": "€300.00"
+      },
+      {
+        "formula": "3 nights at €95",
+        "result": "€285.00"
+      },
+      {
+        "formula": "2 @ €5",
+        "result": "€10.00"
+      },
+      {
+        "formula": "1.5 kg at €3/kg",
+        "result": "€4.50"
+      },
+      {
+        "formula": "3 nights * 2 people * €2.50",
+        "result": "€15.00"
+      },
+      {
+        "formula": "8 h * 3 people",
+        "result": "24 h"
+      },
+      {
+        "formula": "€40/day * 2 people * 3 days",
+        "result": "€240.00"
+      },
+      {
+        "formula": "€100 - 10% discount",
+        "result": "€90.00"
+      },
+      {
+        "formula": "€10 deposit + €5 tip",
+        "result": "€15.00"
+      },
+      {
+        "formula": "1000 steps/day * 7 days",
+        "result": "7,000"
+      },
+      {
+        "formula": "850 km at 95 km/h",
+        "error": "type",
+        "message": "Put a price after \"at\""
+      },
+      {
+        "formula": "€5 coupon",
+        "error": "syntax",
+        "message": "Unexpected \"coupon\""
+      },
+      {
+        "formula": "€43/quarter * 1 year",
+        "result": "€172.00"
+      },
+      {
+        "formula": "1 year to quarters",
+        "result": "4 quarters"
+      },
+      {
+        "formula": "20 / 3",
+        "result": "6.67"
+      },
+      {
+        "formula": "0.1234 * 2",
+        "result": "0.2468"
+      },
+      {
+        "formula": "1000 * 3.875%",
+        "result": "38.75"
+      },
+      {
+        "formula": "10 * 1.0625 / 3",
+        "result": "3.5417"
+      },
+      {
+        "formula": "ROUND(20 / 3, 4)",
+        "result": "6.6667"
+      },
+      {
+        "formula": "ROUND(20 / 3)",
+        "result": "7"
+      },
+      {
+        "formula": "1 / 300",
+        "result": "0.0033"
+      },
+      {
+        "formula": "-1 / 3",
+        "result": "-0.33"
+      },
+      {
+        "formula": "20 / 3 * 3",
+        "result": "20"
+      },
+      {
+        "formula": "20 / 3 = 6.67",
+        "result": "false"
+      },
+      {
+        "formula": "\"Left: \" & 20 / 3",
+        "result": "Left: 6.67"
+      },
+      {
+        "formula": "[20 / 3, 2]",
+        "result": "[6.67, 2]"
+      },
+      {
+        "formula": "850 km / 95 km/h",
+        "result": "8.95 h"
+      },
+      {
+        "formula": "5 mm to m",
+        "result": "0.005 m"
+      },
+      {
+        "formula": "6.5 L/100 km",
+        "result": "0.065 L/km"
+      },
+      {
+        "formula": "1.234 km * 2",
+        "result": "2.468 km"
+      },
+      {
+        "formula": "ROUND(5 km to mi, 4)",
+        "result": "3.1069 mi"
+      },
+      {
+        "formula": "6 h 45 min",
+        "result": "6.75 h"
       }
     ],
     "documents": [
@@ -598,7 +923,7 @@
             "62.5%"
           ],
           "3": [
-            "3.106856 mi"
+            "3.11 mi"
           ],
           "4": [
             "10"
@@ -859,6 +1184,9 @@
           ],
           "4": [
             "! unknown-function"
+          ],
+          "5": [
+            "! unknown-unit"
           ]
         }
       },
@@ -884,6 +1212,551 @@
           "0": [],
           "2": [
             "€5.00"
+          ]
+        }
+      },
+      {
+        "name": "trip with words for what is counted",
+        "source": "Hotel: 118.50 euro * 2 nights\nTrain: 34.20 euro * 4\nDinner: 160 euro\nsum\nsum / 4 people",
+        "shows": {
+          "0": [
+            "€237.00"
+          ],
+          "1": [
+            "€136.80"
+          ],
+          "2": [],
+          "3": [
+            "€533.80"
+          ],
+          "4": [
+            "€133.45"
+          ]
+        }
+      },
+      {
+        "name": "a calculation that can't be read is not skipped in silence",
+        "source": "Hotel: €118.50 * 2 hotel beds\nBed: €118.50/bed * 2 beds\n90 km * 2 hrs\n€5 * -2 beds\n€5 * 3)\nsum",
+        "shows": {
+          "0": [
+            "! syntax"
+          ],
+          "1": [
+            "! unknown-name"
+          ],
+          "2": [
+            "! unknown-unit"
+          ],
+          "3": [
+            "! unknown-unit"
+          ],
+          "4": [
+            "! syntax"
+          ],
+          "5": [
+            "! dependency"
+          ]
+        }
+      },
+      {
+        "name": "counted word that is also a variable",
+        "source": "beds = 2\n€90 * 2 beds\n€90 * beds",
+        "shows": {
+          "0": [],
+          "1": [
+            "! syntax"
+          ],
+          "2": [
+            "€180.00"
+          ]
+        }
+      },
+      {
+        "name": "text with numbers, words and operators is left alone",
+        "source": "24/7 support\n1/2 cup of sugar\n1 + 1 free\n10/12 done\n5 of 10 people\n2 x 500 g flour\n2 x 3 eggs\n10 km + 5 km run\n3 days + 2 trips\n2 beds\n€3 / 2 large beers\n20% of 50 people like it\n€5 - 2 cups\n3 * 4 eggs and ham\n€12/month subscription\n5 stars / 5",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": [],
+          "9": [],
+          "10": [],
+          "11": [],
+          "12": [],
+          "13": [],
+          "14": [],
+          "15": []
+        }
+      },
+      {
+        "name": "dinner with 6 friends, of whom 2 share €30 of extra drinks",
+        "source": "Dinner: €240\nEveryone: prev / 6 people\nWith drinks: prev + €30 / 2 people",
+        "shows": {
+          "0": [],
+          "1": [
+            "€40.00"
+          ],
+          "2": [
+            "€55.00"
+          ]
+        }
+      },
+      {
+        "name": "the same dinner with variables, and a check that all of it is paid",
+        "source": "dinner = €240\ndrinks = 30 euros\n\neveryone = dinner / 6 people\ndrinkers = everyone + drinks / 2 people\n\npaid = 4 people * everyone + 2 people * drinkers\npaid == dinner + drinks",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [
+            "€40.00"
+          ],
+          "4": [
+            "€55.00"
+          ],
+          "5": [],
+          "6": [
+            "€270.00"
+          ],
+          "7": [
+            "true"
+          ]
+        }
+      },
+      {
+        "name": "the same dinner with what each person pays, without functions",
+        "source": "# Dinner with friends\n\ndinner = €240\ndrinks = €30\n\neach = dinner / 6 people\nwith_drinks = each + drinks / 2 people\n\n| Friend   | Pays         |\n|----------|--------------|\n| Friend 1 | =with_drinks |\n| Friend 2 | =with_drinks |\n| Friend 3 | =each        |\n| Friend 4 | =each        |\n| Friend 5 | =each        |\n| Friend 6 | =each        |",
+        "shows": {
+          "5": [
+            "€40.00"
+          ],
+          "6": [
+            "€55.00"
+          ],
+          "10": [
+            "€55.00"
+          ],
+          "11": [
+            "€55.00"
+          ],
+          "12": [
+            "€40.00"
+          ],
+          "13": [
+            "€40.00"
+          ],
+          "14": [
+            "€40.00"
+          ],
+          "15": [
+            "€40.00"
+          ]
+        }
+      },
+      {
+        "name": "the same dinner as a table that counts who drank",
+        "source": "# Dinner with friends\n\ndinner = €240\ndrinks = €30\n\neach = dinner / COUNT(bill.Friend)\nextra = drinks / COUNTIF(bill.Drank, \"yes\")\n\n[bill]\n| Friend   | Drank | Dinner | Drinks                     | Pays     |\n|----------|-------|--------|----------------------------|----------|\n| Friend 1 | yes   | =each  | =IF(B2 = \"yes\", extra, €0) | =C2 + D2 |\n| Friend 2 | yes   | =each  | =IF(B3 = \"yes\", extra, €0) | =C3 + D3 |\n| Friend 3 | no    | =each  | =IF(B4 = \"yes\", extra, €0) | =C4 + D4 |\n| Friend 4 | no    | =each  | =IF(B5 = \"yes\", extra, €0) | =C5 + D5 |\n| Friend 5 | no    | =each  | =IF(B6 = \"yes\", extra, €0) | =C6 + D6 |\n| Friend 6 | no    | =each  | =IF(B7 = \"yes\", extra, €0) | =C7 + D7 |\n\npaid = SUM(bill.Pays)\npaid == dinner + drinks",
+        "shows": {
+          "5": [
+            "€40.00"
+          ],
+          "6": [
+            "€15.00"
+          ],
+          "11": [
+            "€40.00",
+            "€15.00",
+            "€55.00"
+          ],
+          "12": [
+            "€40.00",
+            "€15.00",
+            "€55.00"
+          ],
+          "13": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
+          "14": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
+          "15": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
+          "16": [
+            "€40.00",
+            "€0.00",
+            "€40.00"
+          ],
+          "18": [
+            "€270.00"
+          ],
+          "19": [
+            "true"
+          ]
+        }
+      },
+      {
+        "name": "budget with two totals and nothing in between",
+        "source": "income =\njob = €2,000 +\nside job = €300\ncosts =\nrent = €900 +\nfood = €400\nleft = income - costs",
+        "shows": {
+          "0": [
+            "€2,300.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€1,300.00"
+          ],
+          "4": [],
+          "5": [],
+          "6": [
+            "€1,000.00"
+          ]
+        }
+      },
+      {
+        "name": "total of lines without a plus",
+        "source": "costs =\nRent: €900\nFood: €400\nBread €2.49\nGym: €25",
+        "shows": {
+          "0": [
+            "€1,325.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": []
+        },
+        "skipped": {
+          "0": [
+            3
+          ]
+        }
+      },
+      {
+        "name": "a plus or a name without lines below is unfinished",
+        "source": "x =\n\ny = 5 +\nz = 3",
+        "shows": {
+          "0": [
+            "! syntax"
+          ],
+          "1": [],
+          "2": [
+            "! syntax"
+          ],
+          "3": []
+        }
+      },
+      {
+        "name": "quote",
+        "source": "rate = €85/hour\n\nDesign: 12 hours\nDevelopment: 40 hours\nTesting: 8 hours\nTotal hours: sum\n\nsubtotal = 60 hours * rate\ndiscount = 10% of subtotal\nexcl = subtotal - discount\nVAT: 21% of excl\nTotal: excl + 21% VAT",
+        "shows": {
+          "0": [
+            "€85.00/h"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "60 h"
+          ],
+          "6": [],
+          "7": [
+            "€5,100.00"
+          ],
+          "8": [
+            "€510.00"
+          ],
+          "9": [
+            "€4,590.00"
+          ],
+          "10": [
+            "€963.90"
+          ],
+          "11": [
+            "€5,553.90"
+          ]
+        }
+      },
+      {
+        "name": "time sheet with times that are not counted",
+        "source": "Monday: 8h\nTuesday: 7.5 hours\nWednesday: 7h30\nThursday: 6 h 45 min\nFriday: 09:00 - 17:30\ntotal = sum\ntotal * €35/hour",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "22.25 h"
+          ],
+          "6": [
+            "€778.75"
+          ]
+        },
+        "skipped": {
+          "5": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "name": "shopping list",
+        "source": "- Milk: 2 x €1.29\n- Bread €2.49\n- 6 eggs: €3.20\n- Cheese: 400 g * €12.50/kg\n- Apples: 1.5 kg at €3/kg\n- Beer: €15 - 20%\n- Chocolate: 3 for €5\nsum\nsum - €5 coupon",
+        "shows": {
+          "0": [
+            "€2.58"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€5.00"
+          ],
+          "4": [
+            "€4.50"
+          ],
+          "5": [
+            "€12.00"
+          ],
+          "6": [],
+          "7": [
+            "€27.28"
+          ],
+          "8": [
+            "€22.28"
+          ]
+        },
+        "skipped": {
+          "7": [
+            1,
+            6
+          ],
+          "8": [
+            1,
+            6
+          ]
+        }
+      },
+      {
+        "name": "road trip",
+        "source": "distance = 850 km\nfuel price = €2/L\n\nFuel: distance * 6 L/100 km * fuel_price\nHotel: 3 nights at €95\nFood: 4 days * €40/day\nTourist tax: 3 nights * 2 people * €2.50\ntotal = sum\nper person = total / 2",
+        "shows": {
+          "0": [],
+          "1": [
+            "€2.00/L"
+          ],
+          "2": [],
+          "3": [
+            "€102.00"
+          ],
+          "4": [
+            "€285.00"
+          ],
+          "5": [
+            "€160.00"
+          ],
+          "6": [
+            "€15.00"
+          ],
+          "7": [
+            "€562.00"
+          ],
+          "8": [
+            "€281.00"
+          ]
+        }
+      },
+      {
+        "name": "text with an = or at is left alone",
+        "source": "the answer = yes\nnote that a = b\nset the width = big\nMeeting at 3\n5 people at home\n€5 at home\n2 people at 10\nMovie: 18+\n€10 for 2 - great",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": []
+        }
+      },
+      {
+        "name": "a description that is also a variable",
+        "source": "vat = 21%\n€100 + 21% vat\ncoupon = €50 - €5 coupon",
+        "shows": {
+          "0": [],
+          "1": [
+            "€121.00"
+          ],
+          "2": [
+            "€45.00"
+          ]
+        }
+      },
+      {
+        "name": "monthly budget with amounts per week and year",
+        "source": "# Monthly budget\nRent: €1,150\nEnergy: €140/month\nGroceries: €84/week\nCar: €600/year\ntotal costs = sum",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "€140.00/month"
+          ],
+          "3": [
+            "€84.00/week"
+          ],
+          "4": [
+            "€600.00/year"
+          ],
+          "5": [
+            "€1,705.00"
+          ]
+        }
+      },
+      {
+        "name": "amounts per month without a period for the total",
+        "source": "Rent: €1,150\nEnergy: €140/month\nsum",
+        "shows": {
+          "0": [],
+          "1": [
+            "€140.00/month"
+          ],
+          "2": [
+            "! unit-mismatch"
+          ]
+        }
+      },
+      {
+        "name": "amounts that are all per some period",
+        "source": "€120/year\n€20/month\nper month = sum",
+        "shows": {
+          "0": [
+            "€120.00/year"
+          ],
+          "1": [
+            "€20.00/month"
+          ],
+          "2": [
+            "€30.00/month"
+          ]
+        }
+      },
+      {
+        "name": "a dash after an amount is not a minus",
+        "source": "x =\na = €189,- -\nb = €9,-",
+        "shows": {
+          "0": [
+            "€180.00"
+          ],
+          "1": [],
+          "2": []
+        }
+      },
+      {
+        "name": "text that ends with a dash is left alone",
+        "source": "Walk 5 km -\nNote to self -",
+        "shows": {
+          "0": [],
+          "1": []
+        }
+      },
+      {
+        "name": "comments",
+        "source": "// rent = €900\nfood = €400 // per month\nGym: €25 * 2 // two people\n  // Bread €2.49\nsum\nSee https://example.com // not a comment\n\"a // b\" & \"c\"",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "€50.00"
+          ],
+          "3": [],
+          "4": [
+            "€450.00"
+          ],
+          "5": [],
+          "6": [
+            "a // bc"
+          ]
+        },
+        "evaluate": {
+          "rent": "! unknown-name"
+        }
+      },
+      {
+        "name": "a comment in a total keeps the sign of the next line",
+        "source": "left =\n// what comes in\njob = €2,000 -\n// rent = €900 -\nfood = €400 -\nphone = €30 +\n// gift = €50 -\ninsurance = €500 // yearly\nother = €7",
+        "shows": {
+          "0": [
+            "€1,070.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": []
+        }
+      },
+      {
+        "name": "a comment as the last line of a total",
+        "source": "costs =\nfood = €400 +\n// rent = €900\nleft = €1,000 - costs",
+        "shows": {
+          "0": [
+            "€400.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€600.00"
+          ]
+        }
+      },
+      {
+        "name": "comment in a table",
+        "source": "[t]\n| a | b |\n|---|---|\n| 1 | 2 |\n// | 5 | 6 |\n| 3 | =A3 * 2 |\n\nSUM(t.a)",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "6"
+          ],
+          "6": [],
+          "7": [
+            "4"
+          ]
+        }
+      },
+      {
+        "name": "decimals that were written are kept in what uses them",
+        "source": "factor = 1.0625\nfactor * 3\nfactor / 3\n20 / 3",
+        "shows": {
+          "0": [],
+          "1": [
+            "3.1875"
+          ],
+          "2": [
+            "0.3542"
+          ],
+          "3": [
+            "6.67"
           ]
         }
       }
@@ -978,6 +1851,26 @@
       {
         "formula": "€ -12,50 * 2",
         "result": "€ -25,00"
+      },
+      {
+        "formula": "€118,50/nacht * 2 nachten",
+        "result": "€ 237,00"
+      },
+      {
+        "formula": "€189,- + €10",
+        "result": "€ 199,00"
+      },
+      {
+        "formula": "3 zakken à €12,95",
+        "result": "€ 38,85"
+      },
+      {
+        "formula": "€500 + 21% btw",
+        "result": "€ 605,00"
+      },
+      {
+        "formula": "10 m2 * €34,95/m²",
+        "result": "€ 349,50"
       }
     ],
     "documents": [
@@ -1009,6 +1902,110 @@
           "0": [
             "€ 5,00"
           ]
+        }
+      },
+      {
+        "name": "counted words and a decimal point",
+        "source": "Hotel: €118,50 * 2 nachten\nTrein: €34,20 x 4 personen\nTaxi: 18.50 euro * 2 ritten",
+        "shows": {
+          "0": [
+            "€ 237,00"
+          ],
+          "1": [
+            "€ 136,80"
+          ],
+          "2": [
+            "! syntax"
+          ]
+        }
+      },
+      {
+        "name": "month with a total of the lines below",
+        "source": "# Kosten deze maand\n\ninkomen = \nwerk = 2000 +\nbijbaan = 250 + \nbonus bijbaan = 50 + \nhuur kamer = 400 + \nbonus werk = 300\n\ninkomen / 12\nbonus_bijbaan * 2",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "3.000"
+          ],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": [],
+          "9": [
+            "250"
+          ],
+          "10": [
+            "100"
+          ]
+        }
+      },
+      {
+        "name": "bathroom",
+        "source": "oppervlakte = 2,4 m * 3,1 m\nmet reserve = oppervlakte + 10%\n\nTegels: met_reserve * €34,95/m2\nLoodgieter: 16 uur * €55/uur\nKraan: €189,-\nVoegen: 3 zakken à €12,95\nsum",
+        "shows": {
+          "0": [
+            "7,44 m²"
+          ],
+          "1": [
+            "8,18 m²"
+          ],
+          "2": [],
+          "3": [
+            "€ 286,03"
+          ],
+          "4": [
+            "€ 880,00"
+          ],
+          "5": [],
+          "6": [
+            "€ 38,85"
+          ],
+          "7": [
+            "€ 1.393,88"
+          ]
+        }
+      },
+      {
+        "name": "household",
+        "source": "Huur: €1.150\nZwemles: 4 lessen * €12,50\nBoodschappen: €100/week * 1 maand\nSport: €25 p/m * 1 maand\nsum",
+        "shows": {
+          "0": [],
+          "1": [
+            "€ 50,00"
+          ],
+          "2": [
+            "€ 434,52"
+          ],
+          "3": [
+            "€ 25,00"
+          ],
+          "4": [
+            "€ 1.659,52"
+          ]
+        }
+      },
+      {
+        "name": "month with income, costs and an amount per quarter",
+        "source": "# Kosten december\n\nover =\nwerk = 2000 +\nbonus werk = 500 -\nhuur = 750 -\ntelefoon = 3*50+20 -\nbelasting = 60/kwartaal -\nverzekering = 170",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "1.390"
+          ],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [
+            "170"
+          ],
+          "7": [
+            "60/quarter"
+          ],
+          "8": []
         }
       }
     ]

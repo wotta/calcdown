@@ -8,6 +8,9 @@
   --calcdown-background: #fff;
   display: grid;
   height: 100%;
+  /* The text never changes the size of the editor. Without this, browsers lay out all lines twice for every key. */
+  contain: strict;
+  contain-intrinsic-height: 20em;
   position: relative;
   overflow: hidden auto;
   color: var(--calcdown-text);
@@ -41,20 +44,26 @@
   outline: 0;
 }
 .calcdown-input::selection { color: transparent; background: color-mix(in srgb, var(--calcdown-accent) 20%, transparent); }
-/* clip, unlike hidden, lets the text set the height of the editor. */
+/* The height of the text field is set by the editor, and the mirror follows. */
+.calcdown-input { min-height: 100%; }
 .calcdown-mirror { overflow: clip; }
 .calcdown-mirror > div { min-height: 1.55em; }
+/* Measures how text wraps, out of sight. */
+.calcdown-ruler { height: 0; padding-top: 0; padding-bottom: 0; align-self: start; visibility: hidden; contain: layout paint; }
+.calcdown-ruler > span { position: absolute; }
 
 .calcdown-heading { -webkit-text-stroke: .6px; }
 .calcdown-function { color: var(--calcdown-accent); }
 .calcdown-name { background: var(--calcdown-name); box-shadow: 0 0 0 2px var(--calcdown-name); border-radius: 2px; }
 .calcdown-number { background: var(--calcdown-number); box-shadow: 0 0 0 1px var(--calcdown-number); border-radius: 2px; }
 .calcdown-text { background: var(--calcdown-string); }
+.calcdown-comment { opacity: .7; }
 
 .calcdown-results { position: absolute; margin-left: 12px; white-space: nowrap; }
 .calcdown-results > span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-weight: 700; }
 .calcdown-result { background: var(--calcdown-result); }
 .calcdown-error { color: var(--calcdown-accent); background: var(--calcdown-background); }
+.calcdown-warning { background: var(--calcdown-number); }
 
 /* The width is that of the space that is always empty next to the text, see the padding above. */
 .calcdown-drawings { position: absolute; top: 0; left: 0; width: calc(17em - 32px); }
@@ -65,5 +74,6 @@
 @media (max-width: 760px) {
   .calcdown-drawings { display: none; }
   .calcdown-input, .calcdown-mirror { padding: 16px 8em 40px 16px; }
+  .calcdown-ruler { padding-top: 0; padding-bottom: 0; }
   .calcdown-results { right: 0; }
 }

@@ -22,11 +22,11 @@ Goal: `@calcdown/core` and `@calcdown/editor` 0.1.0 on npm. Both have `"private"
 
 The way formulas are written is hard to change once others use it, so this comes before publishing.
 
-- [ ] Write at least five real notes: a budget, a quote, a trip, a time sheet, a shopping list
+- [x] Write at least five real notes: a budget, a quote, a trip, a time sheet, a shopping list
 - [ ] Use both packages in one real application
 - [ ] Turn every surprise into a case in `packages/core/tests/cases.json`
-- [ ] Open an exported file in Excel itself. So far it was only checked with another reader
-- [ ] Measure load time on a quiet machine. Goal: under 500 ms on slow 4G with a 4x slower processor
+- [x] Open an exported file in Excel itself, and change its inputs there
+- [ ] Load time under 500 ms on slow 4G with a 4x slower processor. The demo is right at the limit: 480 to 565 ms, depending on how busy the machine is
 
 ## Phase 3: prepare
 
@@ -51,6 +51,8 @@ A published version cannot be replaced, only followed by a new one. Do not count
 
 ## Later
 
+- Clock times, such as `09:00 - 17:30` in a time sheet
+- Names with spaces inside formulas. Now `per person = 4` is used as `per_person`
 - Publish from GitHub Actions, so no npm token is needed on a laptop
 - Dutch function names and error messages, as an extension
 - Temperature, time zones, trigonometry and logarithms

@@ -26,7 +26,9 @@ export function createLocale(name = detectLocale()) {
   const numberPattern = decimalComma
     ? `\\d{1,3}(?:\\.\\d{3})+(?![.\\d])(?:,\\d+)?${EXPONENT}|\\d+(?:,\\d+)?${EXPONENT}`
     : `\\d+(?:\\.\\d+)?${EXPONENT}|\\.\\d+`;
-  const token = new RegExp(`(\\s+)|(${datePattern})|(${numberPattern})|("[^"]*")|([\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−])|([^])`, 'gu');
+  // €189,- is a common way to write a whole amount.
+  const wholeAmount = '(?:[,.][-–](?![\\d(\\p{L}]|\\s+[\\d(]))?';
+  const token = new RegExp(`(\\s+)|(${datePattern})|((?:${numberPattern})${wholeAmount})|("[^"]*")|([\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−@])|([^])`, 'gu');
   const isDate = new RegExp(`^(?:${datePattern})$`);
 
   const formats = new Map<string, Intl.NumberFormat>();
@@ -36,6 +38,7 @@ export function createLocale(name = detectLocale()) {
     if (!formatter) formats.set(key, formatter = new Intl.NumberFormat(name, { ...latin, ...options }));
     return formatter.format(decimal as Intl.StringNumericLiteral).replace(/[\u00a0\u202f]/g, ' ');
   }
+  const digits = new Map<string, number>();
   // Made when first used, because each one takes about a millisecond.
   const later = <T>(make: () => T) => {
     let made: T | undefined;
@@ -51,11 +54,22 @@ export function createLocale(name = detectLocale()) {
     /** The sign people use for decimals in the other notation, and that is an error here. */
     wrongDecimal: decimalComma ? '.' : ',',
     listSeparator: decimalComma ? '; ' : ', ',
-    scan: (source: string): RawToken[] => Array.from(source.matchAll(token), m => ({ kind: KINDS[m.slice(1).findIndex(g => g !== undefined)]!, text: m[0], start: m.index })),
+    scan(source: string): RawToken[] {
+      const tokens: RawToken[] = [];
+      for (const m of source.matchAll(token)) {
+        let group = 1;
+        while (m[group] === undefined) group++;
+        tokens.push({ kind: KINDS[group - 1]!, text: m[0], start: m.index });
+      }
+      return tokens;
+    },
     /** Removes the commas from 1,200. Between brackets a comma can also separate arguments, so there it stays. */
     ungroup: (source: string) => (decimalComma || /[(["]/.test(source) ? source : source.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')),
     /** "1.200,50" becomes "1200.50". */
-    toDecimal: (digits: string) => (decimalComma ? digits.replaceAll('.', '').replace(',', '.') : digits),
+    toDecimal(source: string): string {
+      const digits = source.replace(/[,.][-–]$/, '');
+      return decimalComma ? digits.replaceAll('.', '').replace(',', '.') : digits;
+    },
     isDate: (source: string) => isDate.test(source),
     toIsoDate(source: string): string {
       if (/^\d{4}-/.test(source)) return source;
@@ -66,7 +80,11 @@ export function createLocale(name = detectLocale()) {
     scientific: (x: number) => String(+x.toPrecision(6)).replace('.', decimalComma ? ',' : '.'),
     percent: (fraction: string) => format('percent', fraction, { style: 'percent', maximumFractionDigits: 2 }),
     money: (decimal: string, currency: string) => format(currency, decimal, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }),
-    moneyDigits: (currency: string) => new Intl.NumberFormat(name, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2,
+    moneyDigits(currency: string): number {
+      let count = digits.get(currency);
+      if (count === undefined) digits.set(currency, count = new Intl.NumberFormat(name, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2);
+      return count;
+    },
     date: (seconds: number) => (seconds % 86400 ? dayAndTime() : day()).format(seconds * 1000).replace(/[\u00a0\u202f]/g, ' '),
     weekday: (seconds: number) => weekday().format(seconds * 1000),
   };

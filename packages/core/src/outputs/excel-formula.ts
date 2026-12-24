@@ -1,6 +1,6 @@
 import type { BlockData, CalcDocument, Formula, Token } from '../engine.ts';
 import { OPERATOR_ALIASES } from '../scanner.ts';
-import { CURRENCY_SYMBOLS, UNIT_DEFINITIONS } from '../units.ts';
+import { CURRENCIES, CURRENCY_SYMBOLS, PERIODS, SECONDS_PER_MONTH, UNIT_DEFINITIONS } from '../units.ts';
 import type { ResultValue } from '../values.ts';
 
 export type TableBlock = BlockData & { type: 'table' };
@@ -40,8 +40,17 @@ function scale(part: Part, by: number): Part {
   const change = by < 1 && close(1 / by) ? `/${Math.round(1 / by)}` : `*${close(by) ? Math.round(by) : String(by).toUpperCase()}`;
   return { ...part, excel: wrap(part, PRODUCT) + change, rank: PRODUCT, value: part.value * by, unitOnly: false };
 }
+/** Months as days or days as months, with the average length of a month. */
+function exchangePeriod(part: Part, from: 'month' | 'time', to: 'month' | 'time'): Part {
+  const { [from]: [name, power] = unsupported(), ...units } = part.units, [other, otherPower] = units[to] ?? [to === 'time' ? 'day' : 'month', 0];
+  if (power + otherPower) units[to] = [other, power + otherPower];
+  else delete units[to];
+  return { ...scale(part, ((factor(name) / factor(other)) * SECONDS_PER_MONTH ** (from === 'month' ? 1 : -1)) ** power), units };
+}
 /** The same amount in other units: minutes to hours is `/60`. */
 function convert(part: Part, units: Units): Part {
+  if (part.units.month && units.time && !units.month) part = exchangePeriod(part, 'month', 'time');
+  else if (part.units.time && units.month && !units.time) part = exchangePeriod(part, 'time', 'month');
   const dimensions = Object.keys(units);
   if (dimensions.length !== Object.keys(part.units).length || dimensions.some(d => part.units[d]?.[1] !== units[d]![1])) return unsupported();
   return { ...scale(part, dimensions.reduce((n, d) => n * (factor(part.units[d]![0]) / factor(units[d]![0])) ** units[d]![1], 1)), units };
@@ -79,7 +88,15 @@ function add(a: Part, b: Part, sign: '+' | '-'): Part {
   return { ...a, excel: `${a.excel}${sign}${wrap(b, sign === '-' ? PRODUCT : SUM)}`, rank: SUM, value: a.value + direction * b.value, unitOnly: false };
 }
 
+/** The unit of a part that has just one, such as `EUR` or `night`. */
+function onlyUnit({ units }: Part): string {
+  const [first, ...more] = Object.values(units);
+  return first?.[1] === 1 && !more.length ? UNIT_DEFINITIONS.get(first[0])!.name : '';
+}
 function multiply(a: Part, b: Part, sign: '*' | '/'): Part {
+  // €90 * 2 nights counts the nights.
+  if (sign === '*' && CURRENCIES.has(onlyUnit(a)) && PERIODS.has(onlyUnit(b))) b = { ...b, units: {}, unitOnly: false };
+  if (sign === '*' && CURRENCIES.has(onlyUnit(b)) && PERIODS.has(onlyUnit(a))) a = { ...a, units: {}, unitOnly: false };
   const direction = sign === '*' ? 1 : -1, units: Units = { ...a.units };
   let by = 1;
   for (const [dimension, [unit, power]] of Object.entries(b.units)) {
@@ -92,7 +109,8 @@ function multiply(a: Part, b: Part, sign: '*' | '/'): Part {
   const excel = b.unitOnly ? a.excel : a.unitOnly && sign === '*' ? b.excel : `${wrap(a, PRODUCT)}${sign}${wrap(b, sign === '/' ? SINGLE : PRODUCT)}`;
   const rank = b.unitOnly ? a.rank : a.unitOnly && sign === '*' ? b.rank : PRODUCT;
   const percent = sign === '/' && a.percent && !b.percent && !Object.keys(b.units).length;
-  return scale({ type: 'number', excel, rank, value: a.value * b.value ** direction, units, percent, unitOnly: !!a.unitOnly && !!b.unitOnly }, by);
+  const result = scale({ type: 'number', excel, rank, value: a.value * b.value ** direction, units, percent, unitOnly: !!a.unitOnly && !!b.unitOnly }, by);
+  return (units.month?.[1] ?? 0) * (units.time?.[1] ?? 0) < 0 ? exchangePeriod(result, 'month', 'time') : result;
 }
 
 export interface Sheets {
@@ -112,7 +130,9 @@ export function createTranslator(document: CalcDocument, { positions, variables,
   const { formulas, lines } = document;
   const wholeLines = new Map(formulas.filter(f => f.kind === 'definition' || f.kind === 'line').map(f => [f.line, f]));
   const tokensOf = (formula: Formula) => document.tokens(formula.line).filter(t => t.start >= formula.start && t.end <= formula.end);
-  const isTotal = (formula: Formula) => tokensOf(formula).some(t => t.kind === 'function' && /^(sum|avg)$/.test(lines[formula.line]!.slice(t.start, t.end)) && !/^\s*\(/.test(lines[formula.line]!.slice(t.end)));
+  /** `income =` has no formula of its own, as it is the total of the lines below. */
+  const isTotalBelow = (formula: Formula) => formula.kind === 'definition' && !formula.source;
+  const isTotal = (formula: Formula) => isTotalBelow(formula) || tokensOf(formula).some(t => t.kind === 'function' && /^(sum|avg)$/.test(lines[formula.line]!.slice(t.start, t.end)) && !/^\s*\(/.test(lines[formula.line]!.slice(t.end)));
 
   function linesAbove(name: string, line: number): Formula[] {
     let i = line - 1;
@@ -129,7 +149,7 @@ export function createTranslator(document: CalcDocument, { positions, variables,
     return found.reverse();
   }
 
-  function parse(formula: Formula, scope: TableBlock | null, sheet: string): Part {
+  function parse(formula: Formula, scope: TableBlock | null, sheet: string, period: string | null = null): Part {
     const line = lines[formula.line]!, tokens: (Token & { text: string })[] = [], dependsOn = new Set(formula.dependsOn);
     let at = formula.start, p = 0;
     for (const token of tokensOf(formula)) {
@@ -185,8 +205,8 @@ export function createTranslator(document: CalcDocument, { positions, variables,
     }
 
     /** `sum`, `avg` or `prev`. */
-    function above(name: string): Part {
-      const used = linesAbove(name, formula.line), cells = used.map(cellOf);
+    function above(name: string, used = linesAbove(name, formula.line)): Part {
+      const cells = used.map(cellOf);
       if (!cells.length) return unsupported();
       if (name === 'prev') return cells[0]!;
       const converted = sameKind(cells), parts: string[] = [];
@@ -248,6 +268,12 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       return result?.ok && result.value.type === 'number' ? single(result.value.value, Number(result.value.value)) : unsupported();
     }
 
+    /** What is counted, such as `nights` in `2 nights`, has no meaning in Excel. */
+    function skipWord(): void {
+      const word = tokens[p]?.kind === 'number' && /^\p{L}/u.test(tokens[p]!.text) ? tokens[p]!.text : null;
+      if (word) document.evaluate(`1 ${word}`).ok ? unsupported() : p++;
+    }
+
     function primary(): Operand {
       const token = tokens[p] ?? unsupported();
       if (accept('(')) {
@@ -262,11 +288,36 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       }
       if (token.kind !== 'number') return unsupported();
       const unit = unitAt(p);
-      if (unit && CURRENCY_SYMBOLS.has(token.text)) return p += 2, { ...numberAt(p - 1), units: unitOf(unit) };
+      if (unit && CURRENCY_SYMBOLS.has(token.text)) {
+        p += 2;
+        const amount = { ...numberAt(p - 1), units: unitOf(unit) };
+        skipWord();
+        return amount;
+      }
       if (unit) return p++, { ...single('1', 1, unitOf(unit)), unitOnly: true };
       const number = numberAt(p++), after = unitAt(p);
       if (after) return p++, { ...number, units: unitOf(after) };
-      return accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
+      const amount = accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
+      skipWord();
+      return amount;
+    }
+
+    /** What comes after `to`: a unit such as km/h, or %. */
+    function conversion(a: Part): Part {
+      accept('a');
+      if (accept('%')) {
+        const share = accept('of') ? multiply(a, numeric(expression(5)), '/') : a;
+        return Object.keys(share.units).length ? unsupported() : { ...share, percent: true };
+      }
+      const units: Units = {};
+      for (let sign = 1; ;) {
+        const name = unitAt(p++) ?? unsupported(), [[dimension, [, power]] = unsupported()] = Object.entries(unitOf(name, sign));
+        if (units[dimension] || isOperator('^')) return unsupported();
+        units[dimension] = [name, power];
+        if (!(isOperator('/') || isOperator('*')) || !unitAt(p + 1)) return convert(a, units);
+        sign = isOperator('/') ? -1 : 1;
+        p++;
+      }
     }
 
     const numeric = (operand: Operand): Part => (operand.type === 'number' ? operand : unsupported());
@@ -284,16 +335,31 @@ export function createTranslator(document: CalcDocument, { positions, variables,
         p++;
         const a = numeric(left);
         if (rank === 5) {
-          left = convert(a, unitOf(unitAt(p++) ?? unsupported()));
+          left = conversion(a);
           continue;
         }
-        const b = numeric(expression(rank));
+        let b = numeric(expression(rank));
+        const isRate = () => {
+          const unit = isOperator('/') ? unitAt(p + 1) : null, before = tokens[p - 1], sign = tokens[p], after = tokens[p + 1];
+          if (!unit) return false;
+          return operator === '*' ? PERIODS.has(UNIT_DEFINITIONS.get(unit)!.name) : operator === '/' && before!.kind === 'number' && Object.keys(b.units).length > 0 && ((before!.end === sign!.start && sign!.end === after!.start) || sign!.end - sign!.start > 1);
+        };
+        while (isRate()) b = multiply(b, numeric((p++, primary())), '/');
         if (operator === '+' || operator === '-') left = add(a, b, operator);
         else if (operator === 'on' || operator === 'off') left = a.percent ? add(b.percent ? unsupported() : b, a, operator === 'on' ? '+' : '-') : unsupported();
         else left = multiply(a, b, operator === '/' ? '/' : '*');
       }
     }
 
+    /** The total of the lines below, for a period when some of them are per month and such. */
+    function below(period: string | null): Part {
+      const parts = formula.dependsOn.map(id => formulas[id]!), added = parts.filter(part => !part.subtracted);
+      const inPeriod = (part: Part) => (period && ['time', 'month'].some(k => part.units[k]?.[1] === -1) ? multiply(part, { ...single('1', 1, unitOf(period)), unitOnly: true }, '*') : part);
+      if (!period && added.length) return parts.filter(part => part.subtracted).reduce((sum, part) => add(sum, cellOf(part), '-'), above('sum', added));
+      const [first, ...rest] = parts;
+      return rest.reduce((sum, part) => add(sum, inPeriod(cellOf(part)), part.subtracted ? '-' : '+'), inPeriod(cellOf(first!)));
+    }
+    if (isTotalBelow(formula)) return below(period);
     const result = numeric(expression(0));
     return p === tokens.length ? result : unsupported();
   }
@@ -301,8 +367,20 @@ export function createTranslator(document: CalcDocument, { positions, variables,
   return (formula: Formula, scope: TableBlock | null, sheet: string): string | null => {
     const expected = !formula.literal && formula.result.ok && contentOf(formula.result.value);
     if (!expected) return null;
+    // Which period the total is for is not in the document data, so the one that gives the same result is used.
+    if (isTotalBelow(formula)) {
+      for (const period of [null, ...PERIODS]) {
+        const excel = translate(formula, scope, sheet, expected, period);
+        if (excel) return excel;
+      }
+      return null;
+    }
+    return translate(formula, scope, sheet, expected);
+  };
+
+  function translate(formula: Formula, scope: TableBlock | null, sheet: string, expected: NonNullable<ReturnType<typeof contentOf>>, period: string | null = null): string | null {
     try {
-      const { excel, value, percent } = convert(parse(formula, scope, sheet), expected.units);
+      const { excel, value, percent } = convert(parse(formula, scope, sheet, period), expected.units);
       const same = Number.isNaN(value) || Math.abs(value - expected.value) <= 1e-9 * Math.max(1e-6, Math.abs(expected.value));
       // Excel allows 8192 characters.
       // A rate such as 85 EUR/h is a number to fill in, not a formula.
@@ -311,5 +389,5 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       if (e instanceof Unsupported) return null;
       throw e;
     }
-  };
+  }
 }

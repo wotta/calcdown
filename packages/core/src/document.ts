@@ -2,7 +2,8 @@ import { CalcError, fail, toCalcError } from './errors.ts';
 import type { Settings } from './extensions.ts';
 import type { Operations } from './operations.ts';
 import type { ParsedFormula, Parser } from './parser.ts';
-import { LINES_ABOVE, RESERVED } from './scanner.ts';
+import { LINES_ABOVE, OPERATOR_ALIASES, RESERVED, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
+import { CURRENCY_SYMBOLS } from './units.ts';
 import { EMPTY, list, text } from './values.ts';
 import type { DateValue, Value } from './values.ts';
 
@@ -32,6 +33,8 @@ export interface Node {
   circular: boolean;
   /** Uses sum, avg or prev, so it depends on the lines above. */
   positional: boolean;
+  /** The + or - at the end, that joins it to the next line of a total. */
+  joined: '+' | '-' | null;
 }
 
 export interface Cell { line: number; start: number; end: number; text: string; node: Node | null }
@@ -45,11 +48,13 @@ interface Line {
   marks: { start: number; end: number }[];
   /** The formula that makes up the whole line: a definition, or a line such as `20% of 50`. */
   whole: Node | null;
+  /** Starts with //, so it is left out of everything. */
+  isComment?: boolean;
 }
 
 export type Block =
   | { type: 'heading'; level: number; start: number; end: number }
-  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
+  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation' | 'comment'; start: number; end: number }
   | { type: 'table'; start: number; end: number; table: Table }
   | { type: 'extension'; name: string; info: string; start: number; end: number };
 
@@ -78,6 +83,13 @@ declare const performance: { now(): number };
 
 const NAME = '[\\p{L}_][\\p{L}\\d_]*';
 const DEFINITION = new RegExp(`^\\s*(${NAME})\\s*=(?!=)(.*)$`, 'u');
+/** Like `side job = €300`. The name to use in formulas is side_job. */
+const WORDS_DEFINITION = new RegExp(`^\\s*(${NAME}(?:[ \\t]+[\\p{L}\\d_]+)+)\\s*=(?!=)(.*)$`, 'u');
+const NOT_IN_NAMES = new Set(['and', 'or', 'not', 'to', 'x', 'times', 'plus', 'minus', 'on', 'off']);
+/** In €189,- the sign is part of the amount. */
+const JOINED = /(?<=[^,.\s])\s*([-+−–])\s*$/;
+/** A name with nothing after the = is the total of the lines below it. */
+const BELOW = '↓', TOTAL_BELOW: ParsedFormula = { refs: [BELOW], counted: [], described: false, literal: false, run: get => get(0) };
 const TABLE_NAME = new RegExp(`^\\[(${NAME})\\]\\s*$`, 'u');
 const TABLE_SEPARATOR = /^[\s|:-]*-[\s|:-]*$/;
 const CELL_NAME = /^([A-Za-z]{1,2})(\d+)$/;
@@ -85,6 +97,14 @@ const HEADING = /^(#{1,6})\s/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const WHOLE_LINE = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/;
+/** `// a whole line`, and `rent = 850 // after a calculation`. */
+export const COMMENT = /^\s*\/\/ ?/;
+export function withoutComment(source: string): string {
+  return source.includes('//') ? /^((?:[^"]|"[^"]*")*?)\s+\/\/(?:\s.*)?$/.exec(source)?.[1] ?? source : source;
+}
+const FIRST_NAME = new RegExp(`^${NAME}`, 'u');
+/** The signs and words that `isCalculation` looks for. */
+const CALCULATION_SIGN = /[*×÷/+%]|(?<!\p{L})(?:x|times|per|plus|at|à|minus)(?!\p{L})|\s[-−]\s|@/u;
 const FENCE = '```';
 const BLOCK_ENTRY = /^(\s*([^:"([\]]+?)\s*:\s+)?(.*?)\s*$/;
 
@@ -99,7 +119,7 @@ export function createNode(context: Context, kind: FormulaKind, source: string, 
   const end = start + source.length;
   return {
     kind, name: null, source, formula: context.parse(source), table: null, line, start, end, outerStart: start, outerEnd: end,
-    state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false, ...options,
+    state: 'new', value: EMPTY, error: null, references: [], dependencies: [], next: 0, circular: false, positional: false, joined: null, ...options,
   };
 }
 
@@ -133,12 +153,28 @@ function readInline(doc: ParsedDocument, context: Context, line: number, entry: 
   }
 }
 
+/** Takes off the + or - at the end of a line. */
+function withoutSign(source: string): { formula: string; joined: Node['joined'] } {
+  const match = JOINED.exec(source);
+  return match ? { formula: source.slice(0, match.index), joined: match[1] === '+' ? '+' : '-' } : { formula: source, joined: null };
+}
+/** Only when what follows is a formula for certain, as "the answer = yes" is text. */
+function readWordsDefinition(context: Context, source: string): RegExpExecArray | null {
+  if (!source.includes('=')) return null;
+  const match = WORDS_DEFINITION.exec(source), [, words = '', text = ''] = match ?? [];
+  if (!match || words.split(/\s+/).some(word => NOT_IN_NAMES.has(word))) return null;
+  const { formula } = withoutSign(text), { error, refs } = context.parse(formula);
+  return !formula.trim() || (!error && (LINES_ABOVE.has(formula.trim()) || !refs.includes(formula.trim()))) ? match : null;
+}
+
 function readText(doc: ParsedDocument, context: Context, line: number): Line {
-  const source = doc.lines[line]!, entry = emptyLine('text'), definition = DEFINITION.exec(source);
+  if (COMMENT.test(doc.lines[line]!)) return { ...emptyLine('text'), isComment: true };
+  const source = withoutComment(doc.lines[line]!), entry = emptyLine('text'), definition = DEFINITION.exec(source) ?? readWordsDefinition(context, source);
   if (definition) {
-    const [, name = '', formula = ''] = definition, start = source.indexOf(name);
-    entry.marks.push({ start, end: start + name.length });
-    entry.whole = addNode(entry, createNode(context, 'definition', formula, line, source.length - formula.length, { name }));
+    const [, words = '', text = ''] = definition, start = source.indexOf(words), name = words.replace(/\s+/g, '_');
+    const { formula, joined } = withoutSign(text), at = source.length - text.length;
+    entry.marks.push({ start, end: start + words.length });
+    entry.whole = addNode(entry, createNode(context, 'definition', formula, line, at, { name, joined, ...(!formula.trim() && { formula: TOTAL_BELOW }) }));
     define(doc, entry.whole);
   } else if (source.includes('{{')) readInline(doc, context, line, entry, null);
   return entry;
@@ -146,16 +182,22 @@ function readText(doc: ParsedDocument, context: Context, line: number): Line {
 
 // Lines without markup are calculated when they are valid formulas with only known names. Anything else is normal text.
 function readUnmarked(doc: ParsedDocument, context: Context, line: number): void {
-  const entry = doc.entries[line]!, source = doc.lines[line]!;
-  if (entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
-  const [, marker = '', formula = ''] = WHOLE_LINE.exec(source) ?? [];
-  const { error, literal, refs } = context.parse(formula);
+  const entry = doc.entries[line]!, source = withoutComment(doc.lines[line]!);
+  if (entry.isComment || entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
+  const [, marker = '', text = ''] = WHOLE_LINE.exec(source) ?? [], { formula, joined } = /\s[-+−–]\s*$/.test(text) ? withoutSign(text) : { formula: text, joined: null };
+  const { error, literal, refs, counted, described } = context.parse(formula);
   const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
   const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !context.variables.has(formula) && !LINES_ABOVE.has(formula);
-  const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown));
-  const isMistyped = () => (error?.code === 'syntax' ? hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula) : looksLikeFormula(doc, context, formula));
+  const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown) && ((!counted.length && !described) || isCalculation(doc, context, formula)));
+  const isMistyped = () => {
+    if (error?.code === 'syntax' && hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula)) return true;
+    // Most lines are text that starts with a normal word. Finding that out first keeps long documents fast.
+    const [first = ''] = FIRST_NAME.exec(formula) ?? [];
+    if (first && !isKnown(first) && formula[first.length] !== '(') return false;
+    return error?.code === 'syntax' || counted.length || (error?.code === 'unknown-unit' && hasUnknownUnit(context, formula)) ? isCalculation(doc, context, formula) : looksLikeFormula(doc, context, formula);
+  };
   if (!isFormula && !isMistyped()) return;
-  entry.whole = addNode(entry, createNode(context, 'line', formula, line, marker.length));
+  entry.whole = addNode(entry, createNode(context, 'line', formula, line, marker.length, { joined }));
 }
 
 // 20% of pric is clearly meant as a formula, so its error is shown. "Two of them" or "yes or no" is not.
@@ -164,6 +206,51 @@ function looksLikeFormula(doc: ParsedDocument, { ops, variables }: Context, sour
   const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
   const startsLikeOne = tokens[0]?.kind === 'number' || /^[€$£(-]$/.test(tokens[0]?.text ?? '') || isKnown(0);
   return startsLikeOne && tokens.length > 1 && tokens.some((t, i) => /^[%*/+^×÷€$£]$/.test(t.text) || isKnown(i));
+}
+
+const wordsOf = (ops: Operations, source: string) => ops.locale.scan(source).filter(t => t.kind !== 'space');
+const isUnitWord = (ops: Operations, word: string) => !!ops.unitInfo(word) || SCALES.has(word);
+const isOtherWord = (ops: Operations, word: string) => !isUnitWord(ops, word) && !RESERVED.has(word) && !SOFT_PRECEDENCE.has(word) && !LINES_ABOVE.has(word);
+
+/** Has a number with a word that is not a unit, such as 2 nights. */
+function hasUnknownUnit({ ops }: Context, source: string): boolean {
+  return wordsOf(ops, source).some((t, i, all) => t.kind === 'name' && all[i - 1]?.kind === 'number' && isOtherWord(ops, t.text));
+}
+
+/**
+ * Whether a line with words or mistakes in it is still meant as a calculation. If so it gets a result or an error,
+ * because a line that is skipped in silence makes the sum below it wrong. "24/7 support" and "1 + 1 free" are text.
+ */
+function isCalculation(doc: ParsedDocument, { ops, variables }: Context, source: string): boolean {
+  if (!CALCULATION_SIGN.test(source)) return false;
+  const tokens = wordsOf(ops, source), at = (i: number) => tokens[i]?.text ?? '';
+  const isName = (i: number) => tokens[i]?.kind === 'name', isNumber = (i: number) => tokens[i]?.kind === 'number';
+  const isKnown = (i: number) => isName(i) && (doc.variables.has(at(i)) || variables.has(at(i)) || LINES_ABOVE.has(at(i)) || at(i + 1) === '(');
+  const isUnit = (i: number) => isName(i) && isUnitWord(ops, at(i));
+  const isMoney = (i: number) => CURRENCY_SYMBOLS.has(at(i)) || (isUnit(i) && ops.isCountable(ops.unitValue(at(i)) ?? EMPTY) && !SCALES.has(at(i)));
+  const isWord = (i: number) => isName(i) && !isKnown(i) && isOtherWord(ops, at(i));
+  const startsValue = (i: number) => isNumber(i) || isKnown(i) || CURRENCY_SYMBOLS.has(at(i)) || at(i) === '(';
+  /** A word after a number, a percentage or money only says what it is. */
+  const isLabel = (i: number) => isWord(i) && (isNumber(i - 1) || at(i - 1) === '%' || isMoney(i - 1));
+  const endsValue = (i: number) => isNumber(i) || isKnown(i) || isUnit(i) || (isWord(i) && (isLabel(i) || /^(\/|per)$/.test(at(i - 1)))) || /^[%)€$£]$/.test(at(i));
+  if (!startsValue(0) && at(0) !== '-') return false;
+
+  const some = (test: (i: number) => boolean) => tokens.some((_, i) => test(i));
+  const hasMoney = some(i => isMoney(i) || isKnown(i)), hasUnit = hasMoney || some(isUnit);
+  // Other text has words in other places than after a number.
+  const hasOnlyCounts = !some(i => isWord(i) && !isLabel(i));
+  return some(i => {
+    if (!i || !endsValue(i - 1) || !startsValue(at(i + 1) === '-' ? i + 2 : i + 1)) return false;
+    switch (OPERATOR_ALIASES.get(at(i)) ?? at(i)) {
+      case '*': return at(i) === '*' || at(i) === '×' ? hasUnit || hasOnlyCounts : hasUnit && hasOnlyCounts;
+      case '/': return hasUnit && hasOnlyCounts;
+      case '+': return hasMoney && hasOnlyCounts;
+      // €5 - 2 cups is a price with a description.
+      case '-': return hasMoney && hasOnlyCounts && (!isNumber(i + 1) || at(i + 2) === '%' || isMoney(i + 2));
+      case 'of': return at(i - 1) === '%' && hasOnlyCounts;
+      default: return false;
+    }
+  });
 }
 
 function hasWrongDecimal({ ops }: Context, source: string): boolean {
@@ -199,8 +286,9 @@ function readTable(doc: ParsedDocument, context: Context, start: number, given: 
   const table: Table = { name: named ? given : `T${tables.size + 1}`, named, start, end: start, alignments, rows: [] };
   tables.set(table.name.toLowerCase(), table);
   for (; table.end < start + 2 || lines[table.end]?.includes('|'); table.end++) {
-    if (table.end === start + 1) {
-      entries[table.end] = emptyLine('table');
+    const isComment = table.end > start && COMMENT.test(lines[table.end]!);
+    if (table.end === start + 1 || isComment) {
+      entries[table.end] = { ...emptyLine('table'), isComment };
       continue;
     }
     const { entry, cells } = readRow(doc, context, table.end, table, table.rows.length);
@@ -210,7 +298,7 @@ function readTable(doc: ParsedDocument, context: Context, start: number, given: 
   return table;
 }
 
-const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
+const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !COMMENT.test(lines[i]!) && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
 
 /** The extension that draws the fenced block starting on this line, if any. */
 export function blockOn(source: string, context: Context) {
@@ -223,7 +311,8 @@ export function readBlockEntry(source: string, textKeys: string[] = []) {
 }
 function readBlockLine(doc: ParsedDocument, context: Context, line: number, textKeys?: string[]): Line {
   const entry = emptyLine('block'), { start, text, isText } = readBlockEntry(doc.lines[line]!, textKeys);
-  if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
+  if (COMMENT.test(doc.lines[line]!)) entry.isComment = true;
+  else if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
   return entry;
 }
 
@@ -317,6 +406,8 @@ export function updateDocument(previous: ParsedDocument, source: string, context
     if (kind === 'table') {
       const [key, table] = [...doc.tables].find(([, t]) => i >= t.start + 2 && i < t.end) ?? [];
       if (!key || !table || !lines[i]!.includes('|')) return null;
+      // Rows with a comment do not count, so the ones below them move.
+      if (lines.slice(table.start, table.end).some(line => COMMENT.test(line)) || previous.entries[i]!.isComment) return null;
       const row = i - table.start - 1, { entry, cells } = readRow(doc, context, i, table, row);
       doc.entries[i] = entry;
       doc.tables.set(key, { ...table, rows: table.rows.with(row, cells) });
@@ -371,13 +462,20 @@ export function updateDocument(previous: ParsedDocument, source: string, context
 
 export function readBlocks(doc: ParsedDocument, settings: Context): Block[] {
   const blocks: Block[] = [], tables = [...doc.tables.values()];
-  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation', line: number) => {
+  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation' | 'comment', line: number) => {
     const last = blocks.at(-1);
     if (last?.type === type && last.end === line) last.end++;
     else blocks.push({ type, start: line, end: line + 1 });
   };
   for (let i = 0; i < doc.lines.length; i++) {
-    const line = doc.lines[i]!, { context, whole } = doc.entries[i]!, heading = HEADING.exec(line);
+    const line = doc.lines[i]!, { context, whole, isComment } = doc.entries[i]!, heading = HEADING.exec(line);
+    // Comments belong to the block they are in, so they do not split a list or a set of calculations.
+    if (isComment && context === 'text') {
+      const last = blocks.at(-1);
+      if (last?.end === i && ['paragraph', 'list', 'quote', 'calculation'].includes(last.type)) last.end++;
+      else append('comment', i);
+      continue;
+    }
     if (context === 'code' || context === 'block') {
       let end = i + 1;
       while (end < doc.lines.length && !doc.lines[end]!.startsWith(FENCE)) end++;
@@ -401,24 +499,104 @@ const single = (values: Value[]) => values[0]!;
 const constant = (value: Value): Reference => ({ cells: [value], combine: single });
 const unknown = (message: string) => new CalcError('unknown-name', message);
 
-function linesAbove(doc: ParsedDocument, { sum, average, variables }: Context, name: string, line: number): Reference | CalcError {
+const isTotalBelow = (node: Node | null | undefined) => node?.formula === TOTAL_BELOW;
+/** Lines that add up others are skipped, so subtotals do not count twice. */
+const isTotal = (doc: ParsedDocument, { variables }: Context, node: Node) =>
+  isTotalBelow(node) || node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref) && !variables.has(ref));
+
+interface Totals { lines: Map<number, number[]>; signs: Map<number, '+' | '-'> }
+const totals = new WeakMap<ParsedDocument, Totals>();
+/** The lines of every `income =`, with the sign that the line before gives them. */
+function totalsBelow(doc: ParsedDocument): Totals {
+  const known = totals.get(doc);
+  if (known) return known;
+  const found: Totals = { lines: new Map(), signs: new Map() };
+  let current: number[] | null = null, sign: '+' | '-' = '+', hasJoined = false;
+  doc.entries.forEach(({ whole, isComment }, i) => {
+    const line = doc.lines[i]!;
+    if (isTotalBelow(whole)) {
+      found.lines.set(i, current = []);
+      sign = '+';
+      hasJoined = false;
+      return;
+    }
+    if (!line.trim() || HEADING.test(line)) current = null;
+    if (!current) return;
+    if (!isComment) {
+      current.push(i);
+      found.signs.set(i, sign);
+    }
+    // Commenting out a line does not change the sign of the next one, or where the total ends.
+    const joined = whole ? whole.joined : withoutSign(withoutComment(line.replace(COMMENT, ''))).joined;
+    const isAmount = !!whole || (isComment && (/=\s*\S/.test(line) || AMOUNT.test(line)));
+    if (joined || isAmount) sign = joined ?? '+';
+    // With a + or - at the end of lines, the first line without one is the last.
+    if (joined && isAmount) hasJoined = true;
+    else if (isAmount && hasJoined) current = null;
+  });
+  totals.set(doc, found);
+  return found;
+}
+/** Whether the total above takes this line off, because the line before it ends with a -. */
+export const isSubtracted = (doc: ParsedDocument, node: Node, line: number): boolean =>
+  doc.entries[line]?.whole === node && totalsBelow(doc).signs.get(line) === '-';
+
+/** The lines that sum and avg use, or that the total of the lines below uses, from top to bottom. */
+function linesOfTotal(doc: ParsedDocument, line: number, below: boolean): number[] {
+  if (below) return totalsBelow(doc).lines.get(line) ?? [];
+  const found: number[] = [];
   let i = line - 1;
+  while (i >= 0 && !doc.lines[i]!.trim()) i--;
+  for (; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) found.push(i);
+  return found.reverse();
+}
+const PERIOD_WORDS: [string, RegExp][] = [
+  ['month', /maand|month|\b(?:januar|februar|maart|march|april|mei\b|may\b|jun[ei]\b|jul[iy]\b|august|september|o[kc]tober|november|december)/i],
+  ['quarter', /kwarta|quarter/i], ['week', /week(?!end)|wekelijks/i], ['year', /jaar|year|annual/i], ['day', /\bper da[gy]\b|dagelijks|daily/i],
+];
+/** The period a total is for, from its name or else the heading above it: "December" and "costs per month" are a month. */
+function periodOfTotal(doc: ParsedDocument, line: number): string | null {
+  const find = (text: string) => PERIOD_WORDS.find(([, words]) => words.test(text))?.[0];
+  const own = find(doc.lines[line]!.replaceAll('_', ' '));
+  if (own) return own;
+  for (let i = line - 1; i >= 0; i--) {
+    const found = HEADING.test(doc.lines[i]!) && doc.entries[i]!.context === 'text' && find(doc.lines[i]!);
+    if (found) return found;
+  }
+  return null;
+}
+const AMOUNT = /[€$£]\s?-?\d|\d\s?(?:[€$£]|(?:euros?|eur|dollars?|usd|gbp)(?!\p{L}))|^[^:]*:\s+\d/iu;
+/** Lines with an amount that a total does not count, because they could not be read as a calculation. */
+export function skippedBy(doc: ParsedDocument, context: Context, node: Node, line: number): number[] {
+  const below = isTotalBelow(node);
+  if (!node.positional || !isTotal(doc, context, node)) return [];
+  return linesOfTotal(doc, line, below).filter(i => doc.entries[i]!.context === 'text' && !doc.entries[i]!.isComment && !doc.entries[i]!.whole && !doc.lines[i]!.includes('{{') && AMOUNT.test(doc.lines[i]!));
+}
+function linesAbove(doc: ParsedDocument, context: Context, name: string, line: number): Reference | CalcError {
   if (name === 'prev') {
+    let i = line - 1;
     while (i >= 0 && !doc.entries[i]!.whole) i--;
     return i < 0 ? new CalcError('nothing-above', 'No result above this line') : { cells: [doc.entries[i]!.whole!], combine: single };
   }
-  // Lines that use sum or avg themselves are skipped, so subtotals do not count twice.
-  const isTotal = (node: Node) => node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref) && !variables.has(ref));
-  const cells: Node[] = [];
-  while (i >= 0 && !doc.lines[i]!.trim()) i--;
-  for (; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) {
-    const node = doc.entries[i]!.whole;
-    if (node && !isTotal(node)) cells.push(node);
+  const cells: Node[] = [], isTakenOff: boolean[] = [];
+  for (const i of linesOfTotal(doc, line, name === BELOW)) {
+    const { whole } = doc.entries[i]!;
+    if (whole && !isTotal(doc, context, whole)) isTakenOff[cells.push(whole) - 1] = name === BELOW && totalsBelow(doc).signs.get(i) === '-';
   }
-  return cells.length ? { cells: cells.reverse(), combine: name === 'sum' ? sum : average } : new CalcError('nothing-above', `No values above this line for ${name}`);
+  if (cells.length) {
+    return {
+      cells,
+      combine(values) {
+        const all = context.ops.alignPeriods(values, values.some(context.ops.isPerPeriod) ? periodOfTotal(doc, line) : null);
+        return (name === 'avg' ? context.average : context.sum)(all.map((v, i) => (isTakenOff[i] ? context.ops.negate(context.ops.asNumber(v)) : v)));
+      },
+    };
+  }
+  return name === BELOW ? new CalcError('syntax', 'Formula is not finished') : new CalcError('nothing-above', `No values above this line for ${name}`);
 }
 
 function resolve(doc: ParsedDocument, context: Context, name: string, scope: string | null, line: number): Reference | CalcError {
+  if (name === BELOW) return linesAbove(doc, context, name, line);
   // Plain variables are by far the most common, and need none of the work below.
   if (scope === null) {
     const variable = doc.variables.get(name);
@@ -484,10 +662,11 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
     const node = stack[stack.length - 1]!;
     if (node.state === 'new') {
       node.state = 'busy';
+      if (node.joined) node.positional = true;
       for (const name of node.formula.refs) {
         const reference = resolve(doc, context, name, node.table, node.line);
         node.references.push(reference);
-        if (LINES_ABOVE.has(name) && !doc.variables.has(name)) node.positional = true;
+        if (name === BELOW || (LINES_ABOVE.has(name) && !doc.variables.has(name))) node.positional = true;
         if (!(reference instanceof CalcError)) for (const cell of reference.cells) if (isNode(cell)) node.dependencies.push(cell);
       }
     }
@@ -500,6 +679,9 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
     }
     try {
       if (node.circular) fail('circular', 'Circular reference');
+      if (node.joined && !totalsBelow(doc).signs.has(node.line)) fail('syntax', 'Formula is not finished');
+      const word = node.formula.counted.find(name => doc.variables.has(name) || context.variables.has(name));
+      if (word) fail('syntax', `"${word}" is a variable. Write ${word} or the number, not both`);
       node.value = node.formula.run(index => {
         const reference = node.references[index]!;
         if (reference instanceof CalcError) throw reference;

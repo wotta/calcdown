@@ -14,8 +14,8 @@ export interface HtmlOptions extends ErrorOptions {
 const escape = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const tag = (name: string, content: string, attributes = '') => `<${name}${attributes}>${content}</${name}>`;
 
-function resultHtml({ result }: Formula): string {
-  return result.ok ? tag('span', escape(result.text), ' class="calcdown-result"') : tag('span', escape(`⚠ ${result.error.message}`), ' class="calcdown-error"');
+function resultHtml({ result, subtracted }: Formula): string {
+  return result.ok ? tag('span', escape((subtracted ? '-' : '') + result.text), ' class="calcdown-result"') : tag('span', escape(`⚠ ${result.error.message}`), ' class="calcdown-error"');
 }
 
 /** Bold, italic, code and links. Everything else is escaped, so a document cannot add its own HTML. */
@@ -44,21 +44,21 @@ export function html(document: CalcDocument, { errors = 'skip', page = false, ti
   const isLeftOut = (f: Formula | undefined) => !!f && !f.result.ok && skipErrors && !isMistyped(f);
   /** A line that may be a calculation itself: `10% on price` becomes `10% on price = €13.75`. */
   const lineHtml = (line: number, from: number) => {
-    const formula = wholeLine(line), text = inline(document, line, from, lines[line]!.length, skipErrors);
+    const formula = wholeLine(line), text = inline(document, line, from, document.commentStart(line) ?? lines[line]!.length, skipErrors);
     if (!formula || formula.kind !== 'line' || (formula.literal && formula.result.ok) || (isMistyped(formula) && skipErrors)) return text;
     return formula.result.ok && /:\s*$/.test(lines[line]!.slice(0, formula.start))
       ? `${inline(document, line, from, formula.start, skipErrors)}${resultHtml(formula)}`
       : `${escape(lines[line]!.slice(from, formula.end))} = ${resultHtml(formula)}`;
   };
-  const range = ({ start, end }: { start: number; end: number }) => Array.from({ length: end - start }, (_, i) => start + i);
+  const range = ({ start, end }: { start: number; end: number }) => Array.from({ length: end - start }, (_, i) => start + i).filter(line => document.commentStart(line) !== 0);
 
   function calculation(block: BlockData): string {
     const rows = range(block).flatMap(line => {
       const formula = wholeLine(line)!;
       if (isLeftOut(formula)) return [];
-      const label = formula.kind === 'definition' ? formula.name! : lines[line]!.slice(0, formula.start).trim().replace(/:$/, '');
+      const label = lines[line]!.slice(0, formula.start).trim().replace(/\s*[:=]$/, '');
       const isInput = (formula.literal && formula.result.ok) || (isMistyped(formula) && skipErrors);
-      return tag('tr', tag('th', escape(label || (isInput ? '' : formula.source)), ' scope="row"') + tag('td', isInput ? escape(formula.source) : resultHtml(formula)));
+      return tag('tr', tag('th', escape(label || (isInput ? '' : formula.source)), ' scope="row"') + tag('td', isInput ? escape((formula.subtracted ? '-' : '') + formula.source) : resultHtml(formula)));
     });
     return rows.length ? tag('table', tag('tbody', rows.join('')), ' class="calcdown-calculation"') : '';
   }
@@ -102,6 +102,7 @@ export function html(document: CalcDocument, { errors = 'skip', page = false, ti
       case 'paragraph': return tag('p', range(block).map(line => lineHtml(line, 0)).join('<br>'));
       case 'quote': return tag('blockquote', range(block).filter(line => !isLeftOut(wholeLine(line))).map(line => lineHtml(line, /^>\s?/.exec(lines[line]!)![0].length)).join('<br>'));
       case 'rule': return '<hr>';
+      case 'comment': return '';
       case 'code': return tag('pre', tag('code', escape(lines.slice(block.start + 1, lines[block.end - 1]!.startsWith('```') && block.end > block.start + 1 ? block.end - 1 : block.end).join('\n'))));
       case 'calculation': return calculation(block);
       case 'table': return table(block);

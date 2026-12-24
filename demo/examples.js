@@ -72,6 +72,25 @@ prev / 12
 time = sum
 time * 85 EUR/h
 `,
+  'Splitting a bill': `# Dinner with friends
+
+Six friends share the dinner. Two of them also share the drinks.
+
+dinner = €240
+drinks = €30
+
+each = dinner / 6 people
+with_drinks = each + drinks / 2 people
+
+| Friend   | Pays         |
+|----------|--------------|
+| Friend 1 | =with_drinks |
+| Friend 2 | =with_drinks |
+| Friend 3 | =each        |
+| Friend 4 | =each        |
+| Friend 5 | =each        |
+| Friend 6 | =each        |
+`,
   'Charts': `# Charts
 
 Turn on Charts in the bar above. They are an extension, so off by default.

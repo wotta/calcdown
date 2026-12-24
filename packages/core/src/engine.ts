@@ -1,6 +1,6 @@
 import { arithmetics } from './arithmetic.ts';
 import type { NumberMode } from './arithmetic.ts';
-import { blockOn, calculate, calculatePending, columnName, createNode, readBlockEntry, readBlocks, readDocument, updateDocument } from './document.ts';
+import { blockOn, calculate, calculatePending, columnName, createNode, isSubtracted, readBlockEntry, readBlocks, readDocument, skippedBy, updateDocument, withoutComment } from './document.ts';
 import type { Alignment, Block as InternalBlock, Context, FormulaKind, Node, ParsedDocument } from './document.ts';
 import { toCalcError } from './errors.ts';
 import type { CalcError, ErrorCode } from './errors.ts';
@@ -51,12 +51,16 @@ export interface FormulaData {
   /** Ids of the formulas this one uses directly. */
   dependsOn: number[];
   result: Result;
+  /** For a total: lines with an amount that are not counted, because they could not be read. Left out when there are none. */
+  skipped?: number[];
+  /** True when the total above takes this line off, because the line before it ends with a `-`. */
+  subtracted?: boolean;
 }
 
 export interface CellData { line: number; start: number; end: number; reference: string; text: string; formula: number | null }
 export type BlockData =
   | { type: 'heading'; level: number; start: number; end: number }
-  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
+  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation' | 'comment'; start: number; end: number }
   | { type: 'table'; start: number; end: number; name: string; named: boolean; alignments: Alignment[]; rows: CellData[][] }
   | { type: 'extension'; name: string; info: string; start: number; end: number };
 
@@ -92,9 +96,11 @@ export class Formula implements FormulaData {
   get literal() { return this.#node.formula.literal; }
   get dependsOn() { this.result; return [...new Set(this.#node.dependencies)].map(n => this.#document.idOf(n)); }
   get result(): Result { return this.#document.resultOf(this.#node); }
+  get skipped(): number[] { this.result; return this.#document.skippedBy(this.#node, this.line); }
+  get subtracted(): boolean { return this.#document.isSubtracted(this.#node, this.line); }
   toJSON(): FormulaData {
-    const { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result } = this;
-    return { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result };
+    const { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, skipped, subtracted } = this;
+    return { id, kind, name, line, start, end, outerStart, outerEnd, source, literal, dependsOn, result, ...(skipped.length && { skipped }), ...(subtracted && { subtracted }) };
   }
 }
 
@@ -158,6 +164,13 @@ export class CalcDocument {
     const nodes = this.#doc.entries[line]?.nodes ?? [];
     return (nodes.length > 1 ? [...nodes].sort((a, b) => a.start - b.start) : nodes).map(node => new Formula(node, line, this));
   }
+  /** Where the comment on a line starts: 0 when all of it is one, or null without a comment. */
+  commentStart(line: number): number | null {
+    const entry = this.#doc.entries[line], source = this.lines[line] ?? '';
+    if (entry?.isComment) return 0;
+    const end = entry?.whole ? withoutComment(source).length : source.length;
+    return end < source.length && source.slice(end).trim() ? source.indexOf('//', end) : null;
+  }
   /** The first lines of blocks that an extension draws. */
   get extensionLines(): number[] {
     if (!this.#context.blocks.size) return [];
@@ -178,6 +191,7 @@ export class CalcDocument {
     if (!block) return { ok: false, error: { code: 'argument', message: 'No extension draws this block' } };
     const entries = [];
     for (let i = line + 1; i < this.lines.length && !this.lines[i]!.startsWith('```'); i++) {
+      if (this.commentStart(i) === 0) continue;
       const { key, text } = readBlockEntry(this.lines[i]!, block.extension.textKeys), [formula] = this.formulasOnLine(i);
       if (formula && !formula.result.ok) return { ok: false, error: formula.result.error };
       if (text) entries.push({ key, text, result: formula?.result ?? null });
@@ -210,6 +224,14 @@ export class CalcDocument {
       for (const { nodes } of this.#doc.entries) for (const n of [...nodes].sort((a, b) => a.start - b.start)) this.#ids.set(n, this.#ids.size);
     }
     return this.#ids.get(node)!;
+  }
+  /** @internal */
+  skippedBy(node: Node, line: number): number[] {
+    return skippedBy(this.#doc, this.#context, node, line);
+  }
+  /** @internal */
+  isSubtracted(node: Node, line: number): boolean {
+    return isSubtracted(this.#doc, node, line);
   }
   /** @internal */
   resultOf(node: Node): Result {

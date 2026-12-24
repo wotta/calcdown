@@ -15,13 +15,18 @@ function resultOf({ result }: Formula, inTable: boolean): string {
 /** The line with results filled in, or null when the whole line is left out. */
 function renderLine(line: string, formulas: readonly Formula[], skipErrors: boolean): string | null {
   let out = '', at = 0;
+  // Without the formulas, the + or - at the end of a line goes to the amount that it belongs to.
+  const whole = formulas.find(f => (f.kind === 'line' || f.kind === 'definition') && f.result.ok);
+  if (whole && /^\s*[-+−–]\s*$/.test(line.slice(whole.outerEnd))) line = line.slice(0, whole.outerEnd);
+  const minus = whole?.subtracted ? '-' : '';
+  if (whole && minus && whole.literal) return `${line.slice(0, whole.start).trimEnd()} ${minus}${whole.source}`;
   for (const formula of formulas) {
     const { kind, start, end, outerStart, outerEnd, literal, result } = formula, failed = !result.ok;
     if (kind !== 'inline' && ((literal && !failed) || (isMistyped(formula) && skipErrors))) continue;
     if (failed && skipErrors && (kind === 'line' || kind === 'definition')) return null;
 
-    const shown = !failed || !skipErrors ? resultOf(formula, line.includes('|')) : kind === 'inline' ? '…' : '';
-    if (kind === 'definition') out += `${line.slice(at, start)} ${shown}`;
+    const shown = !failed || !skipErrors ? (formula === whole ? minus : '') + resultOf(formula, line.includes('|')) : kind === 'inline' ? '…' : '';
+    if (kind === 'definition') out += `${line.slice(at, start).trimEnd()} ${shown}`;
     else if (kind === 'line') out += !failed && /:\s*$/.test(line.slice(0, start)) ? line.slice(at, start) + shown : `${line.slice(at, end)} = ${shown}`;
     else out += line.slice(at, outerStart) + shown;
     at = kind === 'line' ? line.length : outerEnd;
@@ -31,7 +36,10 @@ function renderLine(line: string, formulas: readonly Formula[], skipErrors: bool
 
 /** The document as Markdown, with formulas replaced by their results. */
 export function markdown(document: CalcDocument, { errors = 'skip' }: MarkdownOptions = {}): string {
-  const lines = document.lines.map((line, i) => renderLine(line, document.formulasOnLine(i), errors !== 'show'));
+  const lines = document.lines.map((line, i) => {
+    const comment = document.commentStart(i);
+    return comment === 0 ? null : renderLine(comment === null ? line : line.slice(0, comment).trimEnd(), document.formulasOnLine(i), errors !== 'show');
+  });
   for (const block of document.blocks) {
     if (block.type === 'calculation') {
       const kept = [];

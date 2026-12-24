@@ -7,7 +7,11 @@
 First release.
 
 - **Core:** variables, tables, units, money, percentages, dates and lists inside Markdown text, calculated with exact numbers
+- **Core:** words for what you count, such as `€90 * 2 tickets`, and prices per night, day, week, month or year
+- **Core:** `income =` as the total of the lines below, also with `-` and with amounts per week, month, quarter or year, and a warning for lines that a total does not count
+- **Core:** numbers show two decimals, or as many as were written, and stay exact
+- **Core:** comments with `//`, for a whole line or after a calculation
 - **Core:** follows the notation of a locale, and only calculates again what changed
 - **Core:** your own functions, units, variables, rates and blocks, with charts as an included extension
 - **Core:** output as Markdown, HTML, CSV, Excel and JSON
-- **Editor:** a text field with highlighting, live results and charts
+- **Editor:** a text field with highlighting, live results and charts, and Ctrl+/ to comment out lines

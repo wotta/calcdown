@@ -21,6 +21,8 @@ export interface Editor {
   engine: Engine;
   readonly document: CalcDocument;
   readonly textarea: HTMLTextAreaElement;
+  /** Puts // before the selected lines, or takes it away. Also on Ctrl+/ and Cmd+/. */
+  toggleComment(): void;
   destroy(): void;
 }
 
@@ -30,20 +32,81 @@ const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const span = (name: string, content: string) => `<span class="calcdown-${name}">${content}</span>`;
 
 function lineHtml(document: CalcDocument, line: number): string {
-  const text = document.lines[line]!;
+  const text = document.lines[line]!, comment = document.commentStart(line);
+  if (comment === 0) return span('comment', escape(text));
   let html = '', at = 0;
   for (const { start, end, kind } of document.tokens(line)) {
     html += escape(text.slice(at, start)) + (kind === 'operator' ? escape(text.slice(start, end)) : span(kind satisfies Token['kind'], escape(text.slice(start, end))));
     at = end;
   }
-  html += escape(text.slice(at));
+  const commentAt = comment ?? text.length;
+  html += escape(text.slice(at, commentAt)) + (commentAt < text.length ? span('comment', escape(text.slice(commentAt))) : '');
   if (/^#{1,6}\s/.test(text)) html = span('heading', html);
 
-  const results = document.formulasOnLine(line).map(({ kind, literal, source, result }) => {
+  const results = document.formulasOnLine(line).map(({ kind, literal, source, result, skipped }) => {
     if (!result.ok) return span('error', escape(`⚠ ${result.error.message}`));
-    return literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text));
+    const warning = skipped.length ? span('warning', escape(`⚠ ${skipped.length > 1 ? 'Lines' : 'Line'} ${skipped.map(n => n + 1).join(', ')} not counted`)) : '';
+    return (literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text))) + warning;
   }).join('');
   return html + (results && span('results', results));
+}
+
+const PLAIN = /^[ -\u024f\u2010-\u2026\u20ac\u2190-\u2193]*$/;
+
+/** Finds out how many rows on screen a line takes, exactly as the browser wraps it, without a layout of all lines. */
+function createLineHeights(mirror: HTMLElement, textarea: HTMLTextAreaElement) {
+  const page = mirror.ownerDocument, ruler = page.createElement('div'), sample = page.createElement('span'), context = page.createElement('canvas').getContext('2d');
+  ruler.className = 'calcdown-mirror calcdown-ruler';
+  ruler.setAttribute('aria-hidden', 'true');
+  sample.textContent = 'Mm0';
+  const known = new Map<string, number>();
+  let room = 0, em = 0, hasSpacing = false;
+  const heights = {
+    sample, line: 0, paddingTop: 0, paddingBottom: 0,
+    attach(root: HTMLElement): void {
+      root.append(ruler);
+      ruler.append(sample);
+    },
+    reset(): void {
+      const style = getComputedStyle(textarea), px = (value: string) => parseFloat(value) || 0, row = page.createElement('div');
+      known.clear();
+      ruler.append(row);
+      heights.line = row.getBoundingClientRect().height;
+      row.remove();
+      heights.paddingTop = px(style.paddingTop);
+      heights.paddingBottom = px(style.paddingBottom);
+      left = px(style.paddingLeft);
+      room = textarea.clientWidth - left - px(style.paddingRight);
+      em = px(style.fontSize);
+      hasSpacing = px(style.letterSpacing) !== 0 || px(style.wordSpacing) !== 0;
+      if (context) context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    },
+    /** About where the text of a line ends. */
+    textEnd: (text: string) => left + Math.min(room, widthOf(text)),
+    rowsOf(lines: readonly string[]): number[] {
+      const rows = lines.map(line => (fits(line) ? 1 : known.get(line) ?? 0)), unknown = [...new Set(lines.filter((_, i) => !rows[i]))];
+      if (!unknown.length) return rows;
+      const made = unknown.map(line => {
+        const row = page.createElement('div');
+        row.textContent = line;
+        return row;
+      });
+      ruler.append(...made);
+      if (known.size > 50_000) known.clear();
+      made.forEach((row, i) => known.set(unknown[i]!, Math.max(1, Math.round(row.getBoundingClientRect().height / heights.line)) || 1));
+      for (const row of made) row.remove();
+      return rows.map((n, i) => n || known.get(lines[i]!)!);
+    },
+  };
+  let left = 0;
+  // Digits all get the width of a 0, as they do in the text.
+  const widthOf = (text: string) => context?.measureText(text.replace(/\d/g, '0')).width ?? Infinity;
+  /** Only true when it certainly fits on one row. Nearly all lines do, and for these no layout is needed. */
+  function fits(line: string): boolean {
+    if (hasSpacing || !PLAIN.test(line)) return false;
+    return line.length * em < room || widthOf(line) * 1.1 < room;
+  }
+  return heights;
 }
 
 /** A textarea with a second layer behind it that draws the text, highlighting and results. */
@@ -61,58 +124,98 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
   root.append(mirror, textarea, drawings);
   parent.append(root);
 
-  let current: CalcDocument | undefined, lines: readonly string[] = [], drawn = new WeakMap<Element, string>();
+  let current: CalcDocument | undefined, lines: readonly string[] = [];
+  const drawn = new WeakMap<Element, string>();
 
-  // The mirror holds plain text for every line. Only lines on screen get highlighting and results.
-  function decorate(): void {
-    const rows = mirror.children as HTMLCollectionOf<HTMLElement>, top = root.scrollTop, bottom = top + root.clientHeight, visible: number[] = [];
-    let i = 0, high = rows.length;
-    while (i < high) {
-      const middle = (i + high) >> 1, row = rows[middle]!;
-      if (row.offsetTop + row.offsetHeight < top) i = middle + 1;
-      else high = middle;
+  // Only the lines on screen and some around them exist in the mirror. So where a line is has to be known without it.
+  const height = createLineHeights(mirror, textarea);
+  height.attach(root);
+  height.reset();
+  let tops = new Float64Array(1), first = 0, last = 0;
+  const topOf = (line: number) => height.paddingTop + tops[line]! * height.line;
+  /** The last line that starts at or above this position. */
+  function lineAt(y: number): number {
+    let low = 0, high = lines.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (topOf(middle) <= y) low = middle;
+      else high = middle - 1;
     }
-    for (; i < rows.length && rows[i]!.offsetTop < bottom; i++) visible.push(i);
-    for (const line of visible) {
-      const html = lineHtml(current!, line), row = rows[line]!;
-      if (drawn.get(row) === html) continue;
-      row.innerHTML = html;
-      drawn.set(row, html);
-    }
+    return low;
+  }
+  function place(rows: number[]): void {
+    if (tops.length !== rows.length + 1) tops = new Float64Array(rows.length + 1);
+    for (let i = 0; i < rows.length; i++) tops[i + 1] = tops[i]! + rows[i]!;
+    textarea.style.height = `${topOf(rows.length) + height.paddingBottom}px`;
   }
 
+  /** Makes the lines around the screen and removes the others. Returns whether anything can have changed. */
+  function decorate(onlyMoved = false): boolean {
+    const top = root.scrollTop, size = root.clientHeight, from = lineAt(top), to = lineAt(top + size) + 1;
+    if (onlyMoved && from >= first && to <= last) return false;
+    const start = lineAt(top - size / 2), end = Math.min(lines.length, lineAt(top + size * 1.5) + 1), old = [...mirror.children];
+    const rows = Array.from({ length: end - start }, (_, i) => {
+      const line = start + i, known = line >= first && line < last ? old[line - first] : undefined, row = known ?? page.createElement('div');
+      if (known && onlyMoved) return row;
+      const html = lineHtml(current!, line);
+      if (drawn.get(row) !== html) {
+        row.innerHTML = html;
+        drawn.set(row, html);
+      }
+      return row;
+    });
+    const kept = new Set<Element>(rows);
+    for (const row of old) if (!kept.has(row)) row.remove();
+    // Lines that stay are not moved, so only new ones cost something.
+    rows.forEach((row, i) => { if (mirror.children[i] !== row) mirror.insertBefore(row, mirror.children[i] ?? null); });
+    mirror.style.paddingTop = `${topOf(start)}px`;
+    first = start;
+    last = end;
+    return true;
+  }
+
+  let rowCounts: number[] = [];
   function updateLines(next: readonly string[]): void {
     let head = 0, tail = 0;
     while (head < next.length && next[head] === lines[head]) head++;
     while (tail < Math.min(next.length, lines.length) - head && next[next.length - 1 - tail] === lines[lines.length - 1 - tail]) tail++;
-    for (let i = lines.length - tail; i-- > head;) mirror.children[i]!.remove();
-    const added = page.createDocumentFragment();
-    for (const line of next.slice(head, next.length - tail)) {
-      const row = page.createElement('div');
-      row.textContent = line;
-      added.append(row);
-    }
-    mirror.insertBefore(added, mirror.children[head] ?? null);
+    const added = height.rowsOf(next.slice(head, next.length - tail));
+    const isSame = next.length === lines.length && added.every((n, i) => n === rowCounts[head + i]);
+    if (!isSame) rowCounts = [...rowCounts.slice(0, head), ...added, ...rowCounts.slice(rowCounts.length - tail)];
     lines = next;
+    if (!isSame) place(rowCounts);
+  }
+  /** After a change in width or font. */
+  function measure(): void {
+    height.reset();
+    rowCounts = height.rowsOf(lines);
+    place(rowCounts);
   }
 
   // Charts and other drawn blocks stand beside their source, to the right of all text they would otherwise cover.
   function draw(): void {
-    const starts = current!.extensionLines, margin = drawings.offsetWidth, space = root.clientWidth, rows = mirror.children as HTMLCollectionOf<HTMLElement>;
+    const starts = current!.extensionLines;
     while (drawings.children.length > starts.length) drawings.lastChild!.remove();
+    if (!starts.length) return; // Reading sizes makes the browser do its layout right away, which is slow.
+    const margin = drawings.offsetWidth, space = root.clientWidth;
     if (!margin) return;
     const range = page.createRange(), left = mirror.getBoundingClientRect().left;
     const textEnd = (line: number, bottom: number) => {
       let end = 0;
-      for (let i = line; i < rows.length && rows[i]!.offsetTop < bottom; i++) {
-        range.selectNodeContents(rows[i]!);
+      for (let i = line; i < lines.length && topOf(i) < bottom; i++) {
+        const row = mirror.children[i - first];
+        if (i < first || !row) {
+          end = Math.max(end, height.textEnd(lines[i]!));
+          continue;
+        }
+        range.selectNodeContents(row);
         end = Math.max(end, range.getBoundingClientRect().right - left);
       }
       return end;
     };
     let free = 0;
     starts.forEach((line, i) => {
-      const top = Math.max(free, rows[line]!.offsetTop), beside = space - textEnd(line, top + 260) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
+      const top = Math.max(free, topOf(line)), beside = space - textEnd(line, top + 260) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
       const result = current!.drawExtension(line, width), html = result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
       const box = (drawings.children[i] ?? drawings.appendChild(page.createElement('div'))) as HTMLElement;
       if (drawn.get(box) !== html) {
@@ -148,17 +251,47 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     finish(FIRST_SLICE);
   }
 
+  // The sample changes size with the font, also when one has just been loaded.
+  const sizes = () => `${root.clientWidth} ${height.sample.offsetWidth} ${height.sample.offsetHeight}`;
+  let measured = '';
   const resizing = new ResizeObserver(() => {
+    if (measured !== sizes()) measure();
+    measured = sizes();
     decorate();
     draw();
   });
+  function toggleComment(): void {
+    const { value, selectionStart, selectionEnd } = textarea, from = selectionStart ? value.lastIndexOf('\n', selectionStart - 1) + 1 : 0;
+    // A selection that ends at the start of a line does not include that line.
+    const last = selectionEnd > selectionStart && value[selectionEnd - 1] === '\n' ? selectionEnd - 1 : selectionEnd;
+    const end = value.indexOf('\n', last), to = end < 0 ? value.length : end;
+    const lines = value.slice(from, to).split('\n'), used = lines.filter(line => line.trim()), isOff = used.length > 0 && used.every(line => /^\s*\/\//.test(line));
+    const changed = lines.map(line => (isOff ? line.replace(/^(\s*)\/\/ ?/, '$1') : line.trim() || lines.length === 1 ? line.replace(/^\s*/, '$&// ') : line));
+    const text = changed.join('\n'), moved = changed[0]!.length - lines[0]!.length;
+    if (text === value.slice(from, to)) return;
+    textarea.focus();
+    textarea.setSelectionRange(from, to);
+    // Unlike changing the value, this can be undone with Ctrl+Z.
+    if (!page.execCommand('insertText', false, text)) {
+      textarea.setRangeText(text, from, to);
+      update();
+    }
+    if (selectionStart === selectionEnd) textarea.setSelectionRange(Math.max(from, selectionStart + moved), Math.max(from, selectionStart + moved));
+    else textarea.setSelectionRange(from, from + text.length);
+  }
+  textarea.addEventListener('keydown', event => {
+    if (event.key !== '/' || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    event.preventDefault();
+    toggleComment();
+  });
   textarea.addEventListener('input', update);
   root.addEventListener('scroll', () => {
-    decorate();
-    if (drawings.firstChild) draw(); // Results that just appeared can need the space of a chart.
+    if (decorate(true) && drawings.firstChild) draw(); // Results that just appeared can need the space of a chart.
   });
   update();
+  measured = sizes();
   resizing.observe(root);
+  resizing.observe(height.sample);
 
   return {
     get value() { return textarea.value; },
@@ -174,6 +307,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     },
     get document() { return current!; },
     textarea,
+    toggleComment,
     destroy() {
       stop();
       resizing.disconnect();
