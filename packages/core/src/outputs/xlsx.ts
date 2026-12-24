@@ -78,7 +78,7 @@ export function xlsx(document: CalcDocument): Uint8Array {
       if (!/[.!?]$/.test(title)) titles.set(block.end, title.replace(/:$/, ''));
     }
     calculations.forEach((formula, i) => {
-      const ownLabel = formula.name ?? document.lines[formula.line]!.slice(0, formula.start).trim().replace(/:$/, '').replace(/^(?:[-*+>]|\d+[.)])(?:\s+|$)/, '');
+      const ownLabel = (formula.kind === 'inline' && formula.name) || document.lines[formula.line]!.slice(0, formula.start).trim().replace(/\s*[:=]$/, '').replace(/^(?:[-*+>]|\d+[.)])(?:\s+|$)/, '');
       const label = ownLabel || (formula.kind === 'line' && titles.get(formula.line)) || '';
       rows.push(cell(`A${i + 2}`, label) + resultCell(`B${i + 2}`, formula, null, 'Calculations') + (formula.literal ? '' : cell(`C${i + 2}`, formula.source)));
     });

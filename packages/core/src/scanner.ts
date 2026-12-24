@@ -5,8 +5,8 @@ export const PRECEDENCE = new Map(Object.entries({
   or: 1, and: 2, '=': 3, '==': 3, '!=': 3, '<>': 3, '<': 3, '<=': 3, '>': 3, '>=': 3, '&': 4, to: 5, in: 5, '+': 6, '-': 6, '*': 7, '/': 7, of: 7, '^': 9,
 }));
 // Operators only after a value, so they stay available as variable names.
-export const SOFT_PRECEDENCE = new Map([['as', 5], ['plus', 6], ['minus', 6], ['on', 7], ['off', 7], ['van', 7], ['per', 7], ['times', 7], ['x', 7]]);
-export const OPERATOR_ALIASES = new Map([['plus', '+'], ['minus', '-'], ['van', 'of'], ['per', '/'], ['times', '*'], ['x', '*'], ['×', '*'], ['÷', '/'], ['−', '-']]);
+export const SOFT_PRECEDENCE = new Map([['as', 5], ['plus', 6], ['minus', 6], ['on', 7], ['off', 7], ['van', 7], ['per', 7], ['times', 7], ['x', 7], ['at', 7], ['à', 7], ['@', 7]]);
+export const OPERATOR_ALIASES = new Map([['plus', '+'], ['minus', '-'], ['van', 'of'], ['per', '/'], ['times', '*'], ['x', '*'], ['at', '*'], ['à', '*'], ['@', '*'], ['×', '*'], ['÷', '/'], ['−', '-']]);
 export const SCALES = new Map([['k', 1e3], ['M', 1e6], ['million', 1e6], ['billion', 1e9]]);
 export const RESERVED = new Set(['or', 'and', 'to', 'in', 'of', 'not', 'true', 'false', 'today']);
 /** Names that refer to the lines above. */
@@ -28,5 +28,5 @@ export function classify(tokens: RawToken[], index: number, isVariable: (name: s
   if (LINES_ABOVE.has(text)) return 'function';
   if ((SOFT_PRECEDENCE.has(text) && followsValue) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
   // A word after a number is a unit, or what is counted: 2 nights.
-  return isUnit(text) || SCALES.has(text) || before?.kind === 'number' ? 'number' : 'name';
+  return isUnit(text) || SCALES.has(text) || before?.kind === 'number' || before?.text === '%' ? 'number' : 'name';
 }

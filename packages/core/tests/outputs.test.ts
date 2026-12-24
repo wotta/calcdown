@@ -93,6 +93,10 @@ describe('Excel', () => {
       ['B2/B3*60', 'B2/B3*37.28227153424004', '20/80', '20/80', '20/80']);
     assert.deepEqual(formulas('€40/week * 1 year\n2 nights * €90/night\n1 year to days'), ['40*1*52.142857142857146', '2*90', '1*365']);
   });
+  it('keeps the total of the lines below, and words after amounts', () => {
+    assert.deepEqual(formulas('income =\njob = 1100 +\nside job = 300\n\nincome * 12'), ['SUM(B3:B4)', 'B2*12']);
+    assert.deepEqual(formulas('a = €500 + 21% vat\na - €5 coupon\n3 beds at €95\n850 km / 95 km/h'), ['500*(1+21%)', 'B2-5', '3*95', '850/95']);
+  });
   it('reads on and off like the document does', () => {
     assert.deepEqual(formulas('on = 200\noff = 10% off on\n10% on off\non * off'), ['B2*(1-10%)', 'B3*(1+10%)', 'B2*B3']);
   });

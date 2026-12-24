@@ -56,7 +56,7 @@ export function html(document: CalcDocument, { errors = 'skip', page = false, ti
     const rows = range(block).flatMap(line => {
       const formula = wholeLine(line)!;
       if (isLeftOut(formula)) return [];
-      const label = formula.kind === 'definition' ? formula.name! : lines[line]!.slice(0, formula.start).trim().replace(/:$/, '');
+      const label = lines[line]!.slice(0, formula.start).trim().replace(/\s*[:=]$/, '');
       const isInput = (formula.literal && formula.result.ok) || (isMistyped(formula) && skipErrors);
       return tag('tr', tag('th', escape(label || (isInput ? '' : formula.source)), ' scope="row"') + tag('td', isInput ? escape(formula.source) : resultHtml(formula)));
     });

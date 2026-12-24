@@ -58,6 +58,9 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   /** Money or a number without a unit, so it can be multiplied by a number of anything. */
   const isCountable = (v: Value) => v.t === 'empty' || (v.t === 'number' && Object.keys(v.dimensions).every(k => currencies.has(k) && hasOnly(v, k)));
 
+  /** What a number of things can be multiplied by: also hours, or money per day. In 90 km * 2 hrs the word is probably a mistyped unit. */
+  const acceptsCount = (v: Value) => v.t === 'empty' || (v.t === 'number' && Object.keys(v.dimensions).every(k => currencies.has(k) || PERIODS.has(unit(v.units[k]!).name) || (k === 'time' && v.dimensions[k]! > 0)));
+
   function unitText(q: NumberValue, plural: boolean, skip?: string): string {
     const part = (sign: number) => Object.keys(q.dimensions).filter(k => k !== skip && q.dimensions[k]! * sign > 0).map(k => {
       const { name, plural: many } = unit(q.units[k]!), power = Math.abs(q.dimensions[k]!);
@@ -287,9 +290,10 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   }
 
   return {
-    math, locale, number, count, percentage, inUnit, isPlain, isCountable, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
+    math, locale, number, count, percentage, inUnit, isPlain, isCountable, acceptsCount, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
     add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round,
     fromData, defineUnit, setRates,
+    isCurrency: (dimension: string) => currencies.has(dimension),
     unitInfo: (name: string) => units.get(name),
     unitValue: (name: string) => (units.has(name) ? inUnit(math.fromNumber(1), name) : undefined),
   };

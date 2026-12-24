@@ -15,6 +15,7 @@ define('volume', 'ml=.001 L,l,liter,liters=1');
 define('time', 'ms=.001 s,sec,second,seconds,seconde,seconden=1 min,minute,minutes,minuut,minuten=60 h,hour,hours,uur,uren=3600 day,days,dag,dagen=86400 night,nights,nacht,nachten=86400 week,weeks,weken=604800');
 // Months have their own dimension, because a date plus a month follows the calendar.
 define('month', 'month,months,maand,maanden=1 year,years,jaar,jaren=12');
+define('energy', 'Wh=.001 kWh=1 MWh=1000');
 define('data', 'B=1 KB=1000 MB=1000000 GB=1000000000 TB=1000000000000');
 
 /** Prices are often per one of these, so €90 * 2 nights is an amount of money too. */

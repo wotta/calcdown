@@ -39,9 +39,10 @@ function lineHtml(document: CalcDocument, line: number): string {
   html += escape(text.slice(at));
   if (/^#{1,6}\s/.test(text)) html = span('heading', html);
 
-  const results = document.formulasOnLine(line).map(({ kind, literal, source, result }) => {
+  const results = document.formulasOnLine(line).map(({ kind, literal, source, result, skipped }) => {
     if (!result.ok) return span('error', escape(`⚠ ${result.error.message}`));
-    return literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text));
+    const warning = skipped.length ? span('warning', escape(`⚠ ${skipped.length > 1 ? 'Lines' : 'Line'} ${skipped.map(n => n + 1).join(', ')} not counted`)) : '';
+    return (literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text))) + warning;
   }).join('');
   return html + (results && span('results', results));
 }

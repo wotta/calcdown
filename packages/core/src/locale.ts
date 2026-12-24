@@ -26,7 +26,9 @@ export function createLocale(name = detectLocale()) {
   const numberPattern = decimalComma
     ? `\\d{1,3}(?:\\.\\d{3})+(?![.\\d])(?:,\\d+)?${EXPONENT}|\\d+(?:,\\d+)?${EXPONENT}`
     : `\\d+(?:\\.\\d+)?${EXPONENT}|\\.\\d+`;
-  const token = new RegExp(`(\\s+)|(${datePattern})|(${numberPattern})|("[^"]*")|([\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−])|([^])`, 'gu');
+  // €189,- is a common way to write a whole amount.
+  const wholeAmount = '(?:[,.][-–](?![\\d(\\p{L}]|\\s+[\\d(]))?';
+  const token = new RegExp(`(\\s+)|(${datePattern})|((?:${numberPattern})${wholeAmount})|("[^"]*")|([\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−@])|([^])`, 'gu');
   const isDate = new RegExp(`^(?:${datePattern})$`);
 
   const formats = new Map<string, Intl.NumberFormat>();
@@ -56,7 +58,10 @@ export function createLocale(name = detectLocale()) {
     /** Removes the commas from 1,200. Between brackets a comma can also separate arguments, so there it stays. */
     ungroup: (source: string) => (decimalComma || /[(["]/.test(source) ? source : source.replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')),
     /** "1.200,50" becomes "1200.50". */
-    toDecimal: (digits: string) => (decimalComma ? digits.replaceAll('.', '').replace(',', '.') : digits),
+    toDecimal(source: string): string {
+      const digits = source.replace(/[,.][-–]$/, '');
+      return decimalComma ? digits.replaceAll('.', '').replace(',', '.') : digits;
+    },
     isDate: (source: string) => isDate.test(source),
     toIsoDate(source: string): string {
       if (/^\d{4}-/.test(source)) return source;

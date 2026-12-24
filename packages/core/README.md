@@ -32,7 +32,10 @@ document.render(markdown); // ... You pay €45.38.
 | `price * 3` or `Total: price * 3` | A line that is a formula is calculated. |
 | `We need {{ qty = 3 }} for {{ qty * price }}` | Formulas and variables inside a sentence. |
 | `€90 * 2 tickets`, `sum / 4 people` | A word after a number can say what you count. |
+| `€500 + 21% vat`, `3 nights at €95`, `€25 p/m` | A word after an amount, a price with `at`, and per month. |
 | `sum`, `avg`, `prev` | The block of lines above, or the last result. |
+| `income =` | The total of the lines below it. |
+| `side job = €300` | A name can have spaces. In formulas it is `side_job`. |
 | `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
 | `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
 | `€118.50/night * 2 nights`, `€40/month * 1 year` | Prices per night, day, week, month or year. `€118.50 * 2 nights` gives the same. |
@@ -56,6 +59,18 @@ first = costs.D2
 **Functions:** `SUM AVG MEDIAN MIN MAX COUNT COUNTIF SUMIF ROUND FLOOR CEIL ABS SQRT MOD CHANGE IF LEN UPPER LOWER JOIN SORT UNIQUE ITEM TODAY YEAR MONTH DAY WEEKDAY WORKDAYS`
 
 Words for what you count work when you multiply or divide money or plain numbers. Next to a real unit they are an error, because `90 km * 2 hrs` is probably a mistake. A line that is clearly a calculation but can't be read shows an error too, instead of being left out of a total.
+
+Lines of a total can end with a `+`. The first line without one is then the last:
+
+```
+income =
+job = €2,000 +
+side job = €300
+
+income * 12
+```
+
+When a line has an amount that `sum`, `avg` or a total could not read, such as `Bread €2.49` without a colon, the editor shows that it is not counted. Use `skipped` of a formula to show this yourself.
 
 ## Engine options
 

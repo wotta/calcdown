@@ -627,6 +627,96 @@
         "formula": "1 month + 2 weeks",
         "error": "unit-mismatch",
         "message": "Can't combine month and week"
+      },
+      {
+        "formula": "850 km / 95 km/h to min",
+        "result": "536.842105 min"
+      },
+      {
+        "formula": "5 GB / 10 MB/s",
+        "result": "500 s"
+      },
+      {
+        "formula": "€600 / €50/week",
+        "result": "12 weeks"
+      },
+      {
+        "formula": "100 km / 2 h",
+        "result": "50 km/h"
+      },
+      {
+        "formula": "€100 / 4 / 5",
+        "result": "€5.00"
+      },
+      {
+        "formula": "€5,- * 2",
+        "result": "€10.00"
+      },
+      {
+        "formula": "SUM(5,-3)",
+        "result": "2"
+      },
+      {
+        "formula": "25 m² + 5 m2",
+        "result": "30 m²"
+      },
+      {
+        "formula": "€1.45/m3 * 100 m³",
+        "result": "€145.00"
+      },
+      {
+        "formula": "100 kWh * €0.32/kWh",
+        "result": "€32.00"
+      },
+      {
+        "formula": "€25 p/m * 1 year",
+        "result": "€300.00"
+      },
+      {
+        "formula": "3 nights at €95",
+        "result": "€285.00"
+      },
+      {
+        "formula": "2 @ €5",
+        "result": "€10.00"
+      },
+      {
+        "formula": "1.5 kg at €3/kg",
+        "result": "€4.50"
+      },
+      {
+        "formula": "3 nights * 2 people * €2.50",
+        "result": "€15.00"
+      },
+      {
+        "formula": "8 h * 3 people",
+        "result": "24 h"
+      },
+      {
+        "formula": "€40/day * 2 people * 3 days",
+        "result": "€240.00"
+      },
+      {
+        "formula": "€100 - 10% discount",
+        "result": "€90.00"
+      },
+      {
+        "formula": "€10 deposit + €5 tip",
+        "result": "€15.00"
+      },
+      {
+        "formula": "1000 steps/day * 7 days",
+        "result": "7,000"
+      },
+      {
+        "formula": "850 km at 95 km/h",
+        "error": "type",
+        "message": "Put a price after \"at\""
+      },
+      {
+        "formula": "€5 coupon",
+        "error": "syntax",
+        "message": "Unexpected \"coupon\""
       }
     ],
     "documents": [
@@ -1235,6 +1325,206 @@
             "true"
           ]
         }
+      },
+      {
+        "name": "budget with two totals and nothing in between",
+        "source": "income =\njob = €2,000 +\nside job = €300\ncosts =\nrent = €900 +\nfood = €400\nleft = income - costs",
+        "shows": {
+          "0": [
+            "€2,300.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€1,300.00"
+          ],
+          "4": [],
+          "5": [],
+          "6": [
+            "€1,000.00"
+          ]
+        }
+      },
+      {
+        "name": "total of lines without a plus",
+        "source": "costs =\nRent: €900\nFood: €400\nBread €2.49\nGym: €25",
+        "shows": {
+          "0": [
+            "€1,325.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": []
+        },
+        "skipped": {
+          "0": [
+            3
+          ]
+        }
+      },
+      {
+        "name": "a plus or a name without lines below is unfinished",
+        "source": "x =\n\ny = 5 +\nz = 3",
+        "shows": {
+          "0": [
+            "! syntax"
+          ],
+          "1": [],
+          "2": [
+            "! syntax"
+          ],
+          "3": []
+        }
+      },
+      {
+        "name": "quote",
+        "source": "rate = €85/hour\n\nDesign: 12 hours\nDevelopment: 40 hours\nTesting: 8 hours\nTotal hours: sum\n\nsubtotal = 60 hours * rate\ndiscount = 10% of subtotal\nexcl = subtotal - discount\nVAT: 21% of excl\nTotal: excl + 21% VAT",
+        "shows": {
+          "0": [
+            "€85.00/h"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "60 h"
+          ],
+          "6": [],
+          "7": [
+            "€5,100.00"
+          ],
+          "8": [
+            "€510.00"
+          ],
+          "9": [
+            "€4,590.00"
+          ],
+          "10": [
+            "€963.90"
+          ],
+          "11": [
+            "€5,553.90"
+          ]
+        }
+      },
+      {
+        "name": "time sheet with times that are not counted",
+        "source": "Monday: 8h\nTuesday: 7.5 hours\nWednesday: 7h30\nThursday: 6 h 45 min\nFriday: 09:00 - 17:30\ntotal = sum\ntotal * €35/hour",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "22.25 h"
+          ],
+          "6": [
+            "€778.75"
+          ]
+        },
+        "skipped": {
+          "5": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "name": "shopping list",
+        "source": "- Milk: 2 x €1.29\n- Bread €2.49\n- 6 eggs: €3.20\n- Cheese: 400 g * €12.50/kg\n- Apples: 1.5 kg at €3/kg\n- Beer: €15 - 20%\n- Chocolate: 3 for €5\nsum\nsum - €5 coupon",
+        "shows": {
+          "0": [
+            "€2.58"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€5.00"
+          ],
+          "4": [
+            "€4.50"
+          ],
+          "5": [
+            "€12.00"
+          ],
+          "6": [],
+          "7": [
+            "€27.28"
+          ],
+          "8": [
+            "€22.28"
+          ]
+        },
+        "skipped": {
+          "7": [
+            1,
+            6
+          ],
+          "8": [
+            1,
+            6
+          ]
+        }
+      },
+      {
+        "name": "road trip",
+        "source": "distance = 850 km\nfuel price = €2/L\n\nFuel: distance * 6 L/100 km * fuel_price\nHotel: 3 nights at €95\nFood: 4 days * €40/day\nTourist tax: 3 nights * 2 people * €2.50\ntotal = sum\nper person = total / 2",
+        "shows": {
+          "0": [],
+          "1": [
+            "€2.00/L"
+          ],
+          "2": [],
+          "3": [
+            "€102.00"
+          ],
+          "4": [
+            "€285.00"
+          ],
+          "5": [
+            "€160.00"
+          ],
+          "6": [
+            "€15.00"
+          ],
+          "7": [
+            "€562.00"
+          ],
+          "8": [
+            "€281.00"
+          ]
+        }
+      },
+      {
+        "name": "text with an = or at is left alone",
+        "source": "the answer = yes\nnote that a = b\nset the width = big\nMeeting at 3\n5 people at home\n€5 at home\n2 people at 10\nMovie: 18+\n€10 for 2 - great",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": []
+        }
+      },
+      {
+        "name": "a description that is also a variable",
+        "source": "vat = 21%\n€100 + 21% vat\ncoupon = €50 - €5 coupon",
+        "shows": {
+          "0": [],
+          "1": [
+            "€121.00"
+          ],
+          "2": [
+            "€45.00"
+          ]
+        }
       }
     ],
     "locale": "en-US"
@@ -1331,6 +1621,22 @@
       {
         "formula": "€118,50/nacht * 2 nachten",
         "result": "€ 237,00"
+      },
+      {
+        "formula": "€189,- + €10",
+        "result": "€ 199,00"
+      },
+      {
+        "formula": "3 zakken à €12,95",
+        "result": "€ 38,85"
+      },
+      {
+        "formula": "€500 + 21% btw",
+        "result": "€ 605,00"
+      },
+      {
+        "formula": "10 m2 * €34,95/m²",
+        "result": "€ 349,50"
       }
     ],
     "documents": [
@@ -1376,6 +1682,74 @@
           ],
           "2": [
             "! syntax"
+          ]
+        }
+      },
+      {
+        "name": "month with a total of the lines below",
+        "source": "# Kosten deze maand\n\ninkomen = \nwerk = 2000 +\nbijbaan = 250 + \nbonus bijbaan = 50 + \nhuur kamer = 400 + \nbonus werk = 300\n\ninkomen / 12\nbonus_bijbaan * 2",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "3.000"
+          ],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": [],
+          "9": [
+            "250"
+          ],
+          "10": [
+            "100"
+          ]
+        }
+      },
+      {
+        "name": "bathroom",
+        "source": "oppervlakte = 2,4 m * 3,1 m\nmet reserve = oppervlakte + 10%\n\nTegels: met_reserve * €34,95/m2\nLoodgieter: 16 uur * €55/uur\nKraan: €189,-\nVoegen: 3 zakken à €12,95\nsum",
+        "shows": {
+          "0": [
+            "7,44 m²"
+          ],
+          "1": [
+            "8,184 m²"
+          ],
+          "2": [],
+          "3": [
+            "€ 286,03"
+          ],
+          "4": [
+            "€ 880,00"
+          ],
+          "5": [],
+          "6": [
+            "€ 38,85"
+          ],
+          "7": [
+            "€ 1.393,88"
+          ]
+        }
+      },
+      {
+        "name": "household",
+        "source": "Huur: €1.150\nZwemles: 4 lessen * €12,50\nBoodschappen: €100/week * 1 maand\nSport: €25 p/m * 1 maand\nsum",
+        "shows": {
+          "0": [],
+          "1": [
+            "€ 50,00"
+          ],
+          "2": [
+            "€ 434,52"
+          ],
+          "3": [
+            "€ 25,00"
+          ],
+          "4": [
+            "€ 1.659,52"
           ]
         }
       }

@@ -130,7 +130,9 @@ export function createTranslator(document: CalcDocument, { positions, variables,
   const { formulas, lines } = document;
   const wholeLines = new Map(formulas.filter(f => f.kind === 'definition' || f.kind === 'line').map(f => [f.line, f]));
   const tokensOf = (formula: Formula) => document.tokens(formula.line).filter(t => t.start >= formula.start && t.end <= formula.end);
-  const isTotal = (formula: Formula) => tokensOf(formula).some(t => t.kind === 'function' && /^(sum|avg)$/.test(lines[formula.line]!.slice(t.start, t.end)) && !/^\s*\(/.test(lines[formula.line]!.slice(t.end)));
+  /** `income =` has no formula of its own, as it is the total of the lines below. */
+  const isTotalBelow = (formula: Formula) => formula.kind === 'definition' && !formula.source;
+  const isTotal = (formula: Formula) => isTotalBelow(formula) || tokensOf(formula).some(t => t.kind === 'function' && /^(sum|avg)$/.test(lines[formula.line]!.slice(t.start, t.end)) && !/^\s*\(/.test(lines[formula.line]!.slice(t.end)));
 
   function linesAbove(name: string, line: number): Formula[] {
     let i = line - 1;
@@ -203,8 +205,8 @@ export function createTranslator(document: CalcDocument, { positions, variables,
     }
 
     /** `sum`, `avg` or `prev`. */
-    function above(name: string): Part {
-      const used = linesAbove(name, formula.line), cells = used.map(cellOf);
+    function above(name: string, used = linesAbove(name, formula.line)): Part {
+      const cells = used.map(cellOf);
       if (!cells.length) return unsupported();
       if (name === 'prev') return cells[0]!;
       const converted = sameKind(cells), parts: string[] = [];
@@ -266,6 +268,12 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       return result?.ok && result.value.type === 'number' ? single(result.value.value, Number(result.value.value)) : unsupported();
     }
 
+    /** What is counted, such as `nights` in `2 nights`, has no meaning in Excel. */
+    function skipWord(): void {
+      const word = tokens[p]?.kind === 'number' && /^\p{L}/u.test(tokens[p]!.text) ? tokens[p]!.text : null;
+      if (word) document.evaluate(`1 ${word}`).ok ? unsupported() : p++;
+    }
+
     function primary(): Operand {
       const token = tokens[p] ?? unsupported();
       if (accept('(')) {
@@ -280,14 +288,18 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       }
       if (token.kind !== 'number') return unsupported();
       const unit = unitAt(p);
-      if (unit && CURRENCY_SYMBOLS.has(token.text)) return p += 2, { ...numberAt(p - 1), units: unitOf(unit) };
+      if (unit && CURRENCY_SYMBOLS.has(token.text)) {
+        p += 2;
+        const amount = { ...numberAt(p - 1), units: unitOf(unit) };
+        skipWord();
+        return amount;
+      }
       if (unit) return p++, { ...single('1', 1, unitOf(unit)), unitOnly: true };
       const number = numberAt(p++), after = unitAt(p);
       if (after) return p++, { ...number, units: unitOf(after) };
-      // What is counted, such as `nights` in `2 nights`, has no meaning in Excel.
-      const word = tokens[p]?.kind === 'number' && /^\p{L}/u.test(tokens[p]!.text) ? tokens[p]!.text : null;
-      if (word) return document.evaluate(`1 ${word}`).ok ? unsupported() : (p++, number);
-      return accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
+      const amount = accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
+      skipWord();
+      return amount;
     }
 
     /** What comes after `to`: a unit such as km/h, or %. */
@@ -327,13 +339,19 @@ export function createTranslator(document: CalcDocument, { positions, variables,
           continue;
         }
         let b = numeric(expression(rank));
-        while (operator === '*' && isOperator('/') && PERIODS.has(UNIT_DEFINITIONS.get(unitAt(p + 1) ?? '')?.name ?? '')) b = multiply(b, numeric((p++, primary())), '/');
+        const isRate = () => {
+          const unit = isOperator('/') ? unitAt(p + 1) : null, before = tokens[p - 1], sign = tokens[p], after = tokens[p + 1];
+          if (!unit) return false;
+          return operator === '*' ? PERIODS.has(UNIT_DEFINITIONS.get(unit)!.name) : operator === '/' && before!.kind === 'number' && Object.keys(b.units).length > 0 && ((before!.end === sign!.start && sign!.end === after!.start) || sign!.end - sign!.start > 1);
+        };
+        while (isRate()) b = multiply(b, numeric((p++, primary())), '/');
         if (operator === '+' || operator === '-') left = add(a, b, operator);
         else if (operator === 'on' || operator === 'off') left = a.percent ? add(b.percent ? unsupported() : b, a, operator === 'on' ? '+' : '-') : unsupported();
         else left = multiply(a, b, operator === '/' ? '/' : '*');
       }
     }
 
+    if (isTotalBelow(formula)) return above('sum', formula.dependsOn.map(id => formulas[id]!));
     const result = numeric(expression(0));
     return p === tokens.length ? result : unsupported();
   }

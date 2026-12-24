@@ -15,13 +15,16 @@ function resultOf({ result }: Formula, inTable: boolean): string {
 /** The line with results filled in, or null when the whole line is left out. */
 function renderLine(line: string, formulas: readonly Formula[], skipErrors: boolean): string | null {
   let out = '', at = 0;
+  // The + that joins a line to the next one of a total has no use without the formulas.
+  const whole = formulas.find(f => (f.kind === 'line' || f.kind === 'definition') && f.result.ok);
+  if (whole && /^\s*\+\s*$/.test(line.slice(whole.outerEnd))) line = line.slice(0, whole.outerEnd);
   for (const formula of formulas) {
     const { kind, start, end, outerStart, outerEnd, literal, result } = formula, failed = !result.ok;
     if (kind !== 'inline' && ((literal && !failed) || (isMistyped(formula) && skipErrors))) continue;
     if (failed && skipErrors && (kind === 'line' || kind === 'definition')) return null;
 
     const shown = !failed || !skipErrors ? resultOf(formula, line.includes('|')) : kind === 'inline' ? '…' : '';
-    if (kind === 'definition') out += `${line.slice(at, start)} ${shown}`;
+    if (kind === 'definition') out += `${line.slice(at, start).trimEnd()} ${shown}`;
     else if (kind === 'line') out += !failed && /:\s*$/.test(line.slice(0, start)) ? line.slice(at, start) + shown : `${line.slice(at, end)} = ${shown}`;
     else out += line.slice(at, outerStart) + shown;
     at = kind === 'line' ? line.length : outerEnd;

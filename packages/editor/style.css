@@ -55,6 +55,7 @@
 .calcdown-results > span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-weight: 700; }
 .calcdown-result { background: var(--calcdown-result); }
 .calcdown-error { color: var(--calcdown-accent); background: var(--calcdown-background); }
+.calcdown-warning { background: var(--calcdown-number); }
 
 /* The width is that of the space that is always empty next to the text, see the padding above. */
 .calcdown-drawings { position: absolute; top: 0; left: 0; width: calc(17em - 32px); }
