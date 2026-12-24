@@ -55,6 +55,8 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     return math.toExact(v);
   }
   const currencyOf = (q: NumberValue) => Object.keys(q.dimensions).find(k => q.dimensions[k] === 1 && currencies.has(k));
+  /** Money or a number without a unit, so it can be multiplied by a number of anything. */
+  const isCountable = (v: Value) => v.t === 'empty' || (v.t === 'number' && Object.keys(v.dimensions).every(k => currencies.has(k) && hasOnly(v, k)));
 
   function unitText(q: NumberValue, plural: boolean, skip?: string): string {
     const part = (sign: number) => Object.keys(q.dimensions).filter(k => k !== skip && q.dimensions[k]! * sign > 0).map(k => {
@@ -262,7 +264,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   }
 
   return {
-    math, locale, number, count, percentage, inUnit, isPlain, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
+    math, locale, number, count, percentage, inUnit, isPlain, isCountable, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
     add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round,
     fromData, defineUnit, setRates,
     unitInfo: (name: string) => units.get(name),

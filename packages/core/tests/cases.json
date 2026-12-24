@@ -472,6 +472,60 @@
       {
         "formula": "€-12 + €2",
         "result": "-€10.00"
+      },
+      {
+        "formula": "€90 * 2 nights",
+        "result": "€180.00"
+      },
+      {
+        "formula": "4 people * €40",
+        "result": "€160.00"
+      },
+      {
+        "formula": "€100 * 2 nights / 4 people + €5",
+        "result": "€55.00"
+      },
+      {
+        "formula": "20% of 50 people",
+        "result": "10"
+      },
+      {
+        "formula": "€40 * 2k people",
+        "result": "€80,000.00"
+      },
+      {
+        "formula": "ROUND(€100 / 3 people, 0)",
+        "result": "€33.00"
+      },
+      {
+        "formula": "90 km * 2 hrs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"hrs\""
+      },
+      {
+        "formula": "85 EUR/h * 3 hrs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"hrs\""
+      },
+      {
+        "formula": "€5 + 3 frogs",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"frogs\""
+      },
+      {
+        "formula": "2 nights",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"nights\""
+      },
+      {
+        "formula": "€5 * 2 nights ^ 2",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"nights\""
+      },
+      {
+        "formula": "€5 * -2 nights",
+        "error": "unknown-unit",
+        "message": "Unknown unit \"nights\""
       }
     ],
     "documents": [
@@ -859,6 +913,9 @@
           ],
           "4": [
             "! unknown-function"
+          ],
+          "5": [
+            "! unknown-unit"
           ]
         }
       },
@@ -885,6 +942,84 @@
           "2": [
             "€5.00"
           ]
+        }
+      },
+      {
+        "name": "trip with words for what is counted",
+        "source": "Hotel: 118.50 euro * 2 nights\nTrain: 34.20 euro * 4\nDinner: 160 euro\nsum\nsum / 4 people",
+        "shows": {
+          "0": [
+            "€237.00"
+          ],
+          "1": [
+            "€136.80"
+          ],
+          "2": [],
+          "3": [
+            "€533.80"
+          ],
+          "4": [
+            "€133.45"
+          ]
+        }
+      },
+      {
+        "name": "a calculation that can't be read is not skipped in silence",
+        "source": "Hotel: €118.50 * 2 hotel nights\nHotel: €118.50/night * 2 nights\n90 km * 2 hrs\n€5 * -2 nights\n€5 * 3)\nsum",
+        "shows": {
+          "0": [
+            "! syntax"
+          ],
+          "1": [
+            "! unknown-name"
+          ],
+          "2": [
+            "! unknown-unit"
+          ],
+          "3": [
+            "! unknown-unit"
+          ],
+          "4": [
+            "! syntax"
+          ],
+          "5": [
+            "! dependency"
+          ]
+        }
+      },
+      {
+        "name": "counted word that is also a variable",
+        "source": "nights = 2\n€90 * 2 nights\n€90 * nights",
+        "shows": {
+          "0": [],
+          "1": [
+            "! syntax"
+          ],
+          "2": [
+            "€180.00"
+          ]
+        }
+      },
+      {
+        "name": "text with numbers, words and operators is left alone",
+        "source": "24/7 support\n1/2 cup of sugar\n1 + 1 free\n10/12 done\n5 of 10 people\n2 x 500 g flour\n2 x 3 eggs\n10 km + 5 km run\n3 days + 2 nights\n2 nights\n€3 / 2 large beers\n20% of 50 people like it\n€5 - 2 cups\n3 * 4 eggs and ham\n€12/month subscription\n5 stars / 5",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": [],
+          "9": [],
+          "10": [],
+          "11": [],
+          "12": [],
+          "13": [],
+          "14": [],
+          "15": []
         }
       }
     ],
@@ -1008,6 +1143,21 @@
         "shows": {
           "0": [
             "€ 5,00"
+          ]
+        }
+      },
+      {
+        "name": "counted words and a decimal point",
+        "source": "Hotel: €118,50 * 2 nachten\nTrein: €34,20 x 4 personen\nTaxi: 18.50 euro * 2 ritten",
+        "shows": {
+          "0": [
+            "€ 237,00"
+          ],
+          "1": [
+            "€ 136,80"
+          ],
+          "2": [
+            "! syntax"
           ]
         }
       }

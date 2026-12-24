@@ -39,7 +39,7 @@ const random = (n: number) => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) % n;
 };
-const PIECES = ['1', '7', ' ', '\n', '|', '=', 'a', 'b', 'sum', ' + 1', '{{ ', ' }}', '#', '€', ',', '.5', 'x = 2', '```', '[t]', 'loop', '(', ')', 'today', ''];
+const PIECES = ['1', '7', ' ', '\n', '|', '=', 'a', 'b', 'sum', ' + 1', '{{ ', ' }}', '#', '€', ',', '.5', 'x = 2', '```', '[t]', 'loop', '(', ')', 'today', ' * 2 nights', 'nights = 3', ''];
 
 it('gives the same document as reading it from scratch, for random edits', () => {
   for (let round = 0; round < 40; round++) {

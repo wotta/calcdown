@@ -88,6 +88,11 @@ describe('Excel', () => {
     assert.deepEqual(formulas('- 2 h 30 min\n- 45 min\n- 1 h\n\ntime = sum\ntime * 85 EUR/h\ntime in min\ntime + 15 min\nd = 90 km\nd / time\n30 min * 85 EUR/h'),
       ['SUM(B2,B3/60,B4)', 'B5*85', 'B5*60', 'B5+15/60', 'B9/B5', '30*85/60']);
   });
+  it('leaves out words for what is counted', () => {
+    assert.deepEqual(formulas('€90 * 2 nights\nprev / 4 people'), ['90*2', 'B2/4']);
+    const custom = createEngine({ locale: 'en-US', units: { 'box, boxes': null } });
+    assert.ok(!content('a = 6 boxes\na / 2 boxes', custom).includes('<f>'), 'own units are not words');
+  });
   it('writes what Excel would calculate differently as values', () => {
     assert.deepEqual(formulas('a = 3\na ^ 2\na > 2\nd = 2027-04-16\nd + 3 days\nROUND(a / 2, 0)\nx = "a" & "b"\nIF(a > 2, 1, 2)\nrate = 85 EUR/h'), []);
   });

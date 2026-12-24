@@ -2,7 +2,8 @@ import { CalcError, fail, toCalcError } from './errors.ts';
 import type { Settings } from './extensions.ts';
 import type { Operations } from './operations.ts';
 import type { ParsedFormula, Parser } from './parser.ts';
-import { LINES_ABOVE, RESERVED } from './scanner.ts';
+import { LINES_ABOVE, OPERATOR_ALIASES, RESERVED, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
+import { CURRENCY_SYMBOLS } from './units.ts';
 import { EMPTY, list, text } from './values.ts';
 import type { DateValue, Value } from './values.ts';
 
@@ -85,6 +86,9 @@ const HEADING = /^(#{1,6})\s/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const WHOLE_LINE = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/;
+const FIRST_NAME = new RegExp(`^${NAME}`, 'u');
+/** The signs and words that `isCalculation` looks for. */
+const CALCULATION_SIGN = /[*×÷/+%]|(?<!\p{L})(?:x|times|per|plus)(?!\p{L})/u;
 const FENCE = '```';
 const BLOCK_ENTRY = /^(\s*([^:"([\]]+?)\s*:\s+)?(.*?)\s*$/;
 
@@ -149,11 +153,17 @@ function readUnmarked(doc: ParsedDocument, context: Context, line: number): void
   const entry = doc.entries[line]!, source = doc.lines[line]!;
   if (entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
   const [, marker = '', formula = ''] = WHOLE_LINE.exec(source) ?? [];
-  const { error, literal, refs } = context.parse(formula);
+  const { error, literal, refs, counted } = context.parse(formula);
   const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
   const isSingleName = () => refs.includes(formula) && !doc.variables.has(formula) && !context.variables.has(formula) && !LINES_ABOVE.has(formula);
-  const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown));
-  const isMistyped = () => (error?.code === 'syntax' ? hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula) : looksLikeFormula(doc, context, formula));
+  const isFormula = !error && (literal ? /\d/.test(formula) : !isSingleName() && refs.every(isKnown) && (!counted.length || isCalculation(doc, context, formula)));
+  const isMistyped = () => {
+    if (error?.code === 'syntax' && hasWrongDecimal(context, formula) && !/\s\S+\s/.test(formula)) return true;
+    // Most lines are text that starts with a normal word. Finding that out first keeps long documents fast.
+    const [first = ''] = FIRST_NAME.exec(formula) ?? [];
+    if (first && !isKnown(first) && formula[first.length] !== '(') return false;
+    return error?.code === 'syntax' || counted.length || (error?.code === 'unknown-unit' && hasUnknownUnit(context, formula)) ? isCalculation(doc, context, formula) : looksLikeFormula(doc, context, formula);
+  };
   if (!isFormula && !isMistyped()) return;
   entry.whole = addNode(entry, createNode(context, 'line', formula, line, marker.length));
 }
@@ -164,6 +174,47 @@ function looksLikeFormula(doc: ParsedDocument, { ops, variables }: Context, sour
   const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
   const startsLikeOne = tokens[0]?.kind === 'number' || /^[€$£(-]$/.test(tokens[0]?.text ?? '') || isKnown(0);
   return startsLikeOne && tokens.length > 1 && tokens.some((t, i) => /^[%*/+^×÷€$£]$/.test(t.text) || isKnown(i));
+}
+
+const wordsOf = (ops: Operations, source: string) => ops.locale.scan(source).filter(t => t.kind !== 'space');
+const isUnitWord = (ops: Operations, word: string) => !!ops.unitInfo(word) || SCALES.has(word);
+const isOtherWord = (ops: Operations, word: string) => !isUnitWord(ops, word) && !RESERVED.has(word) && !SOFT_PRECEDENCE.has(word) && !LINES_ABOVE.has(word);
+
+/** Has a number with a word that is not a unit, such as 2 nights. */
+function hasUnknownUnit({ ops }: Context, source: string): boolean {
+  return wordsOf(ops, source).some((t, i, all) => t.kind === 'name' && all[i - 1]?.kind === 'number' && isOtherWord(ops, t.text));
+}
+
+/**
+ * Whether a line with words or mistakes in it is still meant as a calculation. If so it gets a result or an error,
+ * because a line that is skipped in silence makes the sum below it wrong. "24/7 support" and "1 + 1 free" are text.
+ */
+function isCalculation(doc: ParsedDocument, { ops, variables }: Context, source: string): boolean {
+  if (!CALCULATION_SIGN.test(source)) return false;
+  const tokens = wordsOf(ops, source), at = (i: number) => tokens[i]?.text ?? '';
+  const isName = (i: number) => tokens[i]?.kind === 'name', isNumber = (i: number) => tokens[i]?.kind === 'number';
+  const isKnown = (i: number) => isName(i) && (doc.variables.has(at(i)) || variables.has(at(i)) || LINES_ABOVE.has(at(i)) || at(i + 1) === '(');
+  const isUnit = (i: number) => isName(i) && isUnitWord(ops, at(i));
+  const isMoney = (i: number) => CURRENCY_SYMBOLS.has(at(i)) || (isUnit(i) && ops.isCountable(ops.unitValue(at(i)) ?? EMPTY) && !SCALES.has(at(i)));
+  const isWord = (i: number) => isName(i) && !isKnown(i) && isOtherWord(ops, at(i));
+  const startsValue = (i: number) => isNumber(i) || isKnown(i) || CURRENCY_SYMBOLS.has(at(i)) || at(i) === '(';
+  const endsValue = (i: number) => isNumber(i) || isKnown(i) || isUnit(i) || (isWord(i) && (isNumber(i - 1) || /^(\/|per)$/.test(at(i - 1)))) || /^[%)€$£]$/.test(at(i));
+  if (!startsValue(0) && at(0) !== '-') return false;
+
+  const some = (test: (i: number) => boolean) => tokens.some((_, i) => test(i));
+  const hasMoney = some(i => isMoney(i) || isKnown(i)), hasUnit = hasMoney || some(isUnit);
+  // Other text has words in other places than after a number.
+  const hasOnlyCounts = !some(i => isWord(i) && !isNumber(i - 1));
+  return some(i => {
+    if (!i || !endsValue(i - 1) || !startsValue(at(i + 1) === '-' ? i + 2 : i + 1)) return false;
+    switch (OPERATOR_ALIASES.get(at(i)) ?? at(i)) {
+      case '*': return at(i) === '*' || at(i) === '×' ? hasUnit || hasOnlyCounts : hasUnit && hasOnlyCounts;
+      case '/': return hasUnit && hasOnlyCounts;
+      case '+': return hasMoney && hasOnlyCounts;
+      case 'of': return at(i - 1) === '%' && hasOnlyCounts;
+      default: return false;
+    }
+  });
 }
 
 function hasWrongDecimal({ ops }: Context, source: string): boolean {
@@ -500,6 +551,8 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
     }
     try {
       if (node.circular) fail('circular', 'Circular reference');
+      const word = node.formula.counted.find(name => doc.variables.has(name) || context.variables.has(name));
+      if (word) fail('syntax', `"${word}" is a variable. Write ${word} or the number, not both`);
       node.value = node.formula.run(index => {
         const reference = node.references[index]!;
         if (reference instanceof CalcError) throw reference;

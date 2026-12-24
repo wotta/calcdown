@@ -266,6 +266,9 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       if (unit) return p++, { ...single('1', 1, unitOf(unit)), unitOnly: true };
       const number = numberAt(p++), after = unitAt(p);
       if (after) return p++, { ...number, units: unitOf(after) };
+      // What is counted, such as `nights` in `2 nights`, has no meaning in Excel.
+      const word = tokens[p]?.kind === 'number' && /^\p{L}/u.test(tokens[p]!.text) ? tokens[p]!.text : null;
+      if (word) return document.evaluate(`1 ${word}`).ok ? unsupported() : (p++, number);
       return accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
     }
 

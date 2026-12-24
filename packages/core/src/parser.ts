@@ -4,7 +4,7 @@ import type { CalcFunction } from './functions.ts';
 import type { Locale } from './locale.ts';
 import { parseDate } from './operations.ts';
 import type { Operations } from './operations.ts';
-import { OPERATOR_ALIASES, PRECEDENCE, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
+import { LINES_ABOVE, OPERATOR_ALIASES, PRECEDENCE, RESERVED, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
 import { CURRENCY_SYMBOLS } from './units.ts';
 import { EMPTY, boolean, list, text } from './values.ts';
 import type { NumberValue, Value } from './values.ts';
@@ -17,6 +17,8 @@ export interface ParsedFormula {
   run: Expression;
   /** Names used in the formula, such as `price`, `B2` or `costs.Total`. */
   refs: string[];
+  /** Words that only say what is counted, such as `nights` in `€90 * 2 nights`. */
+  counted: string[];
   /** A plain value such as 4, €12.50 or 24 h. */
   literal: boolean;
   error?: CalcError;
@@ -33,7 +35,7 @@ export function createParser(ops: Operations, functions: Map<string, CalcFunctio
         result = parse(source, ops, functions, locale);
       } catch (e) {
         const error = toCalcError(e);
-        result = { refs: [], literal: false, error, run: () => { throw error; } };
+        result = { refs: [], counted: [], literal: false, error, run: () => { throw error; } };
       }
       if (cache.size > 1e5) cache.clear();
       cache.set(source, result);
@@ -44,7 +46,9 @@ export function createParser(ops: Operations, functions: Map<string, CalcFunctio
 
 function parse(source: string, ops: Operations, functions: Map<string, CalcFunction | string>, locale: Locale): ParsedFormula {
   const { math, asBoolean, asNumber, inUnit } = ops;
-  const tokens = locale.scan(locale.ungroup(source)).filter(t => t.kind !== 'space').map(t => (t.kind === 'operator' ? { ...t, text: OPERATOR_ALIASES.get(t.text) ?? t.text } : t)), refs: string[] = [];
+  const tokens = locale.scan(locale.ungroup(source)).filter(t => t.kind !== 'space').map(t => (t.kind === 'operator' ? { ...t, text: OPERATOR_ALIASES.get(t.text) ?? t.text } : t)), refs: string[] = [], counted: string[] = [];
+  /** Numbers with a word that is not a unit. Only multiplying and dividing accept them. */
+  const words = new Map<Expression, string>();
   let p = 0;
 
   const is = (s: string, i = p) => tokens[i]?.text === s;
@@ -104,7 +108,15 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     const token = tokens[p] ?? unexpected(), s = token.text;
     const constant = (value: Value): Expression => () => value;
     p++;
-    if (token.kind === 'number') return constant(quantity(s));
+    if (token.kind === 'number') {
+      const value = quantity(s), amount = constant(value), word = tokens[p]?.text ?? '';
+      if (isKind('name') && value.t === 'number' && ops.isPlain(value) && !is('(', p + 1) && ![PRECEDENCE, SOFT_PRECEDENCE, RESERVED, LINES_ABOVE].some(known => known.has(word))) {
+        p++;
+        counted.push(word);
+        words.set(amount, word);
+      }
+      return amount;
+    }
     if (token.kind === 'date') return constant(parseDate(locale.toIsoDate(s), s));
     if (token.kind === 'text') return constant(text(s.slice(1, -1)));
     const currency = CURRENCY_SYMBOLS.get(s);
@@ -157,7 +169,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     }
     let e = primary();
     while (accept('%')) {
-      const inner = e, hundred = math.fromNumber(100);
+      const inner = withoutWord(e), hundred = math.fromNumber(100);
       e = get => {
         const q = asNumber(inner(get));
         return ops.isPlain(q) ? ops.percentage(math.divide(q.v, hundred)) : fail('type', 'A percentage needs a plain number');
@@ -172,17 +184,38 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     return get => ops.convert(whole ? ops.apply('/', value(get), whole(get)) : value(get), target);
   }
 
-  function expression(minimum: number): Expression {
+  const unknownUnit = (word: string) => fail('unknown-unit', `Unknown unit "${word}"`);
+  function withoutWord(e: Expression): Expression {
+    const word = words.get(e);
+    return word === undefined ? e : unknownUnit(word);
+  }
+  const expression = (minimum: number): Expression => withoutWord(operand(minimum));
+
+  /** Like an expression, but it can be a number with a word that is not a unit. */
+  function operand(minimum: number): Expression {
     let left = unary();
     for (;;) {
       const word = isKind('text') ? '' : tokens[p]?.text ?? '', rank = PRECEDENCE.get(word) ?? SOFT_PRECEDENCE.get(word) ?? 0, op = OPERATOR_ALIASES.get(word) ?? word, a = left;
       if (rank <= minimum) return left;
       p++;
+      const isProduct = op === '*' || op === '/' || op === 'of';
+      if (!isProduct) withoutWord(a);
       if (rank === 5) {
         left = conversion(a);
         continue;
       }
-      const b = expression(op === '^' ? rank - 1 : rank);
+      const b = (isProduct ? operand : expression)(op === '^' ? rank - 1 : rank), wordA = words.get(a), wordB = words.get(b);
+      if (wordA ?? wordB) {
+        // €90 * 2 nights is clear, but in 90 km * 2 hrs the word is probably a mistyped unit.
+        const accepts = (value: Value, word: string | undefined) => word === undefined || ops.isCountable(value) || unknownUnit(word);
+        left = get => {
+          const x = a(get), y = b(get);
+          accepts(x, wordB);
+          accepts(y, wordA);
+          return ops.apply(op, x, y);
+        };
+        continue;
+      }
       if (op === 'and') left = get => boolean(asBoolean(a(get)).v && asBoolean(b(get)).v);
       else if (op === 'or') left = get => boolean(asBoolean(a(get)).v || asBoolean(b(get)).v);
       else if (op === 'on' || op === 'off') {
@@ -199,5 +232,5 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   const literal = !refs.length && tokens.every((t, i) =>
     t.kind === 'name' ? !!ops.unitInfo(t.text) || SCALES.has(t.text) || t.text === 'true' || t.text === 'false'
     : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && (!i || (i === 1 && CURRENCY_SYMBOLS.has(tokens[0]!.text)))));
-  return { run, refs, literal };
+  return { run, refs, counted, literal };
 }

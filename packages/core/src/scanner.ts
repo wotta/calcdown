@@ -26,5 +26,6 @@ export function classify(tokens: RawToken[], index: number, isVariable: (name: s
   const before = tokens.slice(Math.max(0, index - 2), index).findLast(t => t.kind !== 'space');
   const followsValue = before && (before.kind !== 'operator' || /^[)\]%€$£]$/.test(before.text));
   if ((SOFT_PRECEDENCE.has(text) && followsValue) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
-  return isUnit(text) || SCALES.has(text) ? 'number' : 'name';
+  // A word after a number is a unit, or what is counted: 2 nights.
+  return isUnit(text) || SCALES.has(text) || before?.kind === 'number' ? 'number' : 'name';
 }
