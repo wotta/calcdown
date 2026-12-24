@@ -50,6 +50,7 @@
 .calcdown-name { background: var(--calcdown-name); box-shadow: 0 0 0 2px var(--calcdown-name); border-radius: 2px; }
 .calcdown-number { background: var(--calcdown-number); box-shadow: 0 0 0 1px var(--calcdown-number); border-radius: 2px; }
 .calcdown-text { background: var(--calcdown-string); }
+.calcdown-comment { opacity: .7; }
 
 .calcdown-results { position: absolute; margin-left: 12px; white-space: nowrap; }
 .calcdown-results > span { margin-right: 6px; padding: 1px 7px; border-radius: 4px; font-weight: 700; }

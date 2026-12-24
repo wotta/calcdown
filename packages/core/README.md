@@ -35,6 +35,7 @@ document.render(markdown); // ... You pay €45.38.
 | `€500 + 21% vat`, `3 nights at €95`, `€25 p/m` | A word after an amount, a price with `at`, and per month. |
 | `sum`, `avg`, `prev` | The block of lines above, or the last result. |
 | `income =` | The total of the lines below it. |
+| `// rent = €900` | A comment. Also after a calculation: `rent = €900 // until June`. |
 | `side job = €300` | A name can have spaces. In formulas it is `side_job`. |
 | `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
 | `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
@@ -77,6 +78,8 @@ left * 12
 Amounts per week, month, quarter or year can be in one total with other amounts. The total is then for the period in its own name or the heading above it, here a month.
 
 When a line has an amount that `sum`, `avg` or a total could not read, such as `Bread €2.49` without a colon, the editor shows that it is not counted. Use `skipped` of a formula to show this yourself.
+
+Numbers without a unit show at most two decimals, or as many as you wrote: `20 / 3` shows 6.67, and `ROUND(20 / 3, 4)` shows 6.6667. Calculations always use the exact number, and so does `value`.
 
 ## Engine options
 
@@ -185,6 +188,7 @@ document.render(names);
 | `formulas` | Every formula with its position, source, result and what it depends on |
 | `blocks` | Headings, paragraphs, lists, tables and so on, with their lines |
 | `errorCount`, `formulaCount` | Totals |
+| `commentStart(line)` | Where the comment on a line starts, or `null` |
 | `render(output, options)` | Turns the document into something else |
 | `JSON.stringify(document)` | All of the above as data |
 

@@ -2,8 +2,8 @@ import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'copy', 'excel', 'print', 'stats'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'comment', 'copy', 'excel', 'print', 'stats'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, comment, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
@@ -82,6 +82,7 @@ addEventListener('calcdown-outputs', () => {
   if (format.value) showOutput(editor.document);
 });
 
+comment.addEventListener('click', () => editor.toggleComment());
 copy.addEventListener('click', async () => {
   await navigator.clipboard.writeText(outputOf(editor.document));
   copy.textContent = 'Copied';

@@ -36,7 +36,10 @@ function renderLine(line: string, formulas: readonly Formula[], skipErrors: bool
 
 /** The document as Markdown, with formulas replaced by their results. */
 export function markdown(document: CalcDocument, { errors = 'skip' }: MarkdownOptions = {}): string {
-  const lines = document.lines.map((line, i) => renderLine(line, document.formulasOnLine(i), errors !== 'show'));
+  const lines = document.lines.map((line, i) => {
+    const comment = document.commentStart(i);
+    return comment === 0 ? null : renderLine(comment === null ? line : line.slice(0, comment).trimEnd(), document.formulasOnLine(i), errors !== 'show');
+  });
   for (const block of document.blocks) {
     if (block.type === 'calculation') {
       const kept = [];

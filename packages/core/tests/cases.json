@@ -119,7 +119,7 @@
       },
       {
         "formula": "1 / 3",
-        "result": "0.333333"
+        "result": "0.33"
       },
       {
         "formula": "2027-01-31 + 1 month",
@@ -287,7 +287,7 @@
       },
       {
         "formula": "2^0.5",
-        "result": "1.414214"
+        "result": "1.41"
       },
       {
         "formula": "1e-7 * 1",
@@ -725,6 +725,54 @@
       {
         "formula": "1 year to quarters",
         "result": "4 quarters"
+      },
+      {
+        "formula": "20 / 3",
+        "result": "6.67"
+      },
+      {
+        "formula": "0.1234 * 2",
+        "result": "0.2468"
+      },
+      {
+        "formula": "1000 * 3.875%",
+        "result": "38.75"
+      },
+      {
+        "formula": "10 * 1.0625 / 3",
+        "result": "3.5417"
+      },
+      {
+        "formula": "ROUND(20 / 3, 4)",
+        "result": "6.6667"
+      },
+      {
+        "formula": "ROUND(20 / 3)",
+        "result": "7"
+      },
+      {
+        "formula": "1 / 300",
+        "result": "0.0033"
+      },
+      {
+        "formula": "-1 / 3",
+        "result": "-0.33"
+      },
+      {
+        "formula": "20 / 3 * 3",
+        "result": "20"
+      },
+      {
+        "formula": "20 / 3 = 6.67",
+        "result": "false"
+      },
+      {
+        "formula": "\"Left: \" & 20 / 3",
+        "result": "Left: 6.67"
+      },
+      {
+        "formula": "[20 / 3, 2]",
+        "result": "[6.67, 2]"
       }
     ],
     "documents": [
@@ -1599,6 +1647,93 @@
         "shows": {
           "0": [],
           "1": []
+        }
+      },
+      {
+        "name": "comments",
+        "source": "// rent = €900\nfood = €400 // per month\nGym: €25 * 2 // two people\n  // Bread €2.49\nsum\nSee https://example.com // not a comment\n\"a // b\" & \"c\"",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [
+            "€50.00"
+          ],
+          "3": [],
+          "4": [
+            "€450.00"
+          ],
+          "5": [],
+          "6": [
+            "a // bc"
+          ]
+        },
+        "evaluate": {
+          "rent": "! unknown-name"
+        }
+      },
+      {
+        "name": "a comment in a total keeps the sign of the next line",
+        "source": "left =\n// what comes in\njob = €2,000 -\n// rent = €900 -\nfood = €400 -\nphone = €30 +\n// gift = €50 -\ninsurance = €500 // yearly\nother = €7",
+        "shows": {
+          "0": [
+            "€1,070.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [],
+          "6": [],
+          "7": [],
+          "8": []
+        }
+      },
+      {
+        "name": "a comment as the last line of a total",
+        "source": "costs =\nfood = €400 +\n// rent = €900\nleft = €1,000 - costs",
+        "shows": {
+          "0": [
+            "€400.00"
+          ],
+          "1": [],
+          "2": [],
+          "3": [
+            "€600.00"
+          ]
+        }
+      },
+      {
+        "name": "comment in a table",
+        "source": "[t]\n| a | b |\n|---|---|\n| 1 | 2 |\n// | 5 | 6 |\n| 3 | =A3 * 2 |\n\nSUM(t.a)",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [],
+          "4": [],
+          "5": [
+            "6"
+          ],
+          "6": [],
+          "7": [
+            "4"
+          ]
+        }
+      },
+      {
+        "name": "decimals that were written are kept in what uses them",
+        "source": "factor = 1.0625\nfactor * 3\nfactor / 3\n20 / 3",
+        "shows": {
+          "0": [],
+          "1": [
+            "3.1875"
+          ],
+          "2": [
+            "0.3542"
+          ],
+          "3": [
+            "6.67"
+          ]
         }
       }
     ],

@@ -2,8 +2,11 @@ import type { Amount } from './arithmetic.ts';
 
 export type Dimensions = Readonly<Record<string, number>>;
 
-/** Stored in base units (meters, seconds). `units` holds the unit to display per dimension. */
-export interface NumberValue { t: 'number'; v: Amount; dimensions: Dimensions; units: Readonly<Record<string, string>>; percent: boolean }
+/**
+ * Stored in base units (meters, seconds). `units` holds the unit to display per dimension, and `decimals` the most
+ * decimals that were written in what it comes from.
+ */
+export interface NumberValue { t: 'number'; v: Amount; dimensions: Dimensions; units: Readonly<Record<string, string>>; percent: boolean; decimals: number }
 export interface TextValue { t: 'text'; v: string }
 export interface BooleanValue { t: 'boolean'; v: boolean }
 /** Seconds since 1970-01-01, without time zone. */

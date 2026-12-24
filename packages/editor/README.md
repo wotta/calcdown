@@ -36,6 +36,7 @@ The editor fills its parent, so give that element a height.
 | `engine` | Assign another engine to change settings |
 | `document` | The current document |
 | `textarea` | The text field itself, for example to focus it |
+| `toggleComment()` | Puts `//` before the selected lines or takes it away. Also on Ctrl+/ and Cmd+/. |
 | `destroy()` | Removes the editor |
 
 ## Styling

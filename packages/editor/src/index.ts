@@ -21,6 +21,8 @@ export interface Editor {
   engine: Engine;
   readonly document: CalcDocument;
   readonly textarea: HTMLTextAreaElement;
+  /** Puts // before the selected lines, or takes it away. Also on Ctrl+/ and Cmd+/. */
+  toggleComment(): void;
   destroy(): void;
 }
 
@@ -30,13 +32,15 @@ const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const span = (name: string, content: string) => `<span class="calcdown-${name}">${content}</span>`;
 
 function lineHtml(document: CalcDocument, line: number): string {
-  const text = document.lines[line]!;
+  const text = document.lines[line]!, comment = document.commentStart(line);
+  if (comment === 0) return span('comment', escape(text));
   let html = '', at = 0;
   for (const { start, end, kind } of document.tokens(line)) {
     html += escape(text.slice(at, start)) + (kind === 'operator' ? escape(text.slice(start, end)) : span(kind satisfies Token['kind'], escape(text.slice(start, end))));
     at = end;
   }
-  html += escape(text.slice(at));
+  const commentAt = comment ?? text.length;
+  html += escape(text.slice(at, commentAt)) + (commentAt < text.length ? span('comment', escape(text.slice(commentAt))) : '');
   if (/^#{1,6}\s/.test(text)) html = span('heading', html);
 
   const results = document.formulasOnLine(line).map(({ kind, literal, source, result, skipped }) => {
@@ -155,6 +159,30 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     decorate();
     draw();
   });
+  function toggleComment(): void {
+    const { value, selectionStart, selectionEnd } = textarea, from = selectionStart ? value.lastIndexOf('\n', selectionStart - 1) + 1 : 0;
+    // A selection that ends at the start of a line does not include that line.
+    const last = selectionEnd > selectionStart && value[selectionEnd - 1] === '\n' ? selectionEnd - 1 : selectionEnd;
+    const end = value.indexOf('\n', last), to = end < 0 ? value.length : end;
+    const lines = value.slice(from, to).split('\n'), used = lines.filter(line => line.trim()), isOff = used.length > 0 && used.every(line => /^\s*\/\//.test(line));
+    const changed = lines.map(line => (isOff ? line.replace(/^(\s*)\/\/ ?/, '$1') : line.trim() || lines.length === 1 ? line.replace(/^\s*/, '$&// ') : line));
+    const text = changed.join('\n'), moved = changed[0]!.length - lines[0]!.length;
+    if (text === value.slice(from, to)) return;
+    textarea.focus();
+    textarea.setSelectionRange(from, to);
+    // Unlike changing the value, this can be undone with Ctrl+Z.
+    if (!page.execCommand('insertText', false, text)) {
+      textarea.setRangeText(text, from, to);
+      update();
+    }
+    if (selectionStart === selectionEnd) textarea.setSelectionRange(Math.max(from, selectionStart + moved), Math.max(from, selectionStart + moved));
+    else textarea.setSelectionRange(from, from + text.length);
+  }
+  textarea.addEventListener('keydown', event => {
+    if (event.key !== '/' || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    event.preventDefault();
+    toggleComment();
+  });
   textarea.addEventListener('input', update);
   root.addEventListener('scroll', () => {
     decorate();
@@ -177,6 +205,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     },
     get document() { return current!; },
     textarea,
+    toggleComment,
     destroy() {
       stop();
       resizing.disconnect();

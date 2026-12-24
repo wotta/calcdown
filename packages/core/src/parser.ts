@@ -117,6 +117,10 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   }
 
   function quantity(digits: string): Value {
+    const value = readQuantity(digits);
+    return value.t === 'number' ? { ...value, decimals: ops.decimalsOf(locale.toDecimal(digits)) } : value;
+  }
+  function readQuantity(digits: string): Value {
     const v = amount(digits);
     // Also 5 €, but not when the sign belongs to a next amount.
     let unit = isKind('name') || (CURRENCY_SYMBOLS.has(tokens[p]?.text ?? '') && !isKind('number', p + 1)) ? unitAt(p) : undefined;
@@ -215,7 +219,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
       const inner = withoutWord(e), hundred = math.fromNumber(100);
       e = get => {
         const q = asNumber(inner(get));
-        return ops.isPlain(q) ? ops.percentage(math.divide(q.v, hundred)) : fail('type', 'A percentage needs a plain number');
+        return ops.isPlain(q) ? { ...ops.percentage(math.divide(q.v, hundred)), decimals: q.decimals } : fail('type', 'A percentage needs a plain number');
       };
     }
     return isPercentage ? withWord(e, true) : e;

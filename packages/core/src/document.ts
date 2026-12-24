@@ -48,11 +48,13 @@ interface Line {
   marks: { start: number; end: number }[];
   /** The formula that makes up the whole line: a definition, or a line such as `20% of 50`. */
   whole: Node | null;
+  /** Starts with //, so it is left out of everything. */
+  isComment?: boolean;
 }
 
 export type Block =
   | { type: 'heading'; level: number; start: number; end: number }
-  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation'; start: number; end: number }
+  | { type: 'paragraph' | 'list' | 'quote' | 'code' | 'rule' | 'calculation' | 'comment'; start: number; end: number }
   | { type: 'table'; start: number; end: number; table: Table }
   | { type: 'extension'; name: string; info: string; start: number; end: number };
 
@@ -95,6 +97,11 @@ const HEADING = /^(#{1,6})\s/;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
 const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
 const WHOLE_LINE = /^(\s*(?:(?:[-*+>]|\d+[.)])\s+)?(?:[^:]*:\s+)?)(.*?)\s*=?\s*$/;
+/** `// a whole line`, and `rent = 850 // after a calculation`. */
+export const COMMENT = /^\s*\/\/ ?/;
+export function withoutComment(source: string): string {
+  return source.includes('//') ? /^((?:[^"]|"[^"]*")*?)\s+\/\/(?:\s.*)?$/.exec(source)?.[1] ?? source : source;
+}
 const FIRST_NAME = new RegExp(`^${NAME}`, 'u');
 /** The signs and words that `isCalculation` looks for. */
 const CALCULATION_SIGN = /[*×÷/+%]|(?<!\p{L})(?:x|times|per|plus|at|à|minus)(?!\p{L})|\s[-−]\s|@/u;
@@ -161,7 +168,8 @@ function readWordsDefinition(context: Context, source: string): RegExpExecArray 
 }
 
 function readText(doc: ParsedDocument, context: Context, line: number): Line {
-  const source = doc.lines[line]!, entry = emptyLine('text'), definition = DEFINITION.exec(source) ?? readWordsDefinition(context, source);
+  if (COMMENT.test(doc.lines[line]!)) return { ...emptyLine('text'), isComment: true };
+  const source = withoutComment(doc.lines[line]!), entry = emptyLine('text'), definition = DEFINITION.exec(source) ?? readWordsDefinition(context, source);
   if (definition) {
     const [, words = '', text = ''] = definition, start = source.indexOf(words), name = words.replace(/\s+/g, '_');
     const { formula, joined } = withoutSign(text), at = source.length - text.length;
@@ -174,8 +182,8 @@ function readText(doc: ParsedDocument, context: Context, line: number): Line {
 
 // Lines without markup are calculated when they are valid formulas with only known names. Anything else is normal text.
 function readUnmarked(doc: ParsedDocument, context: Context, line: number): void {
-  const entry = doc.entries[line]!, source = doc.lines[line]!;
-  if (entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
+  const entry = doc.entries[line]!, source = withoutComment(doc.lines[line]!);
+  if (entry.isComment || entry.context !== 'text' || entry.nodes.length || !source.trim() || source.includes('{{')) return;
   const [, marker = '', text = ''] = WHOLE_LINE.exec(source) ?? [], { formula, joined } = /\s[-+−–]\s*$/.test(text) ? withoutSign(text) : { formula: text, joined: null };
   const { error, literal, refs, counted, described } = context.parse(formula);
   const isKnown = (name: string) => LINES_ABOVE.has(name) || !(resolve(doc, context, name, null, line) instanceof CalcError);
@@ -278,8 +286,9 @@ function readTable(doc: ParsedDocument, context: Context, start: number, given: 
   const table: Table = { name: named ? given : `T${tables.size + 1}`, named, start, end: start, alignments, rows: [] };
   tables.set(table.name.toLowerCase(), table);
   for (; table.end < start + 2 || lines[table.end]?.includes('|'); table.end++) {
-    if (table.end === start + 1) {
-      entries[table.end] = emptyLine('table');
+    const isComment = table.end > start && COMMENT.test(lines[table.end]!);
+    if (table.end === start + 1 || isComment) {
+      entries[table.end] = { ...emptyLine('table'), isComment };
       continue;
     }
     const { entry, cells } = readRow(doc, context, table.end, table, table.rows.length);
@@ -289,7 +298,7 @@ function readTable(doc: ParsedDocument, context: Context, start: number, given: 
   return table;
 }
 
-const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
+const isTableStart = (lines: string[], i: number) => !!lines[i]?.includes('|') && !COMMENT.test(lines[i]!) && !!lines[i + 1]?.includes('|') && TABLE_SEPARATOR.test(lines[i + 1]!);
 
 /** The extension that draws the fenced block starting on this line, if any. */
 export function blockOn(source: string, context: Context) {
@@ -302,7 +311,8 @@ export function readBlockEntry(source: string, textKeys: string[] = []) {
 }
 function readBlockLine(doc: ParsedDocument, context: Context, line: number, textKeys?: string[]): Line {
   const entry = emptyLine('block'), { start, text, isText } = readBlockEntry(doc.lines[line]!, textKeys);
-  if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
+  if (COMMENT.test(doc.lines[line]!)) entry.isComment = true;
+  else if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
   return entry;
 }
 
@@ -396,6 +406,8 @@ export function updateDocument(previous: ParsedDocument, source: string, context
     if (kind === 'table') {
       const [key, table] = [...doc.tables].find(([, t]) => i >= t.start + 2 && i < t.end) ?? [];
       if (!key || !table || !lines[i]!.includes('|')) return null;
+      // Rows with a comment do not count, so the ones below them move.
+      if (lines.slice(table.start, table.end).some(line => COMMENT.test(line)) || previous.entries[i]!.isComment) return null;
       const row = i - table.start - 1, { entry, cells } = readRow(doc, context, i, table, row);
       doc.entries[i] = entry;
       doc.tables.set(key, { ...table, rows: table.rows.with(row, cells) });
@@ -450,13 +462,20 @@ export function updateDocument(previous: ParsedDocument, source: string, context
 
 export function readBlocks(doc: ParsedDocument, settings: Context): Block[] {
   const blocks: Block[] = [], tables = [...doc.tables.values()];
-  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation', line: number) => {
+  const append = (type: 'paragraph' | 'list' | 'quote' | 'calculation' | 'comment', line: number) => {
     const last = blocks.at(-1);
     if (last?.type === type && last.end === line) last.end++;
     else blocks.push({ type, start: line, end: line + 1 });
   };
   for (let i = 0; i < doc.lines.length; i++) {
-    const line = doc.lines[i]!, { context, whole } = doc.entries[i]!, heading = HEADING.exec(line);
+    const line = doc.lines[i]!, { context, whole, isComment } = doc.entries[i]!, heading = HEADING.exec(line);
+    // Comments belong to the block they are in, so they do not split a list or a set of calculations.
+    if (isComment && context === 'text') {
+      const last = blocks.at(-1);
+      if (last?.end === i && ['paragraph', 'list', 'quote', 'calculation'].includes(last.type)) last.end++;
+      else append('comment', i);
+      continue;
+    }
     if (context === 'code' || context === 'block') {
       let end = i + 1;
       while (end < doc.lines.length && !doc.lines[end]!.startsWith(FENCE)) end++;
@@ -485,25 +504,51 @@ const isTotalBelow = (node: Node | null | undefined) => node?.formula === TOTAL_
 const isTotal = (doc: ParsedDocument, { variables }: Context, node: Node) =>
   isTotalBelow(node) || node.formula.refs.some(ref => (ref === 'sum' || ref === 'avg') && !doc.variables.has(ref) && !variables.has(ref));
 
+interface Totals { lines: Map<number, number[]>; signs: Map<number, '+' | '-'> }
+const totals = new WeakMap<ParsedDocument, Totals>();
+/** The lines of every `income =`, with the sign that the line before gives them. */
+function totalsBelow(doc: ParsedDocument): Totals {
+  const known = totals.get(doc);
+  if (known) return known;
+  const found: Totals = { lines: new Map(), signs: new Map() };
+  let current: number[] | null = null, sign: '+' | '-' = '+', hasJoined = false;
+  doc.entries.forEach(({ whole, isComment }, i) => {
+    const line = doc.lines[i]!;
+    if (isTotalBelow(whole)) {
+      found.lines.set(i, current = []);
+      sign = '+';
+      hasJoined = false;
+      return;
+    }
+    if (!line.trim() || HEADING.test(line)) current = null;
+    if (!current) return;
+    if (!isComment) {
+      current.push(i);
+      found.signs.set(i, sign);
+    }
+    // Commenting out a line does not change the sign of the next one, or where the total ends.
+    const joined = whole ? whole.joined : withoutSign(withoutComment(line.replace(COMMENT, ''))).joined;
+    const isAmount = !!whole || (isComment && (/=\s*\S/.test(line) || AMOUNT.test(line)));
+    if (joined || isAmount) sign = joined ?? '+';
+    // With a + or - at the end of lines, the first line without one is the last.
+    if (joined && isAmount) hasJoined = true;
+    else if (isAmount && hasJoined) current = null;
+  });
+  totals.set(doc, found);
+  return found;
+}
+/** Whether the total above takes this line off, because the line before it ends with a -. */
+export const isSubtracted = (doc: ParsedDocument, node: Node, line: number): boolean =>
+  doc.entries[line]?.whole === node && totalsBelow(doc).signs.get(line) === '-';
+
 /** The lines that sum and avg use, or that the total of the lines below uses, from top to bottom. */
 function linesOfTotal(doc: ParsedDocument, line: number, below: boolean): number[] {
-  const found: number[] = [], isPart = (i: number) => !!doc.lines[i]?.trim() && !HEADING.test(doc.lines[i]!);
-  if (below) {
-    // With a + or - at the end of lines, the first line without one is the last.
-    let hasJoined = false;
-    for (let i = line + 1; isPart(i) && !isTotalBelow(doc.entries[i]!.whole); i++) {
-      const { whole } = doc.entries[i]!;
-      found.push(i);
-      if (whole?.joined) hasJoined = true;
-      else if (whole && hasJoined) break;
-    }
-  } else {
-    let i = line - 1;
-    while (i >= 0 && !doc.lines[i]!.trim()) i--;
-    for (; isPart(i); i--) found.push(i);
-    found.reverse();
-  }
-  return found;
+  if (below) return totalsBelow(doc).lines.get(line) ?? [];
+  const found: number[] = [];
+  let i = line - 1;
+  while (i >= 0 && !doc.lines[i]!.trim()) i--;
+  for (; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) found.push(i);
+  return found.reverse();
 }
 const PERIOD_WORDS: [string, RegExp][] = [
   ['month', /maand|month|\b(?:januar|februar|maart|march|april|mei\b|may\b|jun[ei]\b|jul[iy]\b|august|september|o[kc]tober|november|december)/i],
@@ -525,45 +570,25 @@ const AMOUNT = /[€$£]\s?-?\d|\d\s?(?:[€$£]|(?:euros?|eur|dollars?|usd|gbp)
 export function skippedBy(doc: ParsedDocument, context: Context, node: Node, line: number): number[] {
   const below = isTotalBelow(node);
   if (!node.positional || !isTotal(doc, context, node)) return [];
-  return linesOfTotal(doc, line, below).filter(i => doc.entries[i]!.context === 'text' && !doc.entries[i]!.whole && !doc.lines[i]!.includes('{{') && AMOUNT.test(doc.lines[i]!));
+  return linesOfTotal(doc, line, below).filter(i => doc.entries[i]!.context === 'text' && !doc.entries[i]!.isComment && !doc.entries[i]!.whole && !doc.lines[i]!.includes('{{') && AMOUNT.test(doc.lines[i]!));
 }
-/** Whether the total above takes this line off, because the line before it ends with a -. */
-export function isSubtracted(doc: ParsedDocument, node: Node, line: number): boolean {
-  if (doc.entries[line]?.whole !== node || isTotalBelow(node) || !line) return false;
-  const before = doc.entries[line - 1]!.whole, sign = before ? before.joined : withoutSign(doc.lines[line - 1]!).joined;
-  return sign === '-' && isInTotal(doc, line);
-}
-/** Whether this line is part of a total above it. */
-function isInTotal(doc: ParsedDocument, line: number): boolean {
-  let hasLast = false;
-  for (let i = line - 1; i >= 0 && doc.lines[i]!.trim() && !HEADING.test(doc.lines[i]!); i--) {
-    const { whole } = doc.entries[i]!;
-    if (isTotalBelow(whole)) return true;
-    if (whole?.joined && hasLast) return false;
-    if (whole && !whole.joined) hasLast = true;
-  }
-  return false;
-}
-
 function linesAbove(doc: ParsedDocument, context: Context, name: string, line: number): Reference | CalcError {
   if (name === 'prev') {
     let i = line - 1;
     while (i >= 0 && !doc.entries[i]!.whole) i--;
     return i < 0 ? new CalcError('nothing-above', 'No result above this line') : { cells: [doc.entries[i]!.whole!], combine: single };
   }
-  const cells: Node[] = [], isSubtracted: boolean[] = [];
-  let sign: Node['joined'] = null;
+  const cells: Node[] = [], isTakenOff: boolean[] = [];
   for (const i of linesOfTotal(doc, line, name === BELOW)) {
     const { whole } = doc.entries[i]!;
-    if (whole && !isTotal(doc, context, whole)) isSubtracted[cells.push(whole) - 1] = name === BELOW && sign === '-';
-    sign = whole ? whole.joined : withoutSign(doc.lines[i]!).joined;
+    if (whole && !isTotal(doc, context, whole)) isTakenOff[cells.push(whole) - 1] = name === BELOW && totalsBelow(doc).signs.get(i) === '-';
   }
   if (cells.length) {
     return {
       cells,
       combine(values) {
         const all = context.ops.alignPeriods(values, values.some(context.ops.isPerPeriod) ? periodOfTotal(doc, line) : null);
-        return (name === 'avg' ? context.average : context.sum)(all.map((v, i) => (isSubtracted[i] ? context.ops.negate(context.ops.asNumber(v)) : v)));
+        return (name === 'avg' ? context.average : context.sum)(all.map((v, i) => (isTakenOff[i] ? context.ops.negate(context.ops.asNumber(v)) : v)));
       },
     };
   }
@@ -654,7 +679,7 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
     }
     try {
       if (node.circular) fail('circular', 'Circular reference');
-      if (node.joined && !isInTotal(doc, node.line)) fail('syntax', 'Formula is not finished');
+      if (node.joined && !totalsBelow(doc).signs.has(node.line)) fail('syntax', 'Formula is not finished');
       const word = node.formula.counted.find(name => doc.variables.has(name) || context.variables.has(name));
       if (word) fail('syntax', `"${word}" is a variable. Write ${word} or the number, not both`);
       node.value = node.formula.run(index => {
