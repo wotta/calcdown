@@ -1,6 +1,6 @@
 import type { BlockData, CalcDocument, Formula, Token } from '../engine.ts';
 import { OPERATOR_ALIASES } from '../scanner.ts';
-import { CURRENCY_SYMBOLS, UNIT_DEFINITIONS } from '../units.ts';
+import { CURRENCIES, CURRENCY_SYMBOLS, PERIODS, UNIT_DEFINITIONS } from '../units.ts';
 import type { ResultValue } from '../values.ts';
 
 export type TableBlock = BlockData & { type: 'table' };
@@ -79,7 +79,15 @@ function add(a: Part, b: Part, sign: '+' | '-'): Part {
   return { ...a, excel: `${a.excel}${sign}${wrap(b, sign === '-' ? PRODUCT : SUM)}`, rank: SUM, value: a.value + direction * b.value, unitOnly: false };
 }
 
+/** The unit of a part that has just one, such as `EUR` or `night`. */
+function onlyUnit({ units }: Part): string {
+  const [first, ...more] = Object.values(units);
+  return first?.[1] === 1 && !more.length ? UNIT_DEFINITIONS.get(first[0])!.name : '';
+}
 function multiply(a: Part, b: Part, sign: '*' | '/'): Part {
+  // €90 * 2 nights counts the nights.
+  if (sign === '*' && CURRENCIES.has(onlyUnit(a)) && PERIODS.has(onlyUnit(b))) b = { ...b, units: {}, unitOnly: false };
+  if (sign === '*' && CURRENCIES.has(onlyUnit(b)) && PERIODS.has(onlyUnit(a))) a = { ...a, units: {}, unitOnly: false };
   const direction = sign === '*' ? 1 : -1, units: Units = { ...a.units };
   let by = 1;
   for (const [dimension, [unit, power]] of Object.entries(b.units)) {
@@ -272,6 +280,24 @@ export function createTranslator(document: CalcDocument, { positions, variables,
       return accept('%') ? single(`${number.excel}%`, number.value / 100, {}, true) : number;
     }
 
+    /** What comes after `to`: a unit such as km/h, or %. */
+    function conversion(a: Part): Part {
+      accept('a');
+      if (accept('%')) {
+        const share = accept('of') ? multiply(a, numeric(expression(5)), '/') : a;
+        return Object.keys(share.units).length ? unsupported() : { ...share, percent: true };
+      }
+      const units: Units = {};
+      for (let sign = 1; ;) {
+        const name = unitAt(p++) ?? unsupported(), [[dimension, [, power]] = unsupported()] = Object.entries(unitOf(name, sign));
+        if (units[dimension] || isOperator('^')) return unsupported();
+        units[dimension] = [name, power];
+        if (!(isOperator('/') || isOperator('*')) || !unitAt(p + 1)) return convert(a, units);
+        sign = isOperator('/') ? -1 : 1;
+        p++;
+      }
+    }
+
     const numeric = (operand: Operand): Part => (operand.type === 'number' ? operand : unsupported());
     /** The precedence is that of the parser. What is not here, such as ^ and comparisons, is not translated. */
     function expression(minimum: number): Operand {
@@ -287,7 +313,7 @@ export function createTranslator(document: CalcDocument, { positions, variables,
         p++;
         const a = numeric(left);
         if (rank === 5) {
-          left = convert(a, unitOf(unitAt(p++) ?? unsupported()));
+          left = conversion(a);
           continue;
         }
         const b = numeric(expression(rank));

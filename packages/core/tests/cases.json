@@ -513,19 +513,75 @@
         "message": "Unknown unit \"frogs\""
       },
       {
-        "formula": "2 nights",
+        "formula": "2 beds",
         "error": "unknown-unit",
-        "message": "Unknown unit \"nights\""
+        "message": "Unknown unit \"beds\""
       },
       {
-        "formula": "€5 * 2 nights ^ 2",
+        "formula": "€5 * 2 beds ^ 2",
         "error": "unknown-unit",
-        "message": "Unknown unit \"nights\""
+        "message": "Unknown unit \"beds\""
       },
       {
-        "formula": "€5 * -2 nights",
+        "formula": "€5 * -2 beds",
         "error": "unknown-unit",
-        "message": "Unknown unit \"nights\""
+        "message": "Unknown unit \"beds\""
+      },
+      {
+        "formula": "€118.50/night * 2 nights",
+        "result": "€237.00"
+      },
+      {
+        "formula": "€118.50 per night * 2 nights",
+        "result": "€237.00"
+      },
+      {
+        "formula": "€118.50/day * 3 days",
+        "result": "€355.50"
+      },
+      {
+        "formula": "€300/week * 2 weeks",
+        "result": "€600.00"
+      },
+      {
+        "formula": "€40/month * 6 months",
+        "result": "€240.00"
+      },
+      {
+        "formula": "€120/year * 6 months",
+        "result": "€60.00"
+      },
+      {
+        "formula": "€118.50/night * 1 week",
+        "result": "€829.50"
+      },
+      {
+        "formula": "€237 / 2 nights",
+        "result": "€118.50/night"
+      },
+      {
+        "formula": "€50 * 3 days",
+        "result": "€150.00"
+      },
+      {
+        "formula": "3 months * €12",
+        "result": "€36.00"
+      },
+      {
+        "formula": "€50 * (2027-04-19 - 2027-04-16)",
+        "result": "€150.00"
+      },
+      {
+        "formula": "€85/h * 3 h",
+        "result": "€255.00"
+      },
+      {
+        "formula": "2027-04-16 + 2 nights",
+        "result": "Sun, Apr 18, 2027"
+      },
+      {
+        "formula": "20 km/day * 3 days",
+        "result": "60 km"
       }
     ],
     "documents": [
@@ -965,7 +1021,7 @@
       },
       {
         "name": "a calculation that can't be read is not skipped in silence",
-        "source": "Hotel: €118.50 * 2 hotel nights\nHotel: €118.50/night * 2 nights\n90 km * 2 hrs\n€5 * -2 nights\n€5 * 3)\nsum",
+        "source": "Hotel: €118.50 * 2 hotel beds\nBed: €118.50/bed * 2 beds\n90 km * 2 hrs\n€5 * -2 beds\n€5 * 3)\nsum",
         "shows": {
           "0": [
             "! syntax"
@@ -989,7 +1045,7 @@
       },
       {
         "name": "counted word that is also a variable",
-        "source": "nights = 2\n€90 * 2 nights\n€90 * nights",
+        "source": "beds = 2\n€90 * 2 beds\n€90 * beds",
         "shows": {
           "0": [],
           "1": [
@@ -1002,7 +1058,7 @@
       },
       {
         "name": "text with numbers, words and operators is left alone",
-        "source": "24/7 support\n1/2 cup of sugar\n1 + 1 free\n10/12 done\n5 of 10 people\n2 x 500 g flour\n2 x 3 eggs\n10 km + 5 km run\n3 days + 2 nights\n2 nights\n€3 / 2 large beers\n20% of 50 people like it\n€5 - 2 cups\n3 * 4 eggs and ham\n€12/month subscription\n5 stars / 5",
+        "source": "24/7 support\n1/2 cup of sugar\n1 + 1 free\n10/12 done\n5 of 10 people\n2 x 500 g flour\n2 x 3 eggs\n10 km + 5 km run\n3 days + 2 trips\n2 beds\n€3 / 2 large beers\n20% of 50 people like it\n€5 - 2 cups\n3 * 4 eggs and ham\n€12/month subscription\n5 stars / 5",
         "shows": {
           "0": [],
           "1": [],
@@ -1020,6 +1076,41 @@
           "13": [],
           "14": [],
           "15": []
+        }
+      },
+      {
+        "name": "dinner with 6 friends, of whom 2 share €30 of extra drinks",
+        "source": "Dinner: €240\nEveryone: prev / 6 people\nWith drinks: prev + €30 / 2 people",
+        "shows": {
+          "0": [],
+          "1": [
+            "€40.00"
+          ],
+          "2": [
+            "€55.00"
+          ]
+        }
+      },
+      {
+        "name": "the same dinner with variables, and a check that all of it is paid",
+        "source": "dinner = €240\ndrinks = 30 euros\n\neveryone = dinner / 6 people\ndrinkers = everyone + drinks / 2 people\n\npaid = 4 people * everyone + 2 people * drinkers\npaid == dinner + drinks",
+        "shows": {
+          "0": [],
+          "1": [],
+          "2": [],
+          "3": [
+            "€40.00"
+          ],
+          "4": [
+            "€55.00"
+          ],
+          "5": [],
+          "6": [
+            "€270.00"
+          ],
+          "7": [
+            "true"
+          ]
         }
       }
     ],
@@ -1113,6 +1204,10 @@
       {
         "formula": "€ -12,50 * 2",
         "result": "€ -25,00"
+      },
+      {
+        "formula": "€118,50/nacht * 2 nachten",
+        "result": "€ 237,00"
       }
     ],
     "documents": [

@@ -3,7 +3,7 @@ import { fail } from './errors.ts';
 import type { Locale } from './locale.ts';
 import * as rational from './rational.ts';
 import type { Rational } from './rational.ts';
-import { CURRENCIES, UNIT_DEFINITIONS } from './units.ts';
+import { CURRENCIES, PERIODS, UNIT_DEFINITIONS } from './units.ts';
 import { boolean, list, text } from './values.ts';
 import type { BooleanValue, DateValue, NumberValue, ResultValue, Value } from './values.ts';
 
@@ -61,7 +61,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   function unitText(q: NumberValue, plural: boolean, skip?: string): string {
     const part = (sign: number) => Object.keys(q.dimensions).filter(k => k !== skip && q.dimensions[k]! * sign > 0).map(k => {
       const { name, plural: many } = unit(q.units[k]!), power = Math.abs(q.dimensions[k]!);
-      return (plural && sign > 0 ? many ?? (/^(day|week|month|year)$/.test(name) ? `${name}s` : name) : name) + (power > 1 ? superscript(power) : '');
+      return (plural && sign > 0 ? many ?? (PERIODS.has(name) ? `${name}s` : name) : name) + (power > 1 ? superscript(power) : '');
     });
     const top = part(1).join('·'), bottom = part(-1).join('/');
     return (top && ' ' + top) + (bottom && '/' + bottom);
@@ -194,6 +194,15 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     const x = asNumber(a), y = asNumber(b);
     return number(math.multiply(x.v, y.v), combine(x, y, 1), { ...y.units, ...x.units });
   }
+  /** Money times a period, such as €90 * 2 nights, counts the nights. Money per night has a unit, so that is not affected. */
+  function times(a: Value, b: Value): NumberValue {
+    const isMoney = (v: Value) => v.t === 'number' && !isPlain(v) && isCountable(v);
+    const counted = (v: Value) => {
+      const [unitName, ...more] = v.t === 'number' ? Object.keys(v.dimensions).map(k => units.get(v.units[k]!)?.name) : [];
+      return v.t === 'number' && !more.length && PERIODS.has(unitName ?? '') && Object.values(v.dimensions)[0] === 1 ? number(math.fromExact(amountOf(v))) : v;
+    };
+    return multiply(isMoney(b) ? counted(a) : a, isMoney(a) ? counted(b) : b);
+  }
   function divide(a: Value, b: Value): NumberValue {
     const x = asNumber(a), y = asNumber(b);
     if (math.isZero(y.v)) fail('division-by-zero', 'Division by zero');
@@ -227,7 +236,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   const isEqual = (a: Value, b: Value) => a.t === b.t && (a.t !== 'number' || sameUnits(a, exchange(b as NumberValue, a))) && !compare(a, b);
 
   const operators: Record<string, (a: Value, b: Value) => Value> = {
-    '+': add, '-': subtract, '*': multiply, of: multiply, '/': divide, '^': power,
+    '+': add, '-': subtract, '*': times, of: multiply, '/': divide, '^': power,
     '=': (a, b) => boolean(isEqual(a, b)), '==': (a, b) => boolean(isEqual(a, b)),
     '!=': (a, b) => boolean(!isEqual(a, b)), '<>': (a, b) => boolean(!isEqual(a, b)),
     '<': (a, b) => boolean(compare(a, b) < 0), '<=': (a, b) => boolean(compare(a, b) <= 0),

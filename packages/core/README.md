@@ -31,10 +31,11 @@ document.render(markdown); // ... You pay €45.38.
 | `price = €12.50` | Defines a variable. The order of lines does not matter. |
 | `price * 3` or `Total: price * 3` | A line that is a formula is calculated. |
 | `We need {{ qty = 3 }} for {{ qty * price }}` | Formulas and variables inside a sentence. |
-| `€90 * 2 nights`, `sum / 4 people` | A word after a number can say what you count. |
+| `€90 * 2 tickets`, `sum / 4 people` | A word after a number can say what you count. |
 | `sum`, `avg`, `prev` | The block of lines above, or the last result. |
 | `20% of 50`, `20% off €80`, `€250 + 21%`, `12 as % of 48` | Percentages. |
 | `90 km / 1 h 30 min`, `5 km to mi`, `85 EUR/h * 90 min` | Units and rates. |
+| `€118.50/night * 2 nights`, `€40/month * 1 year` | Prices per night, day, week, month or year. `€118.50 * 2 nights` gives the same. |
 | `2027-01-31 + 1 month`, `today + 2 weeks` | Dates. |
 | `[7, 8.5] * 2` | Lists. |
 | `"a" & 1` | Text needs quotes, and `&` joins. |

@@ -88,8 +88,16 @@ describe('Excel', () => {
     assert.deepEqual(formulas('- 2 h 30 min\n- 45 min\n- 1 h\n\ntime = sum\ntime * 85 EUR/h\ntime in min\ntime + 15 min\nd = 90 km\nd / time\n30 min * 85 EUR/h'),
       ['SUM(B2,B3/60,B4)', 'B5*85', 'B5*60', 'B5+15/60', 'B9/B5', '30*85/60']);
   });
+  it('converts to rates and percentages', () => {
+    assert.deepEqual(formulas('d = 90 km\nt = 45 min\nd / t to km/h\nd / t to mi/h\nt to %\n€20 / €80 to %\n€20 as % of €80\n€20 as a % of €80'),
+      ['B2/B3*60', 'B2/B3*37.28227153424004', '20/80', '20/80', '20/80']);
+  });
+  it('reads on and off like the document does', () => {
+    assert.deepEqual(formulas('on = 200\noff = 10% off on\n10% on off\non * off'), ['B2*(1-10%)', 'B3*(1+10%)', 'B2*B3']);
+  });
   it('leaves out words for what is counted', () => {
     assert.deepEqual(formulas('€90 * 2 nights\nprev / 4 people'), ['90*2', 'B2/4']);
+    assert.deepEqual(formulas('€90/night * 2 nights\n3 days * €12\nstay = 2 nights\n€90 * stay\n€90 * 2 beds'), ['90*2', '3*12', '90*B4', '90*2']);
     const custom = createEngine({ locale: 'en-US', units: { 'box, boxes': null } });
     assert.ok(!content('a = 6 boxes\na / 2 boxes', custom).includes('<f>'), 'own units are not words');
   });

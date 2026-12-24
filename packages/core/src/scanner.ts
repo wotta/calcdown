@@ -21,10 +21,11 @@ export function classify(tokens: RawToken[], index: number, isVariable: (name: s
   if (kind !== 'name') return kind;
   if (tokens[index + 1]?.text === '(') return 'function';
   if (RESERVED.has(text)) return 'operator';
-  if (isVariable(text)) return 'name';
+  const previous = tokens[index - 1]?.kind === 'space' ? index - 2 : index - 1, before = tokens[previous];
+  const followsValue = before && (/^[)\]%€$£]$/.test(before.text) || (before.kind !== 'operator' && (before.kind !== 'name' || classify(tokens, previous, isVariable, isUnit) !== 'operator')));
+  // After a value these are operators for the parser, also when a variable has the same name.
+  if (isVariable(text) && !(SOFT_PRECEDENCE.has(text) && followsValue)) return 'name';
   if (LINES_ABOVE.has(text)) return 'function';
-  const before = tokens.slice(Math.max(0, index - 2), index).findLast(t => t.kind !== 'space');
-  const followsValue = before && (before.kind !== 'operator' || /^[)\]%€$£]$/.test(before.text));
   if ((SOFT_PRECEDENCE.has(text) && followsValue) || (text === 'a' && tokens[index + 2]?.text === '%')) return 'operator';
   // A word after a number is a unit, or what is counted: 2 nights.
   return isUnit(text) || SCALES.has(text) || before?.kind === 'number' ? 'number' : 'name';

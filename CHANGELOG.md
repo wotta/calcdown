@@ -7,7 +7,7 @@
 First release.
 
 - **Core:** variables, tables, units, money, percentages, dates and lists inside Markdown text, calculated with exact numbers
-- **Core:** words for what you count, such as `€90 * 2 nights`
+- **Core:** words for what you count, such as `€90 * 2 tickets`, and prices per night, day, week, month or year
 - **Core:** follows the notation of a locale, and only calculates again what changed
 - **Core:** your own functions, units, variables, rates and blocks, with charts as an included extension
 - **Core:** output as Markdown, HTML, CSV, Excel and JSON
