@@ -1,17 +1,13 @@
 import { createEngine } from '@calcdown/core';
-import { chart } from '@calcdown/core/chart';
-import { csv } from '@calcdown/core/csv';
-import { html } from '@calcdown/core/html';
-import { json } from '@calcdown/core/json';
-import { markdown } from '@calcdown/core/markdown';
-import { xlsx } from '@calcdown/core/xlsx';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
 const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'copy', 'excel', 'print', 'stats'];
 const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
 
-const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: charts.checked ? [chart()] : [] });
+// From outputs.js, which can still be loading.
+let outputs = globalThis.calcdownOutputs;
+const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: outputs && charts.checked ? [outputs.chart()] : [] });
 let engine = createSettings();
 locale.options[0].text = `Browser (${engine.locale})`;
 
@@ -25,7 +21,8 @@ let loaded = Object.keys(examples).find(isExample) ?? example.value;
 example.value = loaded;
 
 function outputOf(document) {
-  const options = { errors: errors.value };
+  if (!outputs) return '';
+  const { csv, html, json, markdown } = outputs, options = { errors: errors.value };
   switch (format.value) {
     case 'markdown': return document.render(markdown, options);
     case 'html': return document.render(html, { ...options, page: true });
@@ -76,18 +73,27 @@ for (const setting of [numbers, locale, charts]) {
 }
 for (const setting of [format, errors]) setting.addEventListener('change', () => showOutput(editor.document));
 
+for (const button of [excel, print]) button.disabled = !outputs;
+addEventListener('calcdown-outputs', () => {
+  outputs = globalThis.calcdownOutputs;
+  for (const button of [excel, print]) button.disabled = false;
+  // The browser can have kept these choices from an earlier visit.
+  if (charts.checked) engine = editor.engine = createSettings();
+  if (format.value) showOutput(editor.document);
+});
+
 copy.addEventListener('click', async () => {
   await navigator.clipboard.writeText(outputOf(editor.document));
   copy.textContent = 'Copied';
   setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
 });
 excel.addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([editor.document.render(xlsx)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const url = URL.createObjectURL(new Blob([editor.document.render(outputs.xlsx)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   Object.assign(document.createElement('a'), { href: url, download: 'calcdown.xlsx' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 print.addEventListener('click', () => {
-  const frame = Object.assign(document.createElement('iframe'), { srcdoc: editor.document.render(html, { page: true, errors: errors.value }) });
+  const frame = Object.assign(document.createElement('iframe'), { srcdoc: editor.document.render(outputs.html, { page: true, errors: errors.value }) });
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.addEventListener('load', () => {
     frame.contentWindow.addEventListener('afterprint', () => frame.remove());

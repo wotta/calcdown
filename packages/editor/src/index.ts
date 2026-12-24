@@ -98,8 +98,10 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
 
   // Charts and other drawn blocks stand beside their source, to the right of all text they would otherwise cover.
   function draw(): void {
-    const starts = current!.extensionLines, margin = drawings.offsetWidth, space = root.clientWidth, rows = mirror.children as HTMLCollectionOf<HTMLElement>;
+    const starts = current!.extensionLines;
     while (drawings.children.length > starts.length) drawings.lastChild!.remove();
+    if (!starts.length) return; // Reading sizes makes the browser do its layout right away, which is slow.
+    const margin = drawings.offsetWidth, space = root.clientWidth, rows = mirror.children as HTMLCollectionOf<HTMLElement>;
     if (!margin) return;
     const range = page.createRange(), left = mirror.getBoundingClientRect().left;
     const textEnd = (line: number, bottom: number) => {

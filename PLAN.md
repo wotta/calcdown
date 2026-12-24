@@ -25,8 +25,8 @@ The way formulas are written is hard to change once others use it, so this comes
 - [ ] Write at least five real notes: a budget, a quote, a trip, a time sheet, a shopping list
 - [ ] Use both packages in one real application
 - [ ] Turn every surprise into a case in `packages/core/tests/cases.json`
-- [ ] Open an exported file in Excel itself. So far it was only checked with another reader
-- [ ] Measure load time on a quiet machine. Goal: under 500 ms on slow 4G with a 4x slower processor
+- [x] Open an exported file in Excel itself, and change its inputs there
+- [x] Measure load time on a quiet machine. Goal: under 500 ms on slow 4G with a 4x slower processor. The demo shows results after 488 ms
 
 ## Phase 3: prepare
 

@@ -36,6 +36,7 @@ export function createLocale(name = detectLocale()) {
     if (!formatter) formats.set(key, formatter = new Intl.NumberFormat(name, { ...latin, ...options }));
     return formatter.format(decimal as Intl.StringNumericLiteral).replace(/[\u00a0\u202f]/g, ' ');
   }
+  const digits = new Map<string, number>();
   // Made when first used, because each one takes about a millisecond.
   const later = <T>(make: () => T) => {
     let made: T | undefined;
@@ -66,7 +67,11 @@ export function createLocale(name = detectLocale()) {
     scientific: (x: number) => String(+x.toPrecision(6)).replace('.', decimalComma ? ',' : '.'),
     percent: (fraction: string) => format('percent', fraction, { style: 'percent', maximumFractionDigits: 2 }),
     money: (decimal: string, currency: string) => format(currency, decimal, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }),
-    moneyDigits: (currency: string) => new Intl.NumberFormat(name, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2,
+    moneyDigits(currency: string): number {
+      let count = digits.get(currency);
+      if (count === undefined) digits.set(currency, count = new Intl.NumberFormat(name, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2);
+      return count;
+    },
     date: (seconds: number) => (seconds % 86400 ? dayAndTime() : day()).format(seconds * 1000).replace(/[\u00a0\u202f]/g, ' '),
     weekday: (seconds: number) => weekday().format(seconds * 1000),
   };
