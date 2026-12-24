@@ -15,7 +15,24 @@
   "dependencies": {
     "@calcdown/core": "0.1.0"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wotta/calcdown.git",
+    "directory": "packages/editor"
+  },
+  "homepage": "https://github.com/wotta/calcdown/tree/main/packages/editor#readme",
+  "bugs": "https://github.com/wotta/calcdown/issues",
+  "keywords": [
+    "markdown",
+    "calculator",
+    "editor",
+    "textarea",
+    "spreadsheet",
+    "formula",
+    "syntax-highlighting",
+    "notes"
+  ],
   "engines": {
     "node": ">=20"
   }

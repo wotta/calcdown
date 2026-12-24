@@ -12,11 +12,11 @@ Goal: `@calcdown/core` and `@calcdown/editor` 0.1.0 on npm. Both have `"private"
 
 ## Phase 1: decide
 
-- [ ] License. Suggestion: MIT when the packages are public
-- [ ] Public or private packages. Private ones need a paid npm plan
-- [ ] Keep this repository private, or open it at release. A public package shows its compiled code either way
-- [ ] Create the free npm organisation `calcdown` at https://www.npmjs.com/org/create, with two-factor authentication on the account
-- [ ] Fallback when that name is taken: `@<npm username>/calcdown-core` and `@<npm username>/calcdown-editor`
+- [x] License: MIT
+- [x] Public packages
+- [x] Open this repository at release
+- [x] Create the free npm organisation `calcdown`
+- [x] Turn on two-factor authentication on the npm account
 
 ## Phase 2: try it
 
@@ -30,17 +30,19 @@ The way formulas are written is hard to change once others use it, so this comes
 
 ## Phase 3: prepare
 
-- [ ] Add `LICENSE` to the root and both packages, and set `license` in each `package.json`
-- [ ] Add `repository`, `homepage` and `keywords` to both packages
-- [ ] Replace the relative links between the READMEs, because they do not work on npm
-- [ ] Add `CHANGELOG.md`
-- [ ] Run tests and build on GitHub Actions for every push, on Node 22 and 24
-- [ ] State which browsers are supported. Only Chrome is tested; Firefox, Safari and phones are on hold
+- [x] Add `LICENSE` to the root and both packages, and set `license` in each `package.json`
+- [x] Add `repository`, `homepage` and `keywords` to both packages
+- [x] Replace the relative links between the READMEs, because they do not work on npm
+- [x] Add `CHANGELOG.md`
+- [x] Run tests and build on GitHub Actions for every push, on Node 22 and 24
+- [x] State which browsers are supported. Only Chrome is tested; Firefox, Safari and phones are on hold
 
 ## Phase 4: publish
 
 - [ ] Remove `"private": true` from both packages
 - [ ] `npm test && npm run build`, then `npm pack --dry-run` per package to check its files
+- [ ] Set the release date in `CHANGELOG.md`
+- [ ] Make the GitHub repository public, so the links on npm work
 - [ ] `npm publish --access public` in `packages/core` first, then in `packages/editor`, which depends on it
 - [ ] Install both in an empty project and run the README examples
 - [ ] Tag the commit `v0.1.0` and push the tag

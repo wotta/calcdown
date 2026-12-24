@@ -1,0 +1,13 @@
+# Changelog
+
+`@calcdown/core` and `@calcdown/editor` always get the same version number.
+
+## 0.1.0 (not released yet)
+
+First release.
+
+- **Core:** variables, tables, units, money, percentages, dates and lists inside Markdown text, calculated with exact numbers
+- **Core:** follows the notation of a locale, and only calculates again what changed
+- **Core:** your own functions, units, variables, rates and blocks, with charts as an included extension
+- **Core:** output as Markdown, HTML, CSV, Excel and JSON
+- **Editor:** a text field with highlighting, live results and charts

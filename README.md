@@ -30,3 +30,7 @@ npm run bench     # speed of large documents
 Tests for formulas are data in `packages/core/tests/cases.json`, so a version in another language can use the same list.
 
 The `prototype` folder holds the single-file version this started with.
+
+## License
+
+[MIT](LICENSE). See the [changelog](CHANGELOG.md) for what changed per version.
