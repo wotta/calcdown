@@ -2,14 +2,16 @@ import { fail } from './errors.ts';
 import { date } from './operations.ts';
 import type { Operations } from './operations.ts';
 import { EMPTY, list, text } from './values.ts';
+import type { Parser } from './parser.ts';
 import type { DateValue, NumberValue, Value } from './values.ts';
 
 const DAY = 86400;
 
 export type CalcFunction = (...args: Value[]) => Value;
 
-export function createFunctions(ops: Operations, now: () => Date) {
-  const { asNumber, asDate, asList, compare, isEqual, format, count } = ops;
+/** `parse` reads the value in a condition such as ">€10". */
+export function createFunctions(ops: Operations, now: () => Date, parse: Parser) {
+  const { asNumber, asDate, asList, compare, isComparable, isEqual, format, count } = ops;
 
   const flat = (values: Value[]): Value[] => values.flatMap(v => (v.t === 'list' ? flat(v.v) : v));
   const numbers = (values: Value[]) => flat(values).filter((v): v is NumberValue => v.t === 'number');
@@ -22,7 +24,47 @@ export function createFunctions(ops: Operations, now: () => Date) {
     return all.length ? all.reduce<Value>((a, b) => ops.add(a, b), all.shift()!) : count(0);
   };
   const average = (values: Value[]): Value => ops.divide(sum(values), count(some(numbers(values)).length));
-  const matches = (range: Value | undefined, wanted: Value | undefined) => asList(range).flatMap((v, i) => (wanted && isEqual(v, wanted) ? i : []));
+  /** Like isEqual, but capitals make no difference. */
+  const isSame = (a: Value, b: Value) => (a.t === 'text' && b.t === 'text' ? a.v.toLowerCase() === b.v.toLowerCase() : isEqual(a, b));
+  /** A mistake such as looking for 10 in a list of prices would otherwise just find nothing. */
+  function checkComparable(values: Value[], wanted: Value): void {
+    const filled = values.filter(v => v.t !== 'empty'), other = filled.find(v => v.t === wanted.t) ?? filled[0];
+    if (!other || filled.some(v => isComparable(v, wanted))) return;
+    fail('type', `Can't compare ${ops.describe(other)} with ${ops.describe(wanted)}${other.t === 'number' && wanted.t === 'number' ? '. Write the same unit, as in ">€10"' : ''}`);
+  }
+  const positions = (values: Value[], accepts: (v: Value) => boolean) => values.flatMap((v, i) => (accepts(v) ? i : []));
+
+  /** The value of a text such as "€10", or the text itself when it is not a plain value. */
+  function readValue(source: string): Value {
+    const { literal, error, run } = parse(source);
+    if (!source) return EMPTY;
+    try {
+      return literal && !error ? run(() => EMPTY) : text(source);
+    } catch {
+      return text(source);
+    }
+  }
+  /** Where the values are that equal `wanted`, or that meet a condition such as ">€10" or "<>food". */
+  function matches(range: Value | undefined, wanted: Value | undefined): number[] {
+    const values = asList(range);
+    if (!wanted) return fail('argument', 'Needs a range and what to look for');
+    if (wanted.t !== 'text') {
+      const found = positions(values, v => isSame(v, wanted));
+      if (!found.length && wanted.t === 'number' && values.some(v => v.t === 'number')) checkComparable(values, wanted);
+      return found;
+    }
+    const [, op = '', rest = ''] = /^(<=|>=|<>|!=|==?|<|>)?\s*(.*?)\s*$/s.exec(wanted.v)!, value = readValue(rest);
+    if (op[0] === '<' && op !== '<>' || op[0] === '>') {
+      checkComparable(values, value);
+      const accepts = { '<': (n: number) => n < 0, '<=': (n: number) => n <= 0, '>': (n: number) => n > 0, '>=': (n: number) => n >= 0 }[op]!;
+      // Other cells, such as "n/a" in a column of prices, do not count.
+      return positions(values, v => v.t === value.t && v.t !== 'empty' && accepts(compare(v, value)));
+    }
+    const literally = text(op ? rest : wanted.v), equals = (v: Value) => isSame(v, value) || isSame(v, literally);
+    const found = positions(values, equals);
+    if (!found.length && value.t === 'number' && values.some(v => v.t === 'number')) checkComparable(values, value);
+    return op === '<>' || op === '!=' ? positions(values, v => !equals(v)) : found;
+  }
   const places = (v: Value | undefined) => (v ? ops.wholeNumber(asNumber(v).v) : 0);
   const today = (): DateValue => {
     const n = now();
@@ -42,6 +84,15 @@ export function createFunctions(ops: Operations, now: () => Date) {
     COUNT: (...values) => count(flat(values).filter(v => v.t !== 'empty').length),
     COUNTIF: (range, wanted) => count(matches(range, wanted).length),
     SUMIF: (range, wanted, values) => sum(matches(range, wanted).map(i => asList(values)[i] ?? EMPTY)),
+    LOOKUP: (wanted, range, results, fallback) => {
+      const values = asList(range), found = asList(results);
+      if (values.length !== found.length) fail('argument', 'Lists have different lengths');
+      const i = values.findIndex(v => isSame(v, wanted!));
+      if (i >= 0) return found[i]!;
+      if (fallback) return fallback;
+      if (wanted!.t === 'number') checkComparable(values, wanted!);
+      return fail('argument', `Can't find ${wanted!.t === 'text' ? `"${wanted!.v}"` : format(wanted!) || 'an empty value'}`);
+    },
     ROUND: (v, n) => ops.round(asNumber(v), places(n), 'nearest'),
     FLOOR: (v, n) => ops.round(asNumber(v), places(n), 'down'),
     CEIL: (v, n) => ops.round(asNumber(v), places(n), 'up'),

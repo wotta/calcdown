@@ -250,7 +250,8 @@ export function createOperations(math: Arithmetic, locale: Locale) {
     const x = a.v, y = (b as typeof a).v;
     return x === y ? 0 : x < y ? -1 : 1;
   }
-  const isEqual = (a: Value, b: Value) => a.t === b.t && (a.t !== 'number' || sameUnits(a, exchange(b as NumberValue, a))) && !compare(a, b);
+  const isComparable = (a: Value, b: Value) => a.t === b.t && (a.t !== 'number' || sameUnits(a, exchange(b as NumberValue, a)));
+  const isEqual = (a: Value, b: Value) => isComparable(a, b) && !compare(a, b);
 
   const operators: Record<string, (a: Value, b: Value) => Value> = {
     '+': add, '-': subtract, '*': times, of: multiply, '/': divide, '^': power,
@@ -312,7 +313,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
 
   return {
     math, locale, number, count, percentage, inUnit, isPlain, isCountable, acceptsCount, format, toData, describe, asNumber, asDate, asBoolean, asList, wholeNumber,
-    add, subtract, multiply, divide, power, negate, compare, isEqual, apply, convert, round, alignPeriods, isPerPeriod, decimalsOf,
+    add, subtract, multiply, divide, power, negate, compare, isComparable, isEqual, apply, convert, round, alignPeriods, isPerPeriod, decimalsOf,
     fromData, defineUnit, setRates,
     isCurrency: (dimension: string) => currencies.has(dimension),
     unitInfo: (name: string) => units.get(name),

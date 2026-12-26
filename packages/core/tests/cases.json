@@ -797,6 +797,47 @@
       {
         "formula": "6 h 45 min",
         "result": "6.75 h"
+      },
+      {
+        "formula": "COUNTIF([1, 5, 10], \">1\") + COUNTIF([5%, 20%], \">10%\")",
+        "result": "3"
+      },
+      {
+        "formula": "COUNTIF([1, 5, 10], \"5\")",
+        "result": "1"
+      },
+      {
+        "formula": "COUNTIF([\"a\", \"b\"], 5)",
+        "result": "0"
+      },
+      {
+        "formula": "COUNTIF([1200, 900], \">1,000\")",
+        "result": "1"
+      },
+      {
+        "formula": "COUNTIF([€5], \">1\")",
+        "error": "type",
+        "message": "as in \">€10\""
+      },
+      {
+        "formula": "COUNTIF([1])",
+        "error": "argument",
+        "message": "what to look for"
+      },
+      {
+        "formula": "LOOKUP(\"c\", [\"a\", \"b\"], [1, 2])",
+        "error": "argument",
+        "message": "Can't find \"c\""
+      },
+      {
+        "formula": "LOOKUP(\"a\", [\"a\", \"b\"], [1])",
+        "error": "argument",
+        "message": "different lengths"
+      },
+      {
+        "formula": "LOOKUP()",
+        "error": "argument",
+        "message": "a list"
       }
     ],
     "documents": [
@@ -1759,6 +1800,39 @@
             "6.67"
           ]
         }
+      },
+      {
+        "name": "conditions and looking up values",
+        "source": "limit = €10\n\n[costs]\n| Item | Kind | Price | Km | Day |\n|---|---|---|---|---|\n| Train | travel | €34.20 | 90 km | 2027-01-04 |\n| Hotel | Stay | €200 | | 2027-01-05 |\n| Bus | Travel | €10 | 5 km | 2027-02-01 |\n| Gift | | n/a | | |",
+        "evaluate": {
+          "SUMIF(costs.Kind, \"travel\", costs.Price)": "€44.20",
+          "SUMIF(costs.Kind, \"=TRAVEL\", costs.Price)": "€44.20",
+          "SUMIF(costs.Price, \">€10\", costs.Price)": "€234.20",
+          "COUNTIF(costs.Price, \">€10\")": "2",
+          "COUNTIF(costs.Price, \">= €10\")": "3",
+          "COUNTIF(costs.Price, \"<€34.20\")": "1",
+          "COUNTIF(costs.Price, \"<=€34.20\")": "2",
+          "COUNTIF(costs.Price, \"€10\")": "1",
+          "COUNTIF(costs.Price, \"<>€10\")": "3",
+          "COUNTIF(costs.Kind, \"<>travel\")": "2",
+          "COUNTIF(costs.Kind, \"=\")": "1",
+          "COUNTIF(costs.Kind, \"<>\")": "3",
+          "COUNTIF(costs.Km, \">6000 m\")": "1",
+          "COUNTIF(costs.Day, \">=2027-01-05\")": "2",
+          "COUNTIF(costs.Price, \">10\")": "! type",
+          "COUNTIF(costs.Price, \"10\")": "! type",
+          "COUNTIF(costs.Price, 10)": "! type",
+          "COUNTIF(costs.Price, \">5 km\")": "! type",
+          "COUNTIF(costs.Day, \">soon\")": "! type",
+          "COUNTIF(costs.Price, \">\" & limit)": "2",
+          "COUNTIF([€5, €20] > limit, true)": "1",
+          "LOOKUP(\"hotel\", costs.Item, costs.Price)": "€200.00",
+          "LOOKUP(\"Train\", costs.Item, costs.Price) * 2": "€68.40",
+          "LOOKUP(€10, costs.Price, costs.Item)": "Bus",
+          "LOOKUP(\"Boat\", costs.Item, costs.Price)": "! argument",
+          "LOOKUP(\"Boat\", costs.Item, costs.Price, €0)": "€0.00",
+          "LOOKUP(10, costs.Price, costs.Item)": "! type"
+        }
       }
     ],
     "locale": "en-US"
@@ -1871,6 +1945,14 @@
       {
         "formula": "10 m2 * €34,95/m²",
         "result": "€ 349,50"
+      },
+      {
+        "formula": "COUNTIF([€1.200,50; €900]; \">€1.000,25\")",
+        "result": "1"
+      },
+      {
+        "formula": "SUMIF([1,5; 2,5]; \">1,5\"; [10; 20])",
+        "result": "20"
       }
     ],
     "documents": [
