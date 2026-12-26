@@ -137,33 +137,33 @@ ${body}
 
 const STYLE = `
 :root { color-scheme: light; }
-body { max-width: 720px; margin: 40px auto; padding: 0 20px; font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: #403c3e; background: #fff; }
+body { max-width: 720px; margin: 40px auto; padding: 0 20px; font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: #34454C; background: #fff; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.4em 0 .5em; font-weight: 800; }
 h1 { margin-top: 0; font-size: 34px; font-weight: 900; }
 h2 { font-size: 24px; }
 h3, h4, h5, h6 { font-size: 19px; }
-a, .calcdown-error { color: #E11486; }
+a, .calcdown-error { color: #AE5224; }
 table { border-collapse: collapse; margin: 1em 0; font-variant-numeric: tabular-nums; }
 caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
-th, td { padding: 6px 14px; border-bottom: 1px solid #e6e0e3; text-align: left; vertical-align: top; }
-thead th { background: #E0F5FF; }
-.calcdown-calculation { background: #FAF1F7; }
+th, td { padding: 6px 14px; border-bottom: 1px solid #DADEDF; text-align: left; vertical-align: top; }
+thead th { background: #D3EBE0; }
+.calcdown-calculation { background: #FCF2E8; }
 .calcdown-calculation th { font-weight: 400; }
 .calcdown-calculation td { text-align: right; }
 .calcdown-result { font-weight: 700; }
 blockquote, pre, .calcdown-note { margin: 1em 0; padding: 10px 16px; border-radius: 8px; }
-blockquote { background: #DFFFF3; }
-pre, code { font: inherit; background: #F7F0FF; border-radius: 4px; }
+blockquote { background: #E5F3ED; }
+pre, code { font: inherit; background: #EBECED; border-radius: 4px; }
 pre { white-space: pre-wrap; }
 code { padding: 1px 5px; }
-.calcdown-note { background: #F9EFE3; }
+.calcdown-note { background: #F9E2CF; }
 figure { margin: 1.2em 0; }
 figure svg { max-width: 100%; height: auto; }
 @media screen {
   .calcdown-mermaid { overflow-x: auto; }
   .calcdown-mermaid svg { min-width: var(--calcdown-min-width, 0); }
 }
-hr { border: 0; border-top: 1px solid #e6e0e3; margin: 1.6em 0; }
+hr { border: 0; border-top: 1px solid #DADEDF; margin: 1.6em 0; }
 @media screen and (max-width: 600px) {
   body { margin: 24px auto; padding: 0 16px; overflow-wrap: break-word; }
   h1 { font-size: 28px; }
@@ -171,7 +171,7 @@ hr { border: 0; border-top: 1px solid #e6e0e3; margin: 1.6em 0; }
   /* The shadow at a side shows that there is more. The white that hides it moves along with the table. */
   .calcdown-table { display: block; overflow-x: auto; font-size: 15px;
     background: linear-gradient(90deg, #fff 30%, #fff0) 0 0 / 40px 100% local no-repeat, linear-gradient(270deg, #fff 30%, #fff0) 100% 0 / 40px 100% local no-repeat,
-      linear-gradient(90deg, #403c3e40, #403c3e00) 0 0 / 14px 100% scroll no-repeat, linear-gradient(270deg, #403c3e40, #403c3e00) 100% 0 / 14px 100% scroll no-repeat; }
+      linear-gradient(90deg, #34454C40, #34454C00) 0 0 / 14px 100% scroll no-repeat, linear-gradient(270deg, #34454C40, #34454C00) 100% 0 / 14px 100% scroll no-repeat; }
   .calcdown-table caption { font-size: 17px; }
   .calcdown-table td[style$="right"] { white-space: nowrap; }
 }

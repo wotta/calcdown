@@ -97,7 +97,7 @@ describe('charts', () => {
     const document = engine.run(SOURCE), result = document.drawExtension(7);
     assert.deepEqual(document.extensionLines, [7]);
     assert.ok(result.ok);
-    assert.equal(result.html.match(/<path d="M[^"]*" fill="#E11486"/g)?.length, 3);
+    assert.equal(result.html.match(/<path d="M[^"]*" fill="#AE5224"/g)?.length, 3);
     assert.ok(result.html.includes('Costs &#38; more') && result.html.includes('&#60;b&#62;Train') && !result.html.includes('<b>'));
     assert.ok(result.html.includes('€118.50') && result.html.includes('-€12.00'));
     assert.ok(!/NaN|undefined|Infinity/.test(result.html));
