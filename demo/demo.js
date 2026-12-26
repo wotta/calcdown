@@ -2,8 +2,8 @@ import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'stats'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
@@ -56,10 +56,10 @@ const isExample = name => !!stored && stored.startsWith(name.endsWith('formulas'
 let loaded = Object.keys(examples).find(isExample) ?? example.value;
 example.value = loaded;
 
-function outputOf(document) {
+function outputOf(document, kind = format.value) {
   if (!outputs) return '';
   const { csv, html, json, markdown } = outputs, options = { errors: errors.value };
-  switch (format.value) {
+  switch (kind) {
     case 'markdown': return document.render(markdown, options);
     case 'html': return document.render(html, { ...options, page: true });
     case 'json': return document.render(json);
@@ -81,6 +81,7 @@ function showOutput(document) {
   output.hidden = !format.value || isHtml;
   preview.hidden = !isHtml;
   copy.hidden = !format.value;
+  openOutput.textContent = format.value ? 'Open in new tab' : 'Open as HTML';
   errorsLabel.hidden = !['markdown', 'html'].includes(format.value);
   main.classList.toggle('split', !!format.value);
   // Browsers need seconds to show millions of characters. Copy still gives all of it.
@@ -119,10 +120,10 @@ for (const setting of [numbers, locale, charts, diagrams]) {
 }
 for (const setting of [format, errors]) setting.addEventListener('change', () => showOutput(editor.document));
 
-for (const button of [excel, print]) button.disabled = !outputs;
+for (const button of [excel, print, openOutput]) button.disabled = !outputs;
 addEventListener('calcdown-outputs', () => {
   outputs = globalThis.calcdownOutputs;
-  for (const button of [excel, print]) button.disabled = false;
+  for (const button of [excel, print, openOutput]) button.disabled = false;
   if (charts.checked || diagrams.checked) engine = editor.engine = createSettings();
   if (format.value) showOutput(editor.document);
 });
@@ -143,6 +144,21 @@ async function diagramsReady(document) {
   const pending = () => document.extensionLines.map(line => document.drawExtension(line)).find(drawing => drawing.ok && drawing.pending)?.pending;
   for (let next = pending(); next; next = pending()) await next;
 }
+openOutput.addEventListener('click', async () => {
+  const kind = format.value || 'html', { document } = editor;
+  // Browsers only allow a new tab right after the click, so it is opened before the diagrams are ready.
+  const tab = open('', '_blank');
+  if (!tab) return alert('Your browser blocked the new tab.');
+  if (kind === 'html') {
+    tab.document.body.textContent = 'Loading…';
+    await diagramsReady(document);
+  }
+  // The page is part of this site when it is opened like this, so nothing in it may run as a script.
+  const text = outputOf(document, kind), isHtml = kind === 'html';
+  const content = isHtml ? text.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`) : text;
+  // The address stays valid as long as this page is open, so the new tab can be reloaded.
+  tab.location.replace(URL.createObjectURL(new Blob([content], { type: `text/${isHtml ? 'html' : 'plain'};charset=utf-8` })));
+});
 print.addEventListener('click', async () => {
   await diagramsReady(editor.document);
   const frame = Object.assign(document.createElement('iframe'), { srcdoc: editor.document.render(outputs.html, { page: true, errors: errors.value }) });
