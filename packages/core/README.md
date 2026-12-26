@@ -57,7 +57,15 @@ total = SUM(costs.Total)
 first = costs.D2
 ```
 
-**Functions:** `SUM AVG MEDIAN MIN MAX COUNT COUNTIF SUMIF ROUND FLOOR CEIL ABS SQRT MOD CHANGE IF LEN UPPER LOWER JOIN SORT UNIQUE ITEM TODAY YEAR MONTH DAY WEEKDAY WORKDAYS`
+**Functions:** `SUM AVG MEDIAN MIN MAX COUNT COUNTIF SUMIF LOOKUP ROUND FLOOR CEIL ABS SQRT MOD CHANGE IF LEN UPPER LOWER JOIN SORT UNIQUE ITEM TODAY YEAR MONTH DAY WEEKDAY WORKDAYS`
+
+| Write | Result |
+|---|---|
+| `SUMIF(costs.Item, "train", costs.Total)` | The total of the rows with this item. Capitals make no difference. |
+| `COUNTIF(costs.Price, ">€10")` | Also with `<`, `>=`, `<=` and `<>`. The unit must match, so `">10"` is an error for prices. |
+| `COUNTIF(costs.Price > limit, true)` | A condition with a variable. |
+| `LOOKUP("Train", costs.Item, costs.Price)` | The price in the first row with this item. |
+| `LOOKUP("Boat", costs.Item, costs.Price, €0)` | The last value is used when nothing is found. Without it, that is an error. |
 
 Words for what you count work when you multiply or divide money or plain numbers. Next to a real unit they are an error, because `90 km * 2 hrs` is probably a mistake. A line that is clearly a calculation but can't be read shows an error too, instead of being left out of a total.
 

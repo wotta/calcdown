@@ -261,9 +261,10 @@ export interface Engine {
 
 export function createEngine({ numbers = 'exact', locale, now = () => new Date(), extensions = [], ...own }: EngineOptions = {}): Engine {
   const ops = createOperations(arithmetics[numbers], createLocale(locale));
-  const { table, sum, average, today } = createFunctions(ops, now), functions = new Map<string, CalcFunction | string>(table);
+  const { table, sum, average, today } = createFunctions(ops, now, source => parse(source)), functions = new Map<string, CalcFunction | string>(table);
+  const parse = createParser(ops, functions);
   const settings = applyExtensions([...extensions, own], ops, functions);
-  const context: Context = { ops, parse: createParser(ops, functions), sum, average, today, ...settings };
+  const context: Context = { ops, parse, sum, average, today, ...settings };
   return {
     locale: ops.locale.name,
     run: (source, previous) => new CalcDocument(source, context, previous),

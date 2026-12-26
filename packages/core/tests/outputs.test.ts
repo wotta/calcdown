@@ -80,6 +80,11 @@ describe('Excel', () => {
     assert.deepEqual(formulas('5\n6\nsum\navg\nprev * 2'), ['SUM(B2:B3)', 'AVERAGE(B2:B3)', 'B5*2']);
     assert.deepEqual(formulas('1\n2\nsum\n4\nsum\n\n# New\n8\nsum + 1'), ['SUM(B2:B3)', 'SUM(B2:B3,B5)', 'SUM(B7)+1']);
   });
+  it('writes conditions and LOOKUP as values', () => {
+    const table = '[k]\n| Item | Total |\n|---|---|\n| Tea | €2 |\n| Milk | €3 |\n\n';
+    assert.deepEqual(formulas(`${table}a = SUMIF(k.Total, ">€2", k.Total)\nb = LOOKUP("tea", k.Item, k.Total)`), []);
+    assert.deepEqual(formulas(`${table}a = SUMIF(k.Item, "tea", k.Total)`), ["SUMIF('k'!A2:A3,&#34;tea&#34;,'k'!B2:B3)"]);
+  });
   it('keeps percentages', () => {
     assert.deepEqual(formulas('a = 200\nb = 10%\na - b\n15% off a\n5% on a\n20% of a\na + b + 5\n(a + 1) * 2\na - (a - 1)\na / (a * 2)'),
       ['B2*(1-B3)', 'B2*(1-15%)', 'B2*(1+5%)', '20%*B2', 'B2*(1+B3)+5', '(B2+1)*2', 'B2-(B2-1)', 'B2/(B2*2)']);
