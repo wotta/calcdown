@@ -117,18 +117,54 @@ Rule: plan.Target
 Now: plan.Now
 \`\`\`
 
-## Buffer
+## Getting to 20%
 
-months = 3
-buffer = months * needs
+Small changes together close the gap. These are ideas, so fill in your own.
 
-Saving {{ months }} months of needs takes {{ CEIL(buffer / savings) }} months now, and {{ CEIL(buffer / plan.C4) }} months with the rule.
+[changes]
+| Change                           | Saves |
+|----------------------------------|-------|
+| Compare energy and phone plans   | €70   |
+| Plan meals and waste less food   | €60   |
+| Take the bike for short trips    | €60   |
+| Eat out one time less            | €80   |
+| Buy furniture second-hand        | €60   |
+| Wait a week before buying        | €40   |
+
+new_savings = savings + SUM(changes.Saves)
+
+That makes {{ new_savings }} a month, or {{ ROUND(new_savings / income to %) }} of the income. {{ IF(new_savings >= plan.C4, "The 20% is reached.", "Still " & plan.C4 - new_savings & " to go.") }}
+
+## Saving goals
+
+start = 2027-01-01
+
+[goals]
+| Goal             | Amount     | Saved  | Share | Months                                | Ready                 |
+|------------------|------------|--------|-------|---------------------------------------|-----------------------|
+| Buffer           | =3 * needs | €3,000 | 50%   | =CEIL((B2 - C2) / (D2 * new_savings)) | =start + E2 * 1 month |
+| Summer holiday   | €2,000     | €500   | 30%   | =CEIL((B3 - C3) / (D3 * new_savings)) | =start + E3 * 1 month |
+| Washing machine  | €700       | €0     | 20%   | =CEIL((B4 - C4) / (D4 * new_savings)) | =start + E4 * 1 month |
+
+Share is the part of the monthly saving that goes to a goal. {{ IF(SUM(goals.Share) = 100%, "Together they use all of it.", "Together they use " & SUM(goals.Share) & " of it, so change them until it is 100%.") }}
+
+The buffer covers three months of needs and is full in {{ goals.E2 }} months. Without the changes above it would take {{ CEIL((goals.B2 - goals.C2) / (goals.D2 * savings)) }}. When a goal is reached, its share can go to the others.
+
+\`\`\`mermaid
+gantt
+  title Saving goals
+  dateFormat YYYY-MM-DD
+  axisFormat %m-%Y
+  tickInterval 3month
+  {{ goals.Goal }} :{{ start }}, {{ goals.Ready }}
+\`\`\`
 
 ## Sources
 
 - Income: median disposable income of households in 2025, CBS table 86380NED. Taxes and health insurance are already taken off.
 - Spending: the average of all households in 2020, the latest year in CBS table 83676NED. Which pot an item goes in is a choice.
 - Inflation: how much prices rose from 2020 to 2025, from the yearly figures of CBS.
+- The changes and goals are made up.
 `,
   'Splitting a bill': `# Dinner with friends
 
