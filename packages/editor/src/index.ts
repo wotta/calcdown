@@ -151,7 +151,9 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
 
   /** Makes the lines around the screen and removes the others. Returns whether anything can have changed. */
   function decorate(onlyMoved = false): boolean {
-    const top = root.scrollTop, size = root.clientHeight, from = lineAt(top), to = lineAt(top + size) + 1;
+    // After removing lines near the end, the browser only scrolls back once the mirror is shorter too.
+    const size = root.clientHeight, top = Math.min(root.scrollTop, Math.max(0, topOf(lines.length) + height.paddingBottom - size));
+    const from = lineAt(top), to = lineAt(top + size) + 1;
     if (onlyMoved && from >= first && to <= last) return false;
     const start = lineAt(top - size / 2), end = Math.min(lines.length, lineAt(top + size * 1.5) + 1), old = [...mirror.children];
     const rows = Array.from({ length: end - start }, (_, i) => {
