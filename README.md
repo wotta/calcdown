@@ -11,6 +11,8 @@ sum                                  → €1,350.00
 We need {{ chairs = 4 }} chairs, so {{ chairs * €12.50 }} in total.
 ```
 
+[Try the demo](https://wotta.github.io/calcdown/)
+
 | Package | What it does |
 |---|---|
 | [`@calcdown/core`](packages/core) | Reads and calculates documents, and turns them into Markdown, HTML, CSV, Excel or JSON. Works in browsers and Node, without dependencies. |

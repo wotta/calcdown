@@ -43,6 +43,7 @@ The way formulas are written is hard to change once others use it, so this comes
 - [ ] `npm test && npm run build`, then `npm pack --dry-run` per package to check its files
 - [ ] Set the release date in `CHANGELOG.md`
 - [ ] Make the GitHub repository public, so the links on npm work
+- [ ] Turn on GitHub Pages with GitHub Actions as its source, then run the Demo workflow once
 - [ ] `npm publish --access public` in `packages/core` first, then in `packages/editor`, which depends on it
 - [ ] Install both in an empty project and run the README examples
 - [ ] Tag the commit `v0.1.0` and push the tag
