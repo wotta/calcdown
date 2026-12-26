@@ -2,12 +2,43 @@ import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'comment', 'copy', 'excel', 'print', 'stats'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, comment, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'stats'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
-const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: outputs && charts.checked ? [outputs.chart()] : [] });
+// Mermaid is large, so it is only loaded when Diagrams is turned on.
+let mermaidLoading, diagramExtension, diagramCount = 0;
+const brand = { text: '#403c3e', accent: '#E11486', soft: ['#FAF1F7', '#F9EFE3', '#E0F5FF', '#DFFFF3', '#F7F0FF'] };
+function loadMermaid() {
+  return (mermaidLoading ??= new Promise((done, failed) => {
+    const script = Object.assign(document.createElement('script'), { src: 'mermaid.min.js', onerror: failed });
+    script.onload = () => {
+      globalThis.mermaid.initialize({
+        startOnLoad: false, suppressErrorRendering: true, theme: 'base',
+        themeVariables: {
+          fontFamily: '"Source Sans 3", Calibri, system-ui, sans-serif', primaryColor: brand.soft[0], primaryTextColor: brand.text, primaryBorderColor: brand.accent, lineColor: brand.text,
+          secondaryColor: brand.soft[2], tertiaryColor: brand.soft[1], pie1: brand.accent, pie2: brand.text, pie3: '#F28DC4', pie4: '#8E878A', pie5: '#F9D3E6', pie6: '#CFC9CC', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
+        },
+      });
+      done();
+    };
+    document.head.append(script);
+  }));
+}
+// The HTML output has the diagrams that are ready, so it is made again when one is.
+let refreshing;
+function diagramDone() {
+  clearTimeout(refreshing);
+  refreshing = setTimeout(() => { if (format.value === 'html') showOutput(editor.document); }, 50);
+}
+function extensions() {
+  if (!outputs) return [];
+  const isLoaded = !!globalThis.mermaid?.render;
+  if (diagrams.checked && isLoaded) diagramExtension ??= outputs.mermaid({ render: source => globalThis.mermaid.render(`calcdown-diagram-${diagramCount++}`, source).then(drawing => drawing.svg).finally(diagramDone) });
+  return [...(charts.checked ? [outputs.chart()] : []), ...(diagrams.checked && isLoaded ? [diagramExtension] : [])];
+}
+const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: extensions() });
 let engine = createSettings();
 locale.options[0].text = `Browser (${engine.locale})`;
 
@@ -74,7 +105,18 @@ example.addEventListener('change', () => {
   loaded = example.value;
   editor.value = exampleText(loaded);
 });
-for (const setting of [numbers, locale, charts]) {
+async function applyDiagrams() {
+  if (!diagrams.checked) return;
+  try {
+    await loadMermaid();
+  } catch {
+    diagrams.checked = false;
+    alert('Mermaid could not be loaded.');
+  }
+  if (outputs) engine = editor.engine = createSettings();
+}
+diagrams.addEventListener('change', applyDiagrams);
+for (const setting of [numbers, locale, charts, diagrams]) {
   setting.addEventListener('change', () => {
     const unchanged = editor.value === exampleText(loaded);
     engine = editor.engine = createSettings();
@@ -89,6 +131,7 @@ addEventListener('calcdown-outputs', () => {
   for (const button of [excel, print]) button.disabled = false;
   // The browser can have kept these choices from an earlier visit.
   if (charts.checked) engine = editor.engine = createSettings();
+  applyDiagrams();
   if (format.value) showOutput(editor.document);
 });
 

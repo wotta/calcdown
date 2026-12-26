@@ -1,5 +1,5 @@
 import { CalcError, fail, toCalcError } from './errors.ts';
-import type { Settings } from './extensions.ts';
+import type { BlockExtension, Settings } from './extensions.ts';
 import type { Operations } from './operations.ts';
 import type { ParsedFormula, Parser } from './parser.ts';
 import { LINES_ABOVE, OPERATOR_ALIASES, RESERVED, SCALES, SOFT_PRECEDENCE } from './scanner.ts';
@@ -309,8 +309,19 @@ export function readBlockEntry(source: string, textKeys: string[] = []) {
   const [, marker = '', key = null, text = ''] = BLOCK_ENTRY.exec(source) ?? [];
   return { start: marker.length, key, text, isText: key !== null && textKeys.includes(key.toLowerCase()) };
 }
-function readBlockLine(doc: ParsedDocument, context: Context, line: number, textKeys?: string[]): Line {
-  const entry = emptyLine('block'), { start, text, isText } = readBlockEntry(doc.lines[line]!, textKeys);
+const BLOCK_INLINE = /(?<![\p{L}\d{])\{\{([^{}]+)\}\}/gu;
+function readBlockLine(doc: ParsedDocument, context: Context, line: number, extension?: BlockExtension): Line {
+  const entry = emptyLine('block');
+  if (extension?.inline) {
+    for (const m of doc.lines[line]!.matchAll(BLOCK_INLINE)) {
+      const start = m.index + 2;
+      if (!m[1]!.trim()) continue;
+      entry.nodes.push(createNode(context, 'block', m[1]!, line, start, { outerStart: m.index, outerEnd: m.index + m[0].length }));
+      entry.marks.push({ start, end: start + m[1]!.length });
+    }
+    return entry;
+  }
+  const { start, text, isText } = readBlockEntry(doc.lines[line]!, extension?.textKeys);
   if (COMMENT.test(doc.lines[line]!)) entry.isComment = true;
   else if (text && !isText) addNode(entry, createNode(context, 'block', text, line, start));
   return entry;
@@ -323,7 +334,7 @@ export function readDocument(source: string, context: Context): ParsedDocument {
     const isFence = lines[i]!.startsWith(FENCE);
     if (fenced || isFence) {
       if (isFence && !fenced) block = blockOn(lines[i]!, context);
-      doc.entries[i] = !block ? emptyLine('code') : isFence ? emptyLine('block') : readBlockLine(doc, context, i, block.extension.textKeys);
+      doc.entries[i] = !block ? emptyLine('code') : isFence ? emptyLine('block') : readBlockLine(doc, context, i, block.extension);
       if (isFence) fenced = !fenced;
       continue;
     }
@@ -401,7 +412,7 @@ export function updateDocument(previous: ParsedDocument, source: string, context
     if (kind === 'text') doc.entries[i] = readText(doc, context, i);
     if (kind === 'block') {
       const start = lines.slice(0, i).findLast(line => line.startsWith(FENCE))!;
-      doc.entries[i] = readBlockLine(doc, context, i, blockOn(start, context)?.extension.textKeys);
+      doc.entries[i] = readBlockLine(doc, context, i, blockOn(start, context)?.extension);
     }
     if (kind === 'table') {
       const [key, table] = [...doc.tables].find(([, t]) => i >= t.start + 2 && i < t.end) ?? [];

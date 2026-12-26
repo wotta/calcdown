@@ -189,15 +189,20 @@ export class CalcDocument {
   drawExtension(line: number, width = 480): ExtensionResult {
     const block = blockOn(this.lines[line] ?? '', this.#context), { ops, toValue } = this.#context;
     if (!block) return { ok: false, error: { code: 'argument', message: 'No extension draws this block' } };
-    const entries = [];
+    const entries = [], lines = [];
     for (let i = line + 1; i < this.lines.length && !this.lines[i]!.startsWith('```'); i++) {
       if (this.commentStart(i) === 0) continue;
-      const { key, text } = readBlockEntry(this.lines[i]!, block.extension.textKeys), [formula] = this.formulasOnLine(i);
-      if (formula && !formula.result.ok) return { ok: false, error: formula.result.error };
+      const formulas = this.formulasOnLine(i), failed = formulas.find(f => !f.result.ok), [formula] = formulas;
+      if (failed && !failed.result.ok) return { ok: false, error: failed.result.error };
+      if (block.extension.inline) {
+        lines.push({ text: this.lines[i]!, formulas: formulas.map(f => ({ start: f.outerStart, end: f.outerEnd, result: f.result })) });
+        continue;
+      }
+      const { key, text } = readBlockEntry(this.lines[i]!, block.extension.textKeys);
       if (text) entries.push({ key, text, result: formula?.result ?? null });
     }
     try {
-      return { ok: true, ...block.extension.render({ info: block.info, entries, width, locale: this.locale, format: value => ops.format(toValue(value)) }) };
+      return { ok: true, ...block.extension.render({ info: block.info, entries, lines, width, locale: this.locale, format: value => ops.format(toValue(value)) }) };
     } catch (e) {
       return { ok: false, error: { code: 'function', message: (e as Error)?.message ?? String(e) } };
     }

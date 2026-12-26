@@ -14,5 +14,6 @@ First release.
 - **Core:** comments with `//`, for a whole line or after a calculation
 - **Core:** follows the notation of a locale, and only calculates again what changed
 - **Core:** your own functions, units, variables, rates and blocks, with charts as an included extension
+- **Core:** Mermaid diagrams with values of the document, as an included extension
 - **Core:** output as Markdown, HTML, CSV, Excel and JSON
 - **Editor:** a text field with highlighting, live results and charts, and Ctrl+/ to comment out lines

@@ -14,7 +14,7 @@ let browser: Browser, script: string, page: Page;
 const problems: string[] = [];
 
 before(async () => {
-  const contents = `export { createEditor } from '../src/index.ts'; export { createEngine } from '@calcdown/core'; export { chart } from '../../core/src/extensions/chart.ts';`;
+  const contents = `export { createEditor } from '../src/index.ts'; export { createEngine } from '@calcdown/core'; export { chart } from '../../core/src/extensions/chart.ts'; export { mermaid } from '../../core/src/extensions/mermaid.ts';`;
   const [bundle, chrome] = await Promise.all([
     build({ stdin: { contents, resolveDir: path('.') }, alias: { '@calcdown/core': core }, bundle: true, format: 'iife', globalName: 'calcdown', target: 'es2022', charset: 'utf8', write: false }),
     chromium.launch({ channel: 'chrome' }),
@@ -29,14 +29,18 @@ afterEach(async () => {
 });
 
 /** Opens a page with an editor of this size. On the page it is `editor`, and `changes` has what onChange got. */
-async function open(value: string, { width = 900, height = 400, css = '' } = {}): Promise<void> {
+async function open(value: string, { width = 900, height = 400, css = '', diagrams = false } = {}): Promise<void> {
   page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', error => problems.push(String(error)));
   await page.setContent(`<!doctype html><style>${style} body { margin: 0; } #parent { height: 100vh; } ${css}</style><div id="parent"></div>`);
   await page.addScriptTag({ content: script });
+  if (diagrams) await page.addScriptTag({ path: path('../../../node_modules/mermaid/dist/mermaid.min.js') });
   await page.evaluate(value => {
-    const { createEditor, createEngine, chart } = (window as any).calcdown, changes: string[] = [];
-    const engine = createEngine({ locale: 'en-US', extensions: [chart()] });
+    const { createEditor, createEngine, chart, mermaid } = (window as any).calcdown, library = (window as any).mermaid, changes: string[] = [], asked: string[] = [];
+    library?.initialize({ startOnLoad: false, suppressErrorRendering: true });
+    const render = (source: string) => library.render(`diagram${asked.push(source)}`, source).then((drawing: { svg: string }) => drawing.svg);
+    const engine = createEngine({ locale: 'en-US', extensions: [chart(), ...(library ? [mermaid({ render })] : [mermaid()])] });
+    Object.assign(window, { asked });
     Object.assign(window, { changes, engine, editor: createEditor(document.querySelector('#parent'), { engine, value, label: 'Notes', onChange: (change: any) => changes.push(change.value) }) });
   }, value);
   await settle();
@@ -327,6 +331,91 @@ describe('charts', () => {
     assert.equal(await page.locator('.calcdown-drawings').isVisible(), false);
     await checkPlaces();
   });
+});
+
+describe('Mermaid diagrams', () => {
+  const VALUES = `price = €12.50
+vat = 21%
+start = 2027-01-04
+odd = "a (b) [c] {d} <e> | f; g: h # i & j %% k -- l ' m \` n"
+
+[costs]
+| Item | Kind | Price | Start | Days |
+|---|---|---|---|---|
+| Train, fast | travel | €34.20 | 2027-01-04 | 2 |
+| "Hotel" (2x) | stay | €1,200 | 2027-01-06 | 3 |
+| Gift: a;b | fun | €10 | 2027-01-09 | 1 |
+
+`;
+  const block = (body: string) => `\`\`\`mermaid\n${body}\n\`\`\`\n`;
+  /** The text in the drawings, without the styles that Mermaid adds. */
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('.calcdown-drawings > div')].map(box => {
+    const copy = box.cloneNode(true) as HTMLElement;
+    for (const style of copy.querySelectorAll('style')) style.remove();
+    return copy.textContent!.replace(/\s+/g, ' ').trim();
+  }));
+  const ready = (count: number) => page.waitForFunction(count => document.querySelectorAll('.calcdown-drawings > div > :is(.calcdown-mermaid, .calcdown-error)').length === count, count);
+
+  it('draws a diagram with values of the document, and again when one changes', async () => {
+    await open(`price = €12.50\n\n${block('flowchart LR\n  A["Price {{ price }}"] --> B{{"{{ price * 3 }} for three"}}')}`, { width: 1200, diagrams: true });
+    await ready(1);
+    assert.equal(await page.locator('.calcdown-mermaid svg').count(), 1);
+    assert.deepEqual(await shown(), ['Price €12.50€37.50 for three']);
+    assert.deepEqual(await results(), ['', '', '', '', '', '', ''], 'the values are only in the diagram');
+    // The diagram that was there stays until the new one is ready, so it does not flicker.
+    const kept = await page.evaluate(() => {
+      const { textarea } = (window as any).editor;
+      textarea.setRangeText('1', 9, 9);
+      textarea.dispatchEvent(new Event('input'));
+      return document.querySelector('.calcdown-drawings svg')?.textContent ?? '';
+    });
+    assert.ok(kept.includes('€37.50 for three'), kept);
+    await page.waitForFunction(() => document.querySelector('.calcdown-drawings')!.textContent!.includes('€337.50'));
+    assert.deepEqual(await shown(), ['Price €112.50€337.50 for three']);
+    assert.equal(await page.evaluate(() => (window as any).asked.length), 2);
+  });
+  it('shows what Mermaid finds wrong, and the diagram again when it is fixed', async () => {
+    await open(block('flowchart LR\n  A --> --> B'), { width: 1200, diagrams: true });
+    await ready(1);
+    assert.match((await shown())[0]!, /^⚠ \S/);
+    await setValue(block('flowchart LR\n  A --> B[Fixed]'));
+    await page.waitForFunction(() => document.querySelectorAll('.calcdown-mermaid svg').length === 1);
+    assert.deepEqual(await shown(), ['AFixed']);
+  });
+  it('shows the text of the diagram without Mermaid', async () => {
+    await open(`a = 2\n${block('flowchart LR\n  A[{{ a * 2 }}]')}`, { width: 1200 });
+    assert.deepEqual(await shown(), ['flowchart LR A[4]']);
+    assert.equal(await page.locator('.calcdown-drawings pre.mermaid').count(), 1);
+  });
+  // Mermaid changes what it accepts between versions. This shows that it still reads what the extension writes.
+  const diagrams: Record<string, [body: string, ...shown: string[]]> = {
+    flowchart: ['flowchart LR\n  A["Total {{ price }}"] -->|{{ vat }} vat| B[Net {{ price - vat }}]\n  B --> C{{"{{ odd }}"}}\n  C --> D[{{ odd }}]\n  D --> E{{Plain}}\n  E --> n_{{ costs.Days }}["{{ costs.Item }}: {{ costs.Price }}"]', 'Total €12.50', '21% vat', 'Net €9.88', 'Plain', '"Hotel" (2x): €1,200.00', 'Gift: a;b: €10.00'],
+    sequence: ['sequenceDiagram\n  Alice->>Bob: Pay {{ price }} ({{ vat }})\n  Note over Alice,Bob: {{ odd }}\n  Bob-->>Alice: {{ costs.Item }} on {{ start }}', 'Pay €12.50 (21%)', '"Hotel" (2x) on Mon, Jan 4, 2027'],
+    pie: ['pie showData title Costs of {{ price }}\n  "{{ costs.Item }}" : {{ costs.Price }}\n  "Rest {{ vat }}" : {{ price / 10 }}', 'Costs of €12.50', 'Train, fast', '"Hotel" (2x)', '1200', 'Rest 21%', '1.25'],
+    xychart: ['xychart-beta\n  title "Costs {{ price }}"\n  x-axis {{ costs.Item }}\n  y-axis "Price" 0 --> {{ MAX(costs.Price) }}\n  bar {{ costs.Price }}\n  line {{ costs.Price / 2 }}', 'Costs €12.50', 'Train, fast', '"Hotel" (2x)', 'Gift: a;b'],
+    sankey: ['sankey-beta\n\n{{ costs.Kind }},{{ costs.Item }},{{ costs.Price }}', 'Train, fast', '"Hotel" (2x)', '34.2'],
+    gantt: ['gantt\n  title Plan for {{ price }}\n  dateFormat YYYY-MM-DD\n  section Trip {{ vat }}\n  {{ costs.Item }} :{{ costs.Start }}, {{ costs.Days }}d\n  Rest {{ odd }} :{{ start + 9 days }}, {{ 30 days / 10 }}d', 'Plan for €12.50', 'Trip 21%', '"Hotel" (2x)', 'Gift: a;b', '2027-01-15'],
+    mindmap: ['mindmap\n  root((Trip {{ price }}))\n    {{ costs.Kind }}\n    Odd {{ vat }}', 'Trip €12.50', 'travel', 'Odd 21%'],
+    state: ['stateDiagram-v2\n  [*] --> Paid : {{ price }} at {{ vat }}\n  Paid --> [*] : {{ odd }}', '€12.50 at 21%'],
+    class: ['classDiagram\n  class Trip {\n    +total {{ price }}\n  }\n  note for Trip "{{ odd }}"', '+total €12.50'],
+    er: ['erDiagram\n  TRIP ||--o{ COST : "has {{ COUNT(costs.Item) }} for {{ price }}"', 'has 3 for €12.50'],
+    timeline: ['timeline\n  title Trip of {{ price }}\n  {{ costs.Start }} : {{ costs.Item }} : {{ costs.Price }}', 'Trip of €12.50', 'Wed, Jan 6, 2027', '"Hotel" (2x)', '€1,200.00'],
+    journey: ['journey\n  title Trip {{ price }}\n  section Go\n    {{ costs.Item }}: {{ costs.Days }}: Me', 'Trip €12.50', 'Gift: a;b'],
+    quadrant: ['quadrantChart\n  title Costs {{ vat }}\n  x-axis Low --> High\n  y-axis Short --> Long\n  {{ costs.Kind }}: [{{ costs.Days / 4 }}, {{ costs.Price / €1300 }}]', 'Costs 21%', 'travel', 'stay'],
+    radar: ['radar-beta\n  title Costs {{ vat }}\n  axis a["Train"], b["Hotel"], c["Gift"]\n  curve p["Price {{ price }}"]{ {{ costs.Price }} }\n  curve d["Days"]{ {{ costs.Days * 100 }} }', 'Costs 21%', 'Price €12.50', 'Days'],
+    treemap: ['treemap-beta\n"Costs {{ price }}"\n    "{{ costs.Item }}": {{ costs.Price }}', 'Costs €12.50', '"Hotel" (2x)', '1,200'],
+    git: ['gitGraph\n  commit id: "{{ price }}"\n  commit id: "{{ odd }}"', '€12.50'],
+  };
+  const ODD = 'a (b) [c] {d} <e> | f; g: h # i & j %% k -- l \' m ` n';
+  for (const [name, [body, ...texts]] of Object.entries(diagrams)) {
+    it(`writes a ${name} that Mermaid reads`, async () => {
+      await open(VALUES + block(body), { width: 1400, height: 900, diagrams: true });
+      await ready(1);
+      const [text = ''] = await shown(), all = text.replace(/\s+/g, '');
+      assert.equal(await page.locator('.calcdown-mermaid svg').count(), 1, text);
+      for (const part of body.includes('{{ odd }}') ? [...texts, ODD] : texts) assert.ok(all.includes(part.replace(/\s+/g, '')), `"${part}" is not in "${text}"`);
+    });
+  }
 });
 
 describe('using it from code', () => {

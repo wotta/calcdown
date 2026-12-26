@@ -138,6 +138,44 @@ labels: visits.Month
 visits.Visitors
 \`\`\`
 `,
+  'Diagrams': `# Diagrams
+
+Turn on Diagrams in the bar above. A diagram is Mermaid text with values of this document in it.
+
+people = 4
+budget = €900
+
+[costs]
+| Item   | Kind   | Price   | Start      | Days |
+|--------|--------|---------|------------|------|
+| Hotel  | stay   | €474.00 | 2027-01-08 | 2    |
+| Train  | travel | €136.80 | 2027-01-08 | 1    |
+| Dinner | food   | €328.00 | 2027-01-09 | 1    |
+| Museum | fun    | €48.00  | 2027-01-10 | 1    |
+
+total = SUM(costs.Price)
+
+\`\`\`mermaid
+flowchart LR
+  B["Budget {{ budget }}"] --> T["Costs {{ total }}"]
+  T --> P["{{ total / people }} each"]
+  T --> L{{"{{ IF(budget >= total, "Left", "Short") }}: {{ ABS(budget - total) }}"}}
+\`\`\`
+
+A line with a column of a table is written once for every row.
+
+\`\`\`mermaid
+pie title Costs of {{ total }}
+  "{{ costs.Item }}" : {{ costs.Price }}
+\`\`\`
+
+\`\`\`mermaid
+gantt
+  title Weekend for {{ people }} people
+  dateFormat YYYY-MM-DD
+  {{ costs.Item }} :{{ costs.Start }}, {{ costs.Days }}d
+\`\`\`
+`,
   'Project planning': `# Project planning
 
 rate = 85 EUR/h

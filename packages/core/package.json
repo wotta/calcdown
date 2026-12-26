@@ -12,7 +12,8 @@
     "./html": "./dist/outputs/html.js",
     "./csv": "./dist/outputs/csv.js",
     "./xlsx": "./dist/outputs/xlsx.js",
-    "./chart": "./dist/extensions/chart.js"
+    "./chart": "./dist/extensions/chart.js",
+    "./mermaid": "./dist/extensions/mermaid.js"
   },
   "files": [
     "dist"
