@@ -169,14 +169,22 @@ export function createKeys(editor: Editor, { show = 'touch' }: KeysOptions = {})
   }
 
   // A phone puts its keyboard over the page without telling how high it is. Only the part of the page that is left is known.
-  let size = '';
+  // Safari only tells that the keyboard is gone when it has moved away. Until then the menu uses the room there was before.
+  const CLOSING = 600;
+  let size = '', free = view?.height ?? window.innerHeight, openedAt = -Infinity;
   function layout(): void {
+    const height = view?.height ?? window.innerHeight, isClosing = !!panel && performance.now() - openedAt < CLOSING;
+    if (page.activeElement !== textarea && !isClosing) free = height;
     if (box.hidden) return;
-    const bottom = view ? view.offsetTop + view.height : window.innerHeight, height = box.offsetHeight;
+    const bottom = isClosing ? Math.max(free, height) : (view?.offsetTop ?? 0) + height;
+    // First what decides the size of the box, and then its place.
+    box.style.setProperty('--calcdown-room', `${isClosing ? bottom : height}px`);
     box.style.width = `${view?.width ?? window.innerWidth}px`;
-    box.style.transform = `translate(${view?.offsetLeft ?? 0}px, ${bottom - height}px)`;
-    box.style.setProperty('--calcdown-room', `${view?.height ?? window.innerHeight}px`);
-    const room = panel ? '' : `${Math.max(80, Math.round(bottom - height - root.getBoundingClientRect().top))}px`;
+    const list = panel?.querySelector<HTMLElement>('.calcdown-keys-body');
+    list?.classList.toggle('calcdown-can-scroll', list.scrollHeight > list.clientHeight);
+    const own = box.offsetHeight;
+    box.style.transform = `translate(${view?.offsetLeft ?? 0}px, ${bottom - own}px)`;
+    const room = panel ? '' : `${Math.max(80, Math.round(bottom - own - root.getBoundingClientRect().top))}px`;
     if (size === room) return;
     size = root.style.maxHeight = room;
     if (room) editor.reveal();
@@ -218,12 +226,14 @@ export function createKeys(editor: Editor, { show = 'touch' }: KeysOptions = {})
 
   // The menu. It takes the place of the keyboard, so there is room for it.
 
-  let panel: HTMLElement | null = null, kept = [0, 0] as [number, number];
+  let settling: ReturnType<typeof setTimeout> | undefined, panel: HTMLElement | null = null, kept = [0, 0] as [number, number];
   function openPanel(title: string, fill: (body: HTMLElement) => void, isSub = false): void {
     if (!panel) {
       kept = [textarea.selectionStart, textarea.selectionEnd];
       fields = [];
       active = '';
+      openedAt = performance.now();
+      settling = setTimeout(layout, CLOSING + 20);
     }
     panel?.remove();
     const opened = panel = make('div', 'keys-panel'), head = make('div', 'keys-head'), body = make('div', 'keys-body'), heading = make('strong', '', title);
@@ -330,6 +340,7 @@ export function createKeys(editor: Editor, { show = 'touch' }: KeysOptions = {})
     destroy() {
       stopping.abort();
       clearTimeout(hiding);
+      clearTimeout(settling);
       cancelAnimationFrame(frame);
       root.style.maxHeight = '';
       root.classList.remove('calcdown-has-keys');

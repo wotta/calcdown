@@ -106,13 +106,13 @@ describe('the keys on a phone', () => {
     await page?.context().close();
     assert.deepEqual(problems.splice(0), [], 'errors on the page');
   });
-  async function open(value: string, { locale = 'en-US', isTouch = true, show = '', extensions = true } = {}): Promise<void> {
+  async function open(value: string, { locale = 'en-US', isTouch = true, show = '', extensions = true, closing = 0 } = {}): Promise<void> {
     const context = await browser.newContext({ viewport: { width: 393, height: 740 }, isMobile: isTouch, hasTouch: isTouch });
     page = await context.newPage();
     page.on('pageerror', error => problems.push(String(error)));
     await page.setContent(`<!doctype html><meta name="viewport" content="width=device-width"><style>${style} body { margin: 0; } #parent { height: 100vh; }</style><div id="parent"></div>`);
     // There is no keyboard here. As in Safari, it covers a part of the page while the text has the focus.
-    await page.evaluate(keyboard => {
+    await page.evaluate(({ keyboard, closing }) => {
       let covered = 0;
       const cover = (height: number) => {
         covered = height;
@@ -120,8 +120,9 @@ describe('the keys on a phone', () => {
       };
       Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - covered });
       document.addEventListener('focusin', event => { if ((event.target as Element).matches('textarea')) cover(keyboard); });
-      document.addEventListener('focusout', () => cover(0));
-    }, isTouch ? KEYBOARD : 0);
+      // Safari tells that the keyboard is gone when it has moved away, not when it starts to.
+      document.addEventListener('focusout', () => { closing ? setTimeout(cover, closing, 0) : cover(0); });
+    }, { keyboard: isTouch ? KEYBOARD : 0, closing });
     await page.addScriptTag({ content: script });
     await page.evaluate(({ value, locale, show, extensions }) => {
       const { createEditor, createEngine, createKeys, chart, mermaid } = (window as any).calcdown;
@@ -303,6 +304,25 @@ describe('the keys on a phone', () => {
     await openAt('^', { extensions: false });
     await add();
     assert.deepEqual(await page.locator('.calcdown-keys-option b').allTextContents(), ['Table', 'Function', 'Comment']);
+  });
+  it('make place for the menu at the bottom, also while the keyboard still moves away', async () => {
+    await openAt('a = 1^', { closing: 300 });
+    const edges = () => page.evaluate(() => {
+      const box = document.querySelector('.calcdown-keys')!.getBoundingClientRect(), last = [...document.querySelectorAll('.calcdown-keys-option')].at(-1)!.getBoundingClientRect();
+      return { bottom: Math.round(box.bottom), top: Math.round(box.top), last: Math.round(last.bottom) };
+    });
+    await add();
+    const early = await edges();
+    assert.equal(early.bottom, 740);
+    assert.ok(early.last <= 740, `the last option ends at ${early.last}`);
+    await page.waitForTimeout(700);
+    assert.deepEqual(await edges(), early, 'it does not move after that');
+    // A long list stays on the screen, and only the list itself scrolls.
+    const touch = () => page.evaluate(() => ['.calcdown-keys', '.calcdown-keys-body'].map(name => getComputedStyle(document.querySelector(name)!).touchAction));
+    assert.deepEqual(await touch(), ['none', 'none']);
+    await tap(/^Function/);
+    assert.deepEqual([(await edges()).bottom, (await edges()).top >= 740 * .19], [740, true]);
+    assert.deepEqual(await touch(), ['none', 'pan-y']);
   });
   it('go back to the text when the menu is closed', async () => {
     await openAt('one ^two^');
