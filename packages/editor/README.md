@@ -39,6 +39,8 @@ The editor fills its parent, so give that element a height. Without one the edit
 | `toggleComment()` | Puts `//` before the selected lines or takes it away. Also on Ctrl+/ and Cmd+/. |
 | `destroy()` | Removes the editor |
 
+Charts and diagrams are drawn next to the text when the engine has their extension. See [`@calcdown/core`](https://www.npmjs.com/package/@calcdown/core) for both. They are left out on screens narrower than 760 pixels.
+
 ## Styling
 
 Set these variables on `.calcdown-editor`: `--calcdown-text`, `--calcdown-accent`, `--calcdown-name`, `--calcdown-number`, `--calcdown-string`, `--calcdown-result`, `--calcdown-background`.

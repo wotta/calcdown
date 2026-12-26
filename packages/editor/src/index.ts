@@ -218,8 +218,11 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     let free = 0;
     starts.forEach((line, i) => {
       const top = Math.max(free, topOf(line)), beside = space - textEnd(line, top + 260) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
-      const result = current!.drawExtension(line, width), html = result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
+      const result = current!.drawExtension(line, width), isPending = result.ok && !!result.pending;
       const box = (drawings.children[i] ?? drawings.appendChild(page.createElement('div'))) as HTMLElement;
+      if (result.ok && result.pending) follow(result.pending);
+      // A drawing that is still being made keeps the one before it, so it does not flicker while someone types.
+      const html = isPending ? drawn.get(box) ?? '' : result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
       if (drawn.get(box) !== html) {
         box.innerHTML = html;
         drawn.set(box, html);
@@ -227,6 +230,15 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
       Object.assign(box.style, { top: `${top}px`, width: `${width}px`, left: `${width > margin ? space - beside - 16 : space - margin - 16}px` });
       free = top + box.offsetHeight + 8;
     });
+  }
+
+  const followed = new WeakSet<Promise<void>>();
+  let isGone = false;
+  /** Draws again when a drawing that took time is ready. */
+  function follow(pending: Promise<void>): void {
+    if (followed.has(pending)) return;
+    followed.add(pending);
+    void pending.then(() => { if (!isGone) draw(); });
   }
 
   // What is on screen comes first. The rest is calculated in slices, so typing never has to wait for it.
@@ -311,6 +323,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     textarea,
     toggleComment,
     destroy() {
+      isGone = true;
       stop();
       resizing.disconnect();
       root.remove();

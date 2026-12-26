@@ -8,7 +8,7 @@ COPY packages/editor/package.json packages/editor/
 # Coolify can set NODE_ENV to production, which would leave out the build tools.
 RUN npm ci --include=dev
 COPY . .
-RUN npm run demo && gzip -9 -k demo/dist/index.html
+RUN npm run demo && gzip -9 -k demo/dist/*
 
 FROM nginx:stable-alpine
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { chart } from '../src/extensions/chart.ts';
+import { mermaid } from '../src/extensions/mermaid.ts';
 import { createEngine } from '../src/index.ts';
 import type { EngineOptions, ResultValue } from '../src/index.ts';
 import { html } from '../src/outputs/html.ts';
@@ -131,5 +132,134 @@ describe('charts', () => {
     assert.equal(document.render(markdown).trim(), '1 + 1 = 2');
     assert.match(document.render(markdown, { errors: 'note' }), /1 formula left out because of errors \(line 3 /);
     assert.match(document.render(markdown, { errors: 'show' }), /⚠ A pie chart cannot show negative values/);
+  });
+});
+
+describe('Mermaid diagrams', () => {
+  const VALUES = `total = €1,234.50
+vat = 21%
+start = 2027-01-04
+odd = "a (b) <c> # d; e"
+
+[costs]
+| Item | Kind | Price | Start | Days |
+|---|---|---|---|---|
+| Train, fast | travel | €34.20 | 2027-01-04 | 2 |
+| "Hotel" (2x) | stay | €1,200 | 2027-01-06 | 3 |
+`;
+  const engine = createEngine({ locale: 'en-US', extensions: [mermaid()] });
+  const run = (body: string, from = engine) => from.run(`${VALUES}\n\`\`\`mermaid\n${body}\n\`\`\`\nend`);
+  /** The Mermaid text that is made, or the error. */
+  const fill = (body: string) => {
+    const document = run(body), result = document.drawExtension(document.extensionLines[0]!);
+    return result.ok ? result.markdown!.split('\n').slice(1, -1).join('\n') : `! ${result.error.message}`;
+  };
+
+  it('are off by default', () => {
+    const document = createEngine({ locale: 'en-US' }).run('a = 1\n```mermaid\nflowchart LR\n  A[{{ a }}]\n```');
+    assert.deepEqual([document.extensionLines, document.blocks.at(-1)!.type, document.formulaCount], [[], 'code', 1]);
+  });
+  it('fill in values as the document shows them', () => {
+    assert.equal(fill('flowchart LR\n  A["Total {{ total }}"] -->|{{ vat }}| B[{{ total + vat }} on {{ start }}]'),
+      'flowchart LR\n  A["Total €1,234.50"] -->|21%| B[€1,493.75 on Mon, Jan 4, 2027]');
+    assert.equal(fill('sequenceDiagram\n  A->>B: Pay {{ total * 2 }}'), 'sequenceDiagram\n  A->>B: Pay €2,469.00');
+    assert.equal(createEngine({ locale: 'nl-NL', extensions: [mermaid()] }).run('a = 1,5\n```mermaid\nflowchart LR\n  A[{{ a * €3 }}]\n```').render(markdown), 'a = 1,5\n```mermaid\nflowchart LR\n  A[€\u00a04,50]\n```', 'an amount stays on one line');
+  });
+  it('escape what has a meaning in Mermaid, and less between quotes', () => {
+    assert.equal(fill('flowchart LR\n  A[{{ odd }}] --> B["{{ odd }}"]\n  %% {{ "%% 5%" }}'),
+      'flowchart LR\n  A[a #40;b#41; #60;c#62; #35; d#59; e] --> B["a (b) #60;c#62; #35; d#59; e"]\n  %% #37;#37; 5%');
+  });
+  it('leave the hexagons of Mermaid alone', () => {
+    assert.equal(fill('flowchart LR\n  A{{Start}} --> B{{"Total {{ total }}"}}\n  n_{{ 1 + 1 }} --> C{{ }}'), 'flowchart LR\n  A{{Start}} --> B{{"Total €1,234.50"}}\n  n_2 --> C{{ }}');
+    assert.equal(run('flowchart LR\n  A{{Start}}').formulaCount, run('flowchart LR').formulaCount);
+  });
+  it('write a line with a list once for every item', () => {
+    assert.equal(fill('flowchart TD\n  T --> {{ costs.Kind }}["{{ costs.Item }}: {{ costs.Price }}"]\n  T --> X'),
+      'flowchart TD\n  T --> travel["Train, fast: €34.20"]\n  T --> stay["#34;Hotel#34; (2x): €1,200.00"]\n  T --> X');
+    assert.equal(fill('flowchart TD\n  {{ [1, 2] }} --> {{ costs.Item }}{{ [1, 2, 3] }}'), '! The lists on one line of a diagram have different lengths');
+    assert.equal(fill('flowchart TD\n  A --> {{ ITEM(costs.Kind, 5) }}\n  B'), '! No item at that position');
+  });
+  it('write plain numbers where a diagram needs them', () => {
+    assert.equal(fill('pie showData title Costs of {{ total }}\n  "{{ costs.Item }} {{ vat }}" : {{ costs.Price }}\n  "Rest" : {{ total / 3 }}'),
+      'pie showData title Costs of €1,234.50\n  "Train, fast 21%" : 34.2\n  "#34;Hotel#34; (2x) 21%" : 1200\n  "Rest" : 411.5');
+    assert.equal(fill('xychart-beta\n  title "Costs {{ total }}"\n  x-axis {{ costs.Item }}\n  y-axis "Price" 0 --> {{ MAX(costs.Price) }}\n  bar {{ costs.Price }}\n  line {{ [1 / 3, vat, 2 km] }}'),
+      'xychart-beta\n  title "Costs €1,234.50"\n  x-axis ["Train, fast", "#34;Hotel#34; (2x)"]\n  y-axis "Price" 0 --> 1200\n  bar [34.2, 1200]\n  line [0.333333333333, 21, 2]');
+    assert.equal(fill('radar-beta\n  curve a["Price"]{ {{ costs.Price }} }'), 'radar-beta\n  curve a["Price"]{ 34.2, 1200 }');
+    assert.equal(fill('sankey-beta\n\n{{ costs.Kind }},{{ costs.Item }},{{ costs.Price }}'), 'sankey-beta\n\ntravel,"Train, fast",34.2\nstay,"""Hotel"" (2x)",1200');
+    assert.equal(fill('---\ntitle: {{ total }}\n---\n%% note\n\n  PIE\n  "a" : {{ total }}'), '---\ntitle: €1,234.50\n---\n%% note\n\n  PIE\n  "a" : 1234.5');
+  });
+  it('write dates and numbers of a Gantt chart after the colon', () => {
+    assert.equal(fill('gantt\n  title Trip of {{ total }}\n  dateFormat YYYY-MM-DD\n  {{ costs.Item }} :{{ costs.Start }}, {{ costs.Days }}d\n  Rest {{ start }} :{{ start + 1 week }}, {{ 30 days / 10 }}d'),
+      'gantt\n  title Trip of €1,234.50\n  dateFormat YYYY-MM-DD\n  Train, fast :2027-01-04, 2d\n  #34;Hotel#34; #40;2x#41; :2027-01-06, 3d\n  Rest Mon, Jan 4, 2027 :2027-01-11, 3d');
+  });
+  it('become a Mermaid block in Markdown, and text for Mermaid in HTML', () => {
+    const document = run('flowchart LR\n  A["{{ odd }}"]');
+    assert.ok(document.render(markdown).endsWith('```mermaid\nflowchart LR\n  A["a (b) #60;c#62; #35; d#59; e"]\n```\nend'));
+    assert.ok(document.render(html).includes('<figure><pre class="mermaid">flowchart LR\n  A[&#34;a (b) #60;c#62; #35; d#59; e&#34;]</pre></figure>'));
+  });
+  it('explain what is wrong', () => {
+    assert.equal(fill('flowchart LR\n  A[{{ total / 0 }}]'), '! Division by zero');
+    assert.match(fill('flowchart LR\n  A[{{ nothing }}]'), /^! Unknown name "nothing"/);
+    assert.equal(fill('%% only a comment'), '! A diagram needs Mermaid text, such as "flowchart LR"');
+    const document = run('flowchart LR\n  A[{{ total / 0 }}]');
+    assert.ok(!document.render(markdown).includes('mermaid'));
+    assert.match(document.render(markdown, { errors: 'note' }), /1 formula left out because of errors \(line 14 /);
+  });
+  it('update when a value or a line changes', () => {
+    const body = 'flowchart LR\n  A["{{ total }}"] --> B', source = `${VALUES}\n\`\`\`mermaid\n${body}\n\`\`\`\nend`, first = engine.run(source);
+    first.calculate();
+    for (const next of [source.replace('€1,234.50', '€5'), source.replace('--> B', '--> B[{{ vat }}]'), source.replace('"{{ total }}"', '{{Total}}'), source.replace('  A[', 'x\n  A[')]) {
+      const updated = engine.run(next, first);
+      assert.deepEqual(updated.toJSON(), engine.run(next).toJSON());
+      assert.deepEqual(updated.drawExtension(11), engine.run(next).drawExtension(11));
+    }
+    assert.match(engine.run(source.replace('€1,234.50', '€5'), first).render(markdown), /A\["€5.00"\] --> B/);
+  });
+
+  describe('with a function that draws', () => {
+    const wait = () => new Promise(done => setTimeout(done));
+    function setup() {
+      const asked: string[] = [], finish: (() => void)[] = [];
+      const render = (source: string) => new Promise<string>((done, failed) => {
+        asked.push(source.split('\n')[1]!.trim());
+        finish.push(() => (source.includes('wrong') ? failed(new Error('\n  Parse error on line 2\nmore')) : done(`<svg viewBox="0 0 812.5 90">${source.length}</svg>`)));
+      });
+      const drawing = createEngine({ locale: 'en-US', extensions: [mermaid({ render })] });
+      const draw = (node: string) => drawing.run(`\`\`\`mermaid\nflowchart LR\n  ${node}\n\`\`\``).drawExtension(0);
+      return { asked, finish, draw };
+    }
+    it('gives the text first, and the drawing when it is ready', async () => {
+      const { asked, finish, draw } = setup(), first = draw('A');
+      assert.ok(first.ok && first.pending && first.html.startsWith('<pre class="mermaid">'));
+      assert.equal(draw('A').ok && draw('A').pending, first.pending);
+      await wait();
+      finish[0]!();
+      await first.pending;
+      assert.deepEqual([draw('A'), asked], [{ ok: true, html: '<div class="calcdown-mermaid" style="--calcdown-min-width:407px"><svg viewBox="0 0 812.5 90">16</svg></div>', markdown: '```mermaid\nflowchart LR\n  A\n```' }, ['A']]);
+    });
+    it('shows the error of Mermaid', async () => {
+      const { finish, draw } = setup(), first = draw('wrong');
+      await wait();
+      finish[0]!();
+      await (first.ok && first.pending);
+      assert.deepEqual(draw('wrong'), { ok: false, error: { code: 'function', message: 'Parse error on line 2' } });
+    });
+    it('draws one at a time, the newest first, and drops what has waited too long', async () => {
+      const { asked, finish, draw } = setup(), results = ['A', 'B', 'C', 'D', 'E', 'F'].map(draw);
+      await wait();
+      assert.deepEqual(asked, ['A']);
+      // B has waited longest and is dropped, so its promise is done.
+      await (results[1]!.ok && results[1]!.pending);
+      draw('D');
+      for (let i = 0; i < 5; i++) {
+        finish[i]!();
+        await wait();
+      }
+      assert.deepEqual(asked, ['A', 'D', 'F', 'E', 'C']);
+      const again = draw('B');
+      assert.ok(again.ok && again.pending);
+      await wait();
+      assert.deepEqual(asked.at(-1), 'B');
+    });
   });
 });

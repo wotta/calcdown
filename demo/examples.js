@@ -93,7 +93,7 @@ with_drinks = each + drinks / 2 people
 `,
   'Charts': `# Charts
 
-Turn on Charts in the bar above. They are an extension, so off by default.
+A chart is drawn from the values of this document. On a small screen, open it as HTML to see the result.
 
 [costs]
 | Item       | Budget | Spent   |
@@ -136,6 +136,45 @@ costs.Spent
 title: Visitors per month
 labels: visits.Month
 visits.Visitors
+\`\`\`
+`,
+  'Diagrams': `# Diagrams
+
+A diagram is Mermaid text with values of this document in it. On a small screen, open it as HTML to see the result.
+
+people = 4
+budget = €900
+
+[costs]
+| Item   | Kind   | Price   | Start      | Days |
+|--------|--------|---------|------------|------|
+| Hotel  | stay   | €474.00 | 2027-01-08 | 2    |
+| Train  | travel | €136.80 | 2027-01-08 | 1    |
+| Dinner | food   | €328.00 | 2027-01-09 | 1    |
+| Museum | fun    | €48.00  | 2027-01-10 | 1    |
+
+total = SUM(costs.Price)
+
+\`\`\`mermaid
+flowchart LR
+  B["Budget {{ budget }}"] --> T["Costs {{ total }}"]
+  T --> P["{{ total / people }} each"]
+  T --> L{{"{{ IF(budget >= total, "Left", "Short") }}: {{ ABS(budget - total) }}"}}
+\`\`\`
+
+A line with a column of a table is written once for every row.
+
+\`\`\`mermaid
+pie title Costs of {{ total }}
+  "{{ costs.Item }}" : {{ costs.Price }}
+\`\`\`
+
+\`\`\`mermaid
+gantt
+  title Weekend for {{ people }} people
+  dateFormat YYYY-MM-DD
+  tickInterval 1day
+  {{ costs.Item }} :{{ costs.Start }}, {{ costs.Days }}d
 \`\`\`
 `,
   'Project planning': `# Project planning

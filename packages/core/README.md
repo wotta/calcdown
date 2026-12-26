@@ -146,6 +146,59 @@ Total: costs.Total
 
 Use `bar`, `line` or `pie`. Every line besides `title` and `labels` is a series, with the word before the colon as its name. `chart({ colors: ['#0055aa'] })` changes the colors. A chart becomes an SVG in HTML and a table in Markdown.
 
+## Diagrams
+
+[Mermaid](https://mermaid.js.org) diagrams can use the values of a document. This is an extension and off by default.
+
+```ts
+import { mermaid } from '@calcdown/core/mermaid';
+
+const engine = createEngine({ extensions: [mermaid()] });
+```
+
+````
+total = SUM(costs.Price)
+
+```mermaid
+flowchart LR
+  B["Budget {{ budget }}"] --> T["Costs {{ total }}"]
+  T --> P["{{ total / people }} each"]
+```
+
+```mermaid
+pie title Costs of {{ total }}
+  "{{ costs.Item }}" : {{ costs.Price }}
+```
+````
+
+| Write | Result |
+|---|---|
+| `A["Costs {{ total }}"]` | The value as the document shows it: `A["Costs €986.80"]`. |
+| `"{{ costs.Item }}" : {{ costs.Price }}` | A line with a list is written once for every item, here every row of the table. |
+| `"Hotel" : {{ price }}` | In `pie`, `xychart`, `sankey`, `quadrantChart`, `radar` and `treemap`, a value outside quotes is a plain number: `"Hotel" : 474`. |
+| `bar {{ costs.Price }}` | In `xychart`, a list outside quotes stays one list: `bar [474, 136.8]`. In `radar` it has no brackets: `curve a{ {{ costs.Price }} }`. |
+| `Hotel :{{ start }}, {{ days }}d` | In `gantt`, values after the colon are plain: `Hotel :2027-01-08, 2d`. |
+| `A{{Text}}` | Directly after a letter or digit, `{{ }}` stays the hexagon of Mermaid. Use `id_{{ n }}` to make a name with a value. |
+
+Characters in a value that mean something in Mermaid, such as `"` or `;`, are written as `#34;`, which Mermaid shows as the character.
+
+- **Markdown output** has a Mermaid block with the values filled in. GitHub, GitLab and Obsidian draw those.
+- **HTML output** has the same text in `<pre class="mermaid">`. Load Mermaid on the page and call `mermaid.run()` to draw it.
+- **The editor** needs Mermaid itself to draw. Install `mermaid` and pass a function that draws:
+
+```ts
+import mermaidLibrary from 'mermaid';
+
+mermaidLibrary.initialize({ startOnLoad: false, suppressErrorRendering: true });
+let count = 0;
+const diagrams = mermaid({ render: source => mermaidLibrary.render(`diagram-${count++}`, source).then(drawing => drawing.svg) });
+const engine = createEngine({ extensions: [diagrams] });
+```
+
+Diagrams that are ready are then also SVG in HTML output. Mermaid is not part of Calcdown and is about 1 MB to download. Tested with Mermaid 13.
+
+## Your own blocks
+
 To draw your own blocks, add them under `blocks`:
 
 ```ts
@@ -163,6 +216,8 @@ const progress = {
 ```
 
 The HTML is used as it is, so escape any text that comes from the document.
+
+For a block with text in another language, set `inline: true`. Formulas are then only between `{{ }}`, and `render` gets `lines`, each with its `text` and the `formulas` in it with their `start`, `end` and `result`. Return a promise as `pending` when a drawing takes time: the editor draws again when it is done.
 
 ## Outputs
 

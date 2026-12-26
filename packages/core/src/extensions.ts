@@ -19,10 +19,17 @@ export interface BlockEntry {
   /** Null for keys that are plain text. */
   result: Result | null;
 }
+/** A line of a block, with the formulas between `{{ }}` in it. `end` is not included. */
+export interface BlockLine {
+  text: string;
+  formulas: { start: number; end: number; result: Result }[];
+}
 export interface BlockInput {
   /** What follows the block name, such as `bar` in ```` ```chart bar ````. */
   info: string;
   entries: BlockEntry[];
+  /** For blocks with `inline`. */
+  lines: BlockLine[];
   /** The available width in pixels. */
   width: number;
   locale: string;
@@ -33,10 +40,17 @@ export interface BlockOutput {
   html: string;
   /** Used in Markdown output. The block is left out without it. */
   markdown?: string;
+  /** For a drawing that takes time to make. When this is done, `render` gives the result. Until then the editor keeps the drawing it had. */
+  pending?: Promise<void>;
 }
 export interface BlockExtension {
   /** Keys with plain text instead of a formula, such as `title`. */
   textKeys?: string[];
+  /**
+   * The lines are text in another language, with formulas only between `{{ }}`. They come in `lines` instead of `entries`.
+   * Directly after a letter, digit or `{` it is no formula, so the other language can use `name{{text}}` itself.
+   */
+  inline?: boolean;
   /** Throw an Error to show its message to the user. */
   render(block: BlockInput): BlockOutput;
 }

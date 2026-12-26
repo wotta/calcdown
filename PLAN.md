@@ -60,3 +60,4 @@ A published version cannot be replaced, only followed by a new one. Do not count
 - Temperature, time zones, trigonometry and logarithms
 - Faster renaming, adding and removing of variables in documents with 10,000 formulas
 - Long results that cover the end of a formula on phones
+- Charts and diagrams in the editor on phones. Now they are only in the output there

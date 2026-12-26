@@ -23,7 +23,7 @@ See the [release plan](PLAN.md) for what is still open.
 ```sh
 npm install
 npm test          # all tests, straight from the TypeScript source
-npm run demo      # builds both packages and demo/dist/index.html
+npm run demo      # builds both packages and the page in demo/dist
 npm run bench     # speed of large documents
 ```
 

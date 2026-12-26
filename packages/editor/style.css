@@ -69,6 +69,8 @@
 .calcdown-drawings { position: absolute; top: 0; left: 0; width: calc(17em - 32px); }
 .calcdown-drawings > div { position: absolute; font-size: 13px; background: var(--calcdown-background); }
 .calcdown-drawings svg { display: block; max-width: 100%; }
+.calcdown-drawings pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.calcdown-mermaid svg { height: auto; }
 .calcdown-chart-point:hover rect { fill: rgb(64 60 62 / .06); }
 
 @media (max-width: 760px) {

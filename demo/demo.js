@@ -2,12 +2,48 @@ import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
 import { examples } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'comment', 'copy', 'excel', 'print', 'stats'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, comment, copy, excel, print, stats] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
-const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: outputs && charts.checked ? [outputs.chart()] : [] });
+// Mermaid is large, so it is only loaded when there is a diagram to draw.
+let mermaidLoading, diagramExtension, diagramCount = 0;
+const brand = { text: '#403c3e', accent: '#E11486', soft: ['#FAF1F7', '#F9EFE3', '#E0F5FF', '#DFFFF3', '#F7F0FF'] };
+function loadMermaid() {
+  return (mermaidLoading ??= new Promise((done, failed) => {
+    const script = Object.assign(document.createElement('script'), { src: 'mermaid.min.js' });
+    script.onerror = () => {
+      alert('Mermaid could not be loaded, so diagrams are not drawn.');
+      failed(new Error('Mermaid could not be loaded'));
+    };
+    script.onload = () => {
+      globalThis.mermaid.initialize({
+        startOnLoad: false, suppressErrorRendering: true, theme: 'base', flowchart: { wrappingWidth: 240 }, gantt: { useWidth: 720 },
+        themeVariables: {
+          fontFamily: '"Source Sans 3", Calibri, system-ui, sans-serif', primaryColor: brand.soft[0], primaryTextColor: brand.text, primaryBorderColor: brand.accent, lineColor: brand.text,
+          secondaryColor: brand.soft[2], tertiaryColor: brand.soft[1], pie1: '#F28DC4', pie2: '#CFC9CC', pie3: '#F9D3E6', pie4: '#B5AFB2', pie5: brand.soft[2], pie6: brand.soft[1], pieOpacity: '1', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
+        },
+      });
+      done();
+    };
+    document.head.append(script);
+  }));
+}
+// The HTML output has the diagrams that are ready, so it is made again when one is.
+let refreshing;
+function diagramDone() {
+  clearTimeout(refreshing);
+  refreshing = setTimeout(() => { if (format.value === 'html') showOutput(editor.document); }, 50);
+}
+function extensions() {
+  if (!outputs) return [];
+  diagramExtension ??= outputs.mermaid({
+    render: source => loadMermaid().then(() => globalThis.mermaid.render(`calcdown-diagram-${diagramCount++}`, source)).then(drawing => drawing.svg).finally(diagramDone),
+  });
+  return [...(charts.checked ? [outputs.chart()] : []), ...(diagrams.checked ? [diagramExtension] : [])];
+}
+const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: extensions() });
 let engine = createSettings();
 locale.options[0].text = `Browser (${engine.locale})`;
 
@@ -20,10 +56,10 @@ const isExample = name => !!stored && stored.startsWith(name.endsWith('formulas'
 let loaded = Object.keys(examples).find(isExample) ?? example.value;
 example.value = loaded;
 
-function outputOf(document) {
+function outputOf(document, kind = format.value) {
   if (!outputs) return '';
   const { csv, html, json, markdown } = outputs, options = { errors: errors.value };
-  switch (format.value) {
+  switch (kind) {
     case 'markdown': return document.render(markdown, options);
     case 'html': return document.render(html, { ...options, page: true });
     case 'json': return document.render(json);
@@ -45,6 +81,7 @@ function showOutput(document) {
   output.hidden = !format.value || isHtml;
   preview.hidden = !isHtml;
   copy.hidden = !format.value;
+  openOutput.textContent = format.value ? 'Open in new tab' : 'Open as HTML';
   errorsLabel.hidden = !['markdown', 'html'].includes(format.value);
   main.classList.toggle('split', !!format.value);
   // Browsers need seconds to show millions of characters. Copy still gives all of it.
@@ -74,7 +111,7 @@ example.addEventListener('change', () => {
   loaded = example.value;
   editor.value = exampleText(loaded);
 });
-for (const setting of [numbers, locale, charts]) {
+for (const setting of [numbers, locale, charts, diagrams]) {
   setting.addEventListener('change', () => {
     const unchanged = editor.value === exampleText(loaded);
     engine = editor.engine = createSettings();
@@ -83,12 +120,11 @@ for (const setting of [numbers, locale, charts]) {
 }
 for (const setting of [format, errors]) setting.addEventListener('change', () => showOutput(editor.document));
 
-for (const button of [excel, print]) button.disabled = !outputs;
+for (const button of [excel, print, openOutput]) button.disabled = !outputs;
 addEventListener('calcdown-outputs', () => {
   outputs = globalThis.calcdownOutputs;
-  for (const button of [excel, print]) button.disabled = false;
-  // The browser can have kept these choices from an earlier visit.
-  if (charts.checked) engine = editor.engine = createSettings();
+  for (const button of [excel, print, openOutput]) button.disabled = false;
+  if (charts.checked || diagrams.checked) engine = editor.engine = createSettings();
   if (format.value) showOutput(editor.document);
 });
 
@@ -103,7 +139,28 @@ excel.addEventListener('click', () => {
   Object.assign(document.createElement('a'), { href: url, download: 'calcdown.xlsx' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-print.addEventListener('click', () => {
+/** On a small screen the editor draws no diagrams, so they can still have to be made. */
+async function diagramsReady(document) {
+  const pending = () => document.extensionLines.map(line => document.drawExtension(line)).find(drawing => drawing.ok && drawing.pending)?.pending;
+  for (let next = pending(); next; next = pending()) await next;
+}
+openOutput.addEventListener('click', async () => {
+  const kind = format.value || 'html', { document } = editor;
+  // Browsers only allow a new tab right after the click, so it is opened before the diagrams are ready.
+  const tab = open('', '_blank');
+  if (!tab) return alert('Your browser blocked the new tab.');
+  if (kind === 'html') {
+    tab.document.body.textContent = 'Loading…';
+    await diagramsReady(document);
+  }
+  // The page is part of this site when it is opened like this, so nothing in it may run as a script.
+  const text = outputOf(document, kind), isHtml = kind === 'html';
+  const content = isHtml ? text.replace('<head>', `<head>\n<meta http-equiv="Content-Security-Policy" content="script-src 'none'">`) : text;
+  // The address stays valid as long as this page is open, so the new tab can be reloaded.
+  tab.location.replace(URL.createObjectURL(new Blob([content], { type: `text/${isHtml ? 'html' : 'plain'};charset=utf-8` })));
+});
+print.addEventListener('click', async () => {
+  await diagramsReady(editor.document);
   const frame = Object.assign(document.createElement('iframe'), { srcdoc: editor.document.render(outputs.html, { page: true, errors: errors.value }) });
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.addEventListener('load', () => {

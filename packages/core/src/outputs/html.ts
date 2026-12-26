@@ -159,7 +159,22 @@ code { padding: 1px 5px; }
 .calcdown-note { background: #F9EFE3; }
 figure { margin: 1.2em 0; }
 figure svg { max-width: 100%; height: auto; }
+@media screen {
+  .calcdown-mermaid { overflow-x: auto; }
+  .calcdown-mermaid svg { min-width: var(--calcdown-min-width, 0); }
+}
 hr { border: 0; border-top: 1px solid #e6e0e3; margin: 1.6em 0; }
+@media screen and (max-width: 600px) {
+  body { margin: 24px auto; padding: 0 16px; overflow-wrap: break-word; }
+  h1 { font-size: 28px; }
+  th, td { padding: 6px 8px; }
+  /* The shadow at a side shows that there is more. The white that hides it moves along with the table. */
+  .calcdown-table { display: block; overflow-x: auto; font-size: 15px;
+    background: linear-gradient(90deg, #fff 30%, #fff0) 0 0 / 40px 100% local no-repeat, linear-gradient(270deg, #fff 30%, #fff0) 100% 0 / 40px 100% local no-repeat,
+      linear-gradient(90deg, #403c3e40, #403c3e00) 0 0 / 14px 100% scroll no-repeat, linear-gradient(270deg, #403c3e40, #403c3e00) 100% 0 / 14px 100% scroll no-repeat; }
+  .calcdown-table caption { font-size: 17px; }
+  .calcdown-table td[style$="right"] { white-space: nowrap; }
+}
 @media print {
   @page { margin: 18mm; }
   body { max-width: none; margin: 0; padding: 0; font-size: 11pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
