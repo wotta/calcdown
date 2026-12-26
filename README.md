@@ -11,8 +11,6 @@ sum                                  → €1,350.00
 We need {{ chairs = 4 }} chairs, so {{ chairs * €12.50 }} in total.
 ```
 
-[Try the demo](https://wotta.github.io/calcdown/)
-
 | Package | What it does |
 |---|---|
 | [`@calcdown/core`](packages/core) | Reads and calculates documents, and turns them into Markdown, HTML, CSV, Excel or JSON. Works in browsers and Node, without dependencies. |
@@ -32,6 +30,18 @@ npm run bench     # speed of large documents
 Tests for formulas are data in `packages/core/tests/cases.json`, so a version in another language can use the same list.
 
 The `prototype` folder holds the single-file version this started with.
+
+## Publishing the demo
+
+The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:
+
+| Setting | Value |
+|---|---|
+| Build pack | Dockerfile |
+| Base directory | `/` |
+| Ports exposes | `80` |
+
+To try it on your own computer: `docker build -t calcdown-demo . && docker run --rm -p 8080:80 calcdown-demo`
 
 ## License
 
