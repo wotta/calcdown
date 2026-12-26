@@ -1,5 +1,6 @@
 import { createEngine } from '@calcdown/core';
 import type { CalcDocument, Engine, Token } from '@calcdown/core';
+import { replaceText } from './text.ts';
 
 export interface EditorChange {
   value: string;
@@ -23,6 +24,8 @@ export interface Editor {
   readonly textarea: HTMLTextAreaElement;
   /** Puts // before the selected lines, or takes it away. Also on Ctrl+/ and Cmd+/. */
   toggleComment(): void;
+  /** Scrolls until the cursor is on the screen. Only needed after changing the text or size from code. */
+  reveal(): void;
   destroy(): void;
 }
 
@@ -283,15 +286,18 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     const changed = lines.map(line => (isOff ? line.replace(/^(\s*)\/\/ ?/, '$1') : line.trim() || lines.length === 1 ? line.replace(/^\s*/, '$&// ') : line));
     const text = changed.join('\n'), moved = changed[0]!.length - lines[0]!.length;
     if (text === value.slice(from, to)) return;
-    textarea.focus();
-    textarea.setSelectionRange(from, to);
-    // Unlike changing the value, this can be undone with Ctrl+Z.
-    if (!page.execCommand('insertText', false, text)) {
-      textarea.setRangeText(text, from, to);
-      update();
-    }
+    replaceText(textarea, from, to, text);
     if (selectionStart === selectionEnd) textarea.setSelectionRange(Math.max(from, selectionStart + moved), Math.max(from, selectionStart + moved));
     else textarea.setSelectionRange(from, from + text.length);
+  }
+  function reveal(): void {
+    const { value, selectionEnd } = textarea, start = selectionEnd ? value.lastIndexOf('\n', selectionEnd - 1) + 1 : 0;
+    let line = 0;
+    for (let at = value.indexOf('\n'); at >= 0 && at < start; at = value.indexOf('\n', at + 1)) line++;
+    // The text up to the cursor wraps like the whole line does.
+    const y = topOf(line) + (height.rowsOf([value.slice(start, selectionEnd)])[0]! - 1) * height.line, size = root.clientHeight;
+    if (y < root.scrollTop) root.scrollTop = y - height.line / 2;
+    else if (y + height.line > root.scrollTop + size) root.scrollTop = y + height.line * 1.5 - size;
   }
   textarea.addEventListener('keydown', event => {
     if (event.key !== '/' || !(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -322,6 +328,7 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     get document() { return current!; },
     textarea,
     toggleComment,
+    reveal,
     destroy() {
       isGone = true;
       stop();

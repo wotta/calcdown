@@ -36,10 +36,27 @@ The editor fills its parent, so give that element a height. Without one the edit
 | `engine` | Assign another engine to change settings |
 | `document` | The current document |
 | `textarea` | The text field itself, for example to focus it |
+| `reveal()` | Scrolls until the cursor is on the screen, for after a change from code |
 | `toggleComment()` | Puts `//` before the selected lines or takes it away. Also on Ctrl+/ and Cmd+/. |
 | `destroy()` | Removes the editor |
 
 Charts and diagrams are drawn next to the text when the engine has their extension. See [`@calcdown/core`](https://www.npmjs.com/package/@calcdown/core) for both. They are left out on screens narrower than 760 pixels.
+
+## Keys for phones
+
+Signs such as `|` and `=` are hard to reach on a phone. This adds a bar above the keyboard, and is optional:
+
+```ts
+import { createKeys } from '@calcdown/editor/keys';
+
+const keys = createKeys(editor);
+```
+
+- **Signs**, and the names in the document while someone types a formula.
+- **`+`** adds a table, chart, diagram or function. Charts and diagrams are only there when the engine has their extension.
+- **Next** goes to the next part of a function or the next cell of a table. After the last cell it adds a row, with the formulas of the row above.
+
+It shows on touch screens while the text has the focus. Use `createKeys(editor, { show: 'always' })` to have it on other screens too, and `keys.destroy()` to remove it.
 
 ## Styling
 

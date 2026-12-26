@@ -6,6 +6,7 @@ import { html } from '@calcdown/core/html';
 import { json } from '@calcdown/core/json';
 import { markdown } from '@calcdown/core/markdown';
 import { xlsx } from '@calcdown/core/xlsx';
+import { createKeys } from '@calcdown/editor/keys';
 
-globalThis.calcdownOutputs = { chart, csv, html, json, markdown, mermaid, xlsx };
+globalThis.calcdownOutputs = { chart, createKeys, csv, html, json, markdown, mermaid, xlsx };
 dispatchEvent(new Event('calcdown-outputs'));
