@@ -60,6 +60,13 @@ Groceries: €400
 sum
 avg
 
+A colon only labels a value. Use = to give it a name for formulas.
+
+rent = €1,200
+energy = €150
+rent + energy
+rent * 12
+
 New laptop
 €1,100
 15% off prev

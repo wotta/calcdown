@@ -8,8 +8,13 @@ Energy: €150
 sum                                  → €1,350.00
 20% of sum                           → €270.00
 
+salary = €2,500
+salary * 12                          → €30,000.00
+
 We need {{ chairs = 4 }} chairs, so {{ chairs * €12.50 }} in total.
 ```
+
+A colon only labels a value, so `sum` counts it but `Rent * 12` stays text. Use `=` to give a value a name for formulas.
 
 | Package | What it does |
 |---|---|

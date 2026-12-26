@@ -29,7 +29,8 @@ document.render(markdown); // ... You pay €45.38.
 | Write | Result |
 |---|---|
 | `price = €12.50` | Defines a variable. The order of lines does not matter. |
-| `price * 3` or `Total: price * 3` | A line that is a formula is calculated. |
+| `price * 3` | A line that is a formula is calculated. |
+| `Rent: €1,200`, `Total: price * 3` | A label before a value or formula. It counts in `sum` and `avg`, but `Rent` is not a name for formulas. Write `rent = €1,200` for that. |
 | `We need {{ qty = 3 }} for {{ qty * price }}` | Formulas and variables inside a sentence. |
 | `€90 * 2 tickets`, `sum / 4 people` | A word after a number can say what you count. |
 | `€500 + 21% vat`, `3 nights at €95`, `€25 p/m` | A word after an amount, a price with `at`, and per month. |
