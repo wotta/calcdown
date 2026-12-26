@@ -1,0 +1,363 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { after, afterEach, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
+
+// These run in the Chrome that is installed, on the source files, so nothing has to be built or downloaded first.
+const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
+const core = path('../../core/src/index.ts'), style = readFileSync(path('../style.css'), 'utf8');
+
+let browser: Browser, script: string, page: Page;
+const problems: string[] = [];
+
+before(async () => {
+  const contents = `export { createEditor } from '../src/index.ts'; export { createEngine } from '@calcdown/core'; export { chart } from '../../core/src/extensions/chart.ts';`;
+  const [bundle, chrome] = await Promise.all([
+    build({ stdin: { contents, resolveDir: path('.') }, alias: { '@calcdown/core': core }, bundle: true, format: 'iife', globalName: 'calcdown', target: 'es2022', charset: 'utf8', write: false }),
+    chromium.launch({ channel: 'chrome' }),
+  ]);
+  script = bundle.outputFiles[0]!.text;
+  browser = chrome;
+});
+after(() => browser?.close());
+afterEach(async () => {
+  await page?.close();
+  assert.deepEqual(problems.splice(0), [], 'errors on the page');
+});
+
+/** Opens a page with an editor of this size. On the page it is `editor`, and `changes` has what onChange got. */
+async function open(value: string, { width = 900, height = 400, css = '' } = {}): Promise<void> {
+  page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', error => problems.push(String(error)));
+  await page.setContent(`<!doctype html><style>${style} body { margin: 0; } #parent { height: 100vh; } ${css}</style><div id="parent"></div>`);
+  await page.addScriptTag({ content: script });
+  await page.evaluate(value => {
+    const { createEditor, createEngine, chart } = (window as any).calcdown, changes: string[] = [];
+    const engine = createEngine({ locale: 'en-US', extensions: [chart()] });
+    Object.assign(window, { changes, engine, editor: createEditor(document.querySelector('#parent'), { engine, value, label: 'Notes', onChange: (change: any) => changes.push(change.value) }) });
+  }, value);
+  await settle();
+}
+/** Waits until sizes are observed and everything is drawn. */
+const settle = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done)))));
+const value = () => page.evaluate(() => (window as any).editor.value as string);
+const setValue = (value: string) => page.evaluate(value => { (window as any).editor.value = value; }, value);
+const select = (from: number, to = from) => page.evaluate(([from, to]) => {
+  const { textarea } = (window as any).editor;
+  textarea.focus();
+  textarea.setSelectionRange(from, to);
+}, [from, to]);
+const selection = () => page.evaluate(() => { const { textarea } = (window as any).editor; return [textarea.selectionStart, textarea.selectionEnd]; });
+async function scrollTo(top: number): Promise<void> {
+  await page.evaluate(top => { document.querySelector('.calcdown-editor')!.scrollTop = top; }, top);
+  await settle();
+}
+/** The text and results of every line that is drawn. */
+const drawn = () => page.evaluate(() => [...document.querySelectorAll('.calcdown-mirror:not(.calcdown-ruler) > div')].map(row => {
+  const copy = row.cloneNode(true) as HTMLElement, results = [...copy.querySelectorAll('.calcdown-results > span')].map(e => e.textContent!);
+  copy.querySelector('.calcdown-results')?.remove();
+  return { text: copy.textContent!, results };
+}));
+const results = async () => (await drawn()).map(row => row.results.join(' | '));
+
+/**
+ * Compares the editor with a simple copy that has all lines, laid out by the browser. Every drawn line must be the right one
+ * and in the right place, the screen must be full, and the text field must be as high as its text.
+ */
+async function checkPlaces(): Promise<{ first: number; count: number }> {
+  const found = await page.evaluate(() => {
+    const { editor } = window as any, root = document.querySelector('.calcdown-editor')!, mirror = document.querySelector('.calcdown-mirror:not(.calcdown-ruler)')!;
+    const lines: string[] = editor.value.split('\n'), copy = document.createElement('div');
+    copy.className = 'calcdown-mirror';
+    copy.style.cssText = 'position: absolute; top: 0; left: 0; visibility: hidden';
+    copy.append(...lines.map(line => Object.assign(document.createElement('div'), { textContent: line })));
+    root.append(copy);
+    const zero = copy.getBoundingClientRect().top, places = [...copy.children].map(row => row.getBoundingClientRect()).map(r => ({ top: r.top - zero, bottom: r.bottom - zero }));
+    const height = copy.getBoundingClientRect().height;
+    copy.remove();
+    const origin = editor.textarea.getBoundingClientRect().top;
+    const rows = [...mirror.children].map(row => {
+      const box = row.getBoundingClientRect(), plain = row.cloneNode(true) as HTMLElement;
+      plain.querySelector('.calcdown-results')?.remove();
+      return { top: box.top - origin, text: plain.textContent! };
+    });
+    return { lines, places, height, rows, scrollTop: root.scrollTop, screen: root.clientHeight, input: editor.textarea.offsetHeight, inputText: editor.textarea.scrollHeight };
+  });
+  const { lines, places, rows, scrollTop, screen } = found;
+  const first = places.findIndex(place => Math.abs(place.top - rows[0]!.top) < 1);
+  assert.notEqual(first, -1, `the first drawn line, at ${rows[0]!.top}, is not where a line should be`);
+  rows.forEach((row, i) => {
+    assert.equal(row.text, lines[first + i], `text of line ${first + i}`);
+    assert.ok(Math.abs(row.top - places[first + i]!.top) < 1, `line ${first + i} is at ${row.top} instead of ${places[first + i]!.top}`);
+  });
+  const last = first + rows.length - 1;
+  assert.ok(first === 0 || places[first]!.top <= scrollTop, 'lines are missing at the top of the screen');
+  assert.ok(last === lines.length - 1 || places[last]!.bottom >= scrollTop + screen, 'lines are missing at the bottom of the screen');
+  assert.ok(Math.abs(found.input - Math.max(screen, found.height)) < 1, `the text field is ${found.input} high instead of ${found.height}`);
+  assert.ok(found.inputText <= found.input + 1, 'the text field wraps its text at other places than the lines behind it');
+  return { first, count: rows.length };
+}
+
+const LONG = 'A line that is long enough to need more than one row on any screen, with a word such as onvoorstelbaarlangwoordzonderspaties and €1,234.56 in it. ';
+/** Many lines, some of which wrap. */
+const large = (lines: number) => Array.from({ length: lines }, (_, i) => (i % 50 === 7 ? LONG.repeat(1 + (i % 3)) : i % 10 === 0 ? '' : `v${i} = ${i} * 2`)).join('\n');
+
+describe('typing', () => {
+  it('shows results next to their line while typing', async () => {
+    await open('');
+    await page.getByLabel('Notes').focus();
+    await page.keyboard.type('price = €12.50\nprice * 3');
+    assert.deepEqual(await drawn(), [{ text: 'price = €12.50', results: [] }, { text: 'price * 3', results: ['€37.50'] }]);
+    await page.keyboard.type('0');
+    assert.deepEqual(await results(), ['', '€375.00']);
+    const [line, result] = await Promise.all([page.locator('.calcdown-mirror:not(.calcdown-ruler) > div').nth(1).boundingBox(), page.locator('.calcdown-result').boundingBox()]);
+    assert.ok(result!.y >= line!.y - 3 && result!.y + result!.height <= line!.y + line!.height + 3, 'the result is on the row of its line');
+    await checkPlaces();
+  });
+  it('updates other lines that use what changed', async () => {
+    await open('a = 2\nb = a * 3\n\nb + 1');
+    await select(5);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('5');
+    assert.deepEqual(await results(), ['', '15', '', '16']);
+  });
+  it('shows errors, and lines that a total leaves out', async () => {
+    await open('1 / 0\n\nMilk: €2\nBread €2.49\nsum');
+    const shown = await results();
+    assert.equal(shown[0], '⚠ Division by zero');
+    assert.equal(shown[4], '€2.00 | ⚠ Line 4 not counted');
+  });
+  it('shows text as text, also when it looks like HTML', async () => {
+    const source = '<img src=x onerror="window.hacked = 1"> & <b>\n// <i>no</i>\n"<u>" & 1\n<s> = 1';
+    await open(source);
+    assert.deepEqual((await drawn()).map(row => row.text), source.split('\n'));
+    assert.equal(await page.locator('.calcdown-mirror :is(img, b, i, u, s)').count(), 0);
+    assert.equal(await page.evaluate(() => 'hacked' in window), false);
+  });
+  it('undoes and redoes typing', async () => {
+    await open('a = 1\na * 2');
+    await select(5);
+    await page.keyboard.type('5');
+    assert.deepEqual(await results(), ['', '30']);
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await results(), ['', '2']);
+  });
+  it('keeps the cursor on the screen when lines are added at the end', async () => {
+    await open(large(60));
+    await select((await value()).length);
+    for (let i = 0; i < 12; i++) await page.keyboard.type(`\n${i} + 1`);
+    await settle();
+    const { first, count } = await checkPlaces();
+    assert.equal(first + count, 72);
+    assert.deepEqual((await drawn()).at(-1), { text: '11 + 1', results: ['12'] });
+    assert.ok(await page.evaluate(() => { const root = document.querySelector('.calcdown-editor')!; return root.scrollHeight - root.clientHeight - root.scrollTop < 60; }), 'scrolled to the end');
+  });
+  it('calls onChange once per change, when everything is calculated', async () => {
+    await open('a = 1');
+    await select(5);
+    await page.keyboard.type('2');
+    await page.waitForFunction(() => (window as any).changes.length > 1);
+    await settle();
+    assert.deepEqual(await page.evaluate(() => (window as any).changes), ['a = 1', 'a = 12']);
+  });
+});
+
+describe('large documents', () => {
+  it('only draws the lines around the screen', async () => {
+    await open(large(5000));
+    const { first, count } = await checkPlaces();
+    assert.equal(first, 0);
+    assert.ok(count < 100, `${count} lines are drawn`);
+  });
+  it('draws the right lines in the right place after scrolling', async () => {
+    await open(large(5000));
+    const end = await page.evaluate(() => document.querySelector('.calcdown-editor')!.scrollHeight);
+    for (const top of [150, 500, end / 2, end / 2 + 90, end / 3, end, 0]) {
+      await scrollTo(top);
+      const { count } = await checkPlaces();
+      assert.ok(count < 100, `${count} lines are drawn at ${top}`);
+      for (const { text, results } of await drawn()) {
+        const [, factor] = /^v\d+ = (\d+) \* 2$/.exec(text) ?? [];
+        if (factor) assert.deepEqual(results, [(+factor * 2).toLocaleString('en-US')], text);
+      }
+    }
+  });
+  it('follows the mouse wheel', async () => {
+    await open(large(2000));
+    await page.mouse.move(200, 200);
+    for (let i = 0; i < 8; i++) {
+      await page.mouse.wheel(0, 700);
+      await settle();
+    }
+    await page.waitForFunction(() => document.querySelector('.calcdown-editor')!.scrollTop > 5000);
+    await settle();
+    await checkPlaces();
+  });
+  it('keeps lines and results together when typing halfway', async () => {
+    await open(large(3000));
+    const source = await value(), at = source.indexOf('v1501 =');
+    await select(at);
+    await scrollTo(await page.evaluate(() => document.querySelector('.calcdown-editor')!.scrollHeight / 2));
+    await page.keyboard.type('first = 40 + 2\n\n');
+    await settle();
+    assert.equal(await value(), `${source.slice(0, at)}first = 40 + 2\n\n${source.slice(at)}`);
+    await checkPlaces();
+    const rows = await drawn(), i = rows.findIndex(row => row.text.startsWith('first'));
+    assert.deepEqual(rows.slice(i, i + 3).map(row => row.results.join()), ['42', '', '3,002']);
+  });
+  it('looks the same after many edits as an editor that starts with the text', async () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    const parts = ['x = 5\n', '\n', '\n\n', LONG, 'x * 2\n', '// ', '€', ' + 1', '# Title\n', '| a |\n|---|\n| =1+1 |\n', 'sum\n', '👍🏽 '];
+    const look = () => page.evaluate(() => [...document.querySelectorAll('.calcdown-mirror:not(.calcdown-ruler) > div')].map(row => row.innerHTML));
+    await open(large(120));
+    for (let i = 0; i < 40; i++) {
+      const length = (await value()).length, from = random(length), to = Math.min(length, from + random(3) * random(120));
+      await page.evaluate(([from, to, text]) => {
+        const { textarea } = (window as any).editor;
+        textarea.setRangeText(text, from, to);
+        textarea.dispatchEvent(new Event('input'));
+      }, [from, to, parts[random(parts.length)]!] as const);
+      if (i % 4 === 0) await scrollTo(random(4000));
+      await checkPlaces();
+    }
+    await scrollTo(0);
+    const edited = await look(), source = await value();
+    await page.close();
+    await open(source);
+    const fresh = await look(), shared = Math.min(edited.length, fresh.length);
+    assert.ok(shared > 10);
+    assert.deepEqual(edited.slice(0, shared), fresh.slice(0, shared));
+  });
+});
+
+describe('sizes', () => {
+  const text = [LONG, 'short', '\ta tab\tand another', `${'wide '.repeat(40)}`, '漢字'.repeat(80), '👩‍👩‍👧‍👦 '.repeat(50), 'x'.repeat(400), '', 'iiii '.repeat(60), 'WWWW '.repeat(30), '€1,234.56 '.repeat(25), LONG.repeat(3)].join('\n');
+  it('wraps text at the same places as the text field, at any width', async () => {
+    await open(text);
+    for (const width of [900, 1400, 770, 755, 520, 380]) {
+      await page.setViewportSize({ width, height: 400 });
+      await settle();
+      await checkPlaces();
+      await scrollTo(600);
+      await checkPlaces();
+    }
+  });
+  it('keeps everything in place when the size or spacing of the text changes', async () => {
+    await open(text);
+    for (const font of ['400 24px/1.55 sans-serif', '400 13px/1.55 monospace']) {
+      await page.evaluate(font => { document.querySelector<HTMLElement>('.calcdown-editor')!.style.font = font; }, font);
+      await settle();
+      await checkPlaces();
+    }
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.calcdown-editor')!.style.letterSpacing = '2px'; });
+    await settle();
+    await checkPlaces();
+  });
+  it('draws the lines of a parent that was hidden at first', async () => {
+    await open(large(200), { css: '#parent { display: none; }' });
+    await page.evaluate(() => { document.querySelector<HTMLElement>('#parent')!.style.display = 'block'; });
+    await settle();
+    await checkPlaces();
+  });
+});
+
+describe('comments', () => {
+  const toggle = () => page.keyboard.press('Control+/');
+  it('comments out a line and back, and keeps the cursor in place', async () => {
+    await open('a = 1\n  b = 2 + 2');
+    await select(10);
+    await toggle();
+    assert.equal(await value(), 'a = 1\n  // b = 2 + 2');
+    assert.deepEqual([await selection(), await results()], [[13, 13], ['', '']]);
+    await toggle();
+    assert.equal(await value(), 'a = 1\n  b = 2 + 2');
+    assert.deepEqual([await selection(), await results()], [[10, 10], ['', '4']]);
+  });
+  it('comments out all selected lines, but not empty ones or one after the selection', async () => {
+    await open('a = 1\n\n// b = 2\nc = 3');
+    await select(2, 16);
+    await toggle();
+    assert.equal(await value(), '// a = 1\n\n// // b = 2\nc = 3');
+    await toggle();
+    assert.equal(await value(), 'a = 1\n\n// b = 2\nc = 3');
+  });
+  it('can be undone', async () => {
+    await open('1 + 1');
+    await select(0);
+    await toggle();
+    assert.equal(await value(), '// 1 + 1');
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.equal(await value(), '1 + 1');
+    assert.deepEqual(await results(), ['2']);
+  });
+});
+
+describe('charts', () => {
+  const source = `[t]\n| Item | Price |\n|---|---|\n| Tea | €2 |\n| Milk | €3 |\n\n\`\`\`chart bar\nlabels: t.Item\nPrice: t.Price\n\`\`\`\n\n${'Text next to it. '.repeat(3)}`;
+  const box = () => page.locator('.calcdown-drawings > div').boundingBox();
+  it('draws a chart beside its source, without covering text', async () => {
+    await open(source, { width: 1200, height: 600 });
+    assert.equal(await page.locator('.calcdown-drawings svg').count(), 1);
+    const chart = (await box())!;
+    const covered = await page.evaluate(({ x, y, height }) => [...document.querySelectorAll('.calcdown-mirror:not(.calcdown-ruler) > div')].filter(row => {
+      const range = document.createRange();
+      range.selectNodeContents(row);
+      const text = range.getBoundingClientRect();
+      return text.bottom > y && text.top < y + height && text.right > x;
+    }).map(row => row.textContent), chart);
+    assert.deepEqual(covered, []);
+  });
+  it('moves with its source, and goes away with it', async () => {
+    await open(source, { width: 1200, height: 600 });
+    const before = (await box())!;
+    await select(0);
+    await page.keyboard.type('\n\n');
+    await settle();
+    const moved = (await box())!.y - before.y, line = await page.evaluate(() => document.querySelector('.calcdown-mirror > div')!.getBoundingClientRect().height);
+    assert.ok(Math.abs(moved - 2 * line) < 1, `moved ${moved}`);
+    await setValue('1 + 1');
+    assert.equal(await page.locator('.calcdown-drawings > div').count(), 0);
+  });
+  it('leaves out charts on a narrow screen', async () => {
+    await open(source, { width: 500 });
+    assert.equal(await page.locator('.calcdown-drawings').isVisible(), false);
+    await checkPlaces();
+  });
+});
+
+describe('using it from code', () => {
+  it('replaces the text and starts at the top again', async () => {
+    await open(large(500));
+    await scrollTo(3000);
+    await setValue('2 * 21');
+    await settle();
+    assert.deepEqual(await drawn(), [{ text: '2 * 21', results: ['42'] }]);
+    assert.equal(await page.evaluate(() => document.querySelector('.calcdown-editor')!.scrollTop), 0);
+    await checkPlaces();
+  });
+  it('calculates again with another engine', async () => {
+    await open('10 / 4');
+    assert.deepEqual(await results(), ['2.5']);
+    await page.evaluate(() => { const { editor, calcdown } = window as any; editor.engine = calcdown.createEngine({ locale: 'nl-NL' }); });
+    assert.deepEqual(await results(), ['2,5']);
+    assert.equal(await page.evaluate(() => (window as any).editor.document.locale), 'nl-NL');
+  });
+  it('is gone after destroy, also when calculations were left', async () => {
+    await open('1');
+    // Every line is different, so that this can't be done right away.
+    const calls = await page.evaluate(text => {
+      const { editor, changes } = window as any;
+      editor.value = text;
+      editor.destroy();
+      return changes.length;
+    }, large(20_000));
+    assert.equal(calls, 1, 'calculations were left');
+    await page.waitForTimeout(1500);
+    assert.equal(await page.locator('#parent > *').count(), 0);
+    assert.equal(await page.evaluate(() => (window as any).changes.length), 1);
+  });
+});

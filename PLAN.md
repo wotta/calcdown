@@ -35,6 +35,7 @@ The way formulas are written is hard to change once others use it, so this comes
 - [x] Replace the relative links between the READMEs, because they do not work on npm
 - [x] Add `CHANGELOG.md`
 - [x] Run tests and build on GitHub Actions for every push, on Node 22 and 24
+- [x] Test the editor in Chrome, as part of `npm test`
 - [x] State which browsers are supported. Only Chrome is tested; Firefox, Safari and phones are on hold
 
 ## Phase 4: publish

@@ -27,6 +27,8 @@ npm run demo      # builds both packages and demo/dist/index.html
 npm run bench     # speed of large documents
 ```
 
+The tests of the editor run in Chrome, which has to be installed.
+
 Tests for formulas are data in `packages/core/tests/cases.json`, so a version in another language can use the same list.
 
 The `prototype` folder holds the single-file version this started with.
