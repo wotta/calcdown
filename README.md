@@ -45,6 +45,10 @@ The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolif
 
 To try it on your own computer: `docker build -t calcdown-demo . && docker run --rm -p 8080:80 calcdown-demo`
 
+## Jenkins
+
+The `Jenkinsfile` runs the same checks as GitHub Actions. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
+
 ## License
 
 [MIT](LICENSE). See the [changelog](CHANGELOG.md) for what changed per version.
