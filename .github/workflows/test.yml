@@ -14,10 +14,8 @@ jobs:
       - run: docker build -t ci --build-arg NODE=${{ matrix.node }} -f ci/Dockerfile ci
       - run: |
           mkdir "$PWD@tmp"
-          docker run -d --name c -u "$(id -u):$(id -g)" -w "$PWD" -v "$PWD:$PWD" -v "$PWD@tmp:$PWD@tmp" -e HOME="$PWD@tmp" ci cat -
-          docker rm -f c
-          docker run -t -d --name c -u "$(id -u):$(id -g)" -w "$PWD" -v "$PWD:$PWD" -v "$PWD@tmp:$PWD@tmp" -e HOME="$PWD@tmp" ci cat
-          for step in 'npm ci' 'npm test' 'npm run build'; do docker exec c sh -xec "$step"; done
+          docker run -t -d --name node -u "$(id -u):$(id -g)" -w "$PWD" -v "$PWD:$PWD" -v "$PWD@tmp:$PWD@tmp" -e HOME="$PWD@tmp" ci cat
+          for step in 'npm ci' 'npm test' 'npm run build'; do docker exec node sh -xec "$step"; done
   demo:
     runs-on: ubuntu-latest
     steps:
