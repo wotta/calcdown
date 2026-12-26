@@ -7,12 +7,16 @@ const [main, output, preview, example, locale, numbers, format, errors, errorsLa
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
-// Mermaid is large, so it is only loaded when Diagrams is turned on.
+// Mermaid is large, so it is only loaded when there is a diagram to draw.
 let mermaidLoading, diagramExtension, diagramCount = 0;
 const brand = { text: '#403c3e', accent: '#E11486', soft: ['#FAF1F7', '#F9EFE3', '#E0F5FF', '#DFFFF3', '#F7F0FF'] };
 function loadMermaid() {
   return (mermaidLoading ??= new Promise((done, failed) => {
-    const script = Object.assign(document.createElement('script'), { src: 'mermaid.min.js', onerror: failed });
+    const script = Object.assign(document.createElement('script'), { src: 'mermaid.min.js' });
+    script.onerror = () => {
+      alert('Mermaid could not be loaded, so diagrams are not drawn.');
+      failed(new Error('Mermaid could not be loaded'));
+    };
     script.onload = () => {
       globalThis.mermaid.initialize({
         startOnLoad: false, suppressErrorRendering: true, theme: 'base',
@@ -34,9 +38,10 @@ function diagramDone() {
 }
 function extensions() {
   if (!outputs) return [];
-  const isLoaded = !!globalThis.mermaid?.render;
-  if (diagrams.checked && isLoaded) diagramExtension ??= outputs.mermaid({ render: source => globalThis.mermaid.render(`calcdown-diagram-${diagramCount++}`, source).then(drawing => drawing.svg).finally(diagramDone) });
-  return [...(charts.checked ? [outputs.chart()] : []), ...(diagrams.checked && isLoaded ? [diagramExtension] : [])];
+  diagramExtension ??= outputs.mermaid({
+    render: source => loadMermaid().then(() => globalThis.mermaid.render(`calcdown-diagram-${diagramCount++}`, source)).then(drawing => drawing.svg).finally(diagramDone),
+  });
+  return [...(charts.checked ? [outputs.chart()] : []), ...(diagrams.checked ? [diagramExtension] : [])];
 }
 const createSettings = () => createEngine({ numbers: numbers.value, locale: locale.value || undefined, extensions: extensions() });
 let engine = createSettings();
@@ -105,17 +110,6 @@ example.addEventListener('change', () => {
   loaded = example.value;
   editor.value = exampleText(loaded);
 });
-async function applyDiagrams() {
-  if (!diagrams.checked) return;
-  try {
-    await loadMermaid();
-  } catch {
-    diagrams.checked = false;
-    alert('Mermaid could not be loaded.');
-  }
-  if (outputs) engine = editor.engine = createSettings();
-}
-diagrams.addEventListener('change', applyDiagrams);
 for (const setting of [numbers, locale, charts, diagrams]) {
   setting.addEventListener('change', () => {
     const unchanged = editor.value === exampleText(loaded);
@@ -129,9 +123,7 @@ for (const button of [excel, print]) button.disabled = !outputs;
 addEventListener('calcdown-outputs', () => {
   outputs = globalThis.calcdownOutputs;
   for (const button of [excel, print]) button.disabled = false;
-  // The browser can have kept these choices from an earlier visit.
-  if (charts.checked) engine = editor.engine = createSettings();
-  applyDiagrams();
+  if (charts.checked || diagrams.checked) engine = editor.engine = createSettings();
   if (format.value) showOutput(editor.document);
 });
 
@@ -146,7 +138,13 @@ excel.addEventListener('click', () => {
   Object.assign(document.createElement('a'), { href: url, download: 'calcdown.xlsx' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
-print.addEventListener('click', () => {
+/** On a small screen the editor draws no diagrams, so they can still have to be made. */
+async function diagramsReady(document) {
+  const pending = () => document.extensionLines.map(line => document.drawExtension(line)).find(drawing => drawing.ok && drawing.pending)?.pending;
+  for (let next = pending(); next; next = pending()) await next;
+}
+print.addEventListener('click', async () => {
+  await diagramsReady(editor.document);
   const frame = Object.assign(document.createElement('iframe'), { srcdoc: editor.document.render(outputs.html, { page: true, errors: errors.value }) });
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
   frame.addEventListener('load', () => {

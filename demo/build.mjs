@@ -12,6 +12,6 @@ const page = readFileSync(path('index.html'), 'utf8')
   .replace('<!-- script -->', () => `${moduleTag(script)}\n${moduleTag(outputs)}`);
 mkdirSync(path('dist'), { recursive: true });
 writeFileSync(path('dist/index.html'), page);
-// Loaded by the page when Diagrams is turned on.
+// Loaded by the page when there is a diagram.
 copyFileSync(path('../node_modules/mermaid/dist/mermaid.min.js'), path('dist/mermaid.min.js'));
 console.log(`Open ${path('dist/index.html').pathname}`);

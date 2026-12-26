@@ -93,7 +93,7 @@ with_drinks = each + drinks / 2 people
 `,
   'Charts': `# Charts
 
-Turn on Charts in the bar above. They are an extension, so off by default.
+A chart is drawn from the values of this document. On a small screen, set Output to HTML to see it.
 
 [costs]
 | Item       | Budget | Spent   |
@@ -140,7 +140,7 @@ visits.Visitors
 `,
   'Diagrams': `# Diagrams
 
-Turn on Diagrams in the bar above. A diagram is Mermaid text with values of this document in it.
+A diagram is Mermaid text with values of this document in it. On a small screen, set Output to HTML to see it.
 
 people = 4
 budget = €900
