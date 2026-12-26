@@ -77,25 +77,24 @@ time * 85 EUR/h
 Half of the income goes to needs, 30% to wants and 20% to savings. This is a middle-income household in the Netherlands. Change any amount to make it yours.
 
 income = €49,500 / 12
-rise = 25%
 
 [spending]
-| Item | Pot | 2020 | Monthly |
-|---|---|---|---|
-| Housing, energy | needs | €11,577 | =C2 / 12 + rise |
-| Food | needs | €4,458 | =C3 / 12 + rise |
-| Transport | needs | €3,955 | =C4 / 12 + rise |
-| Insurance, other | needs | €2,677 | =C5 / 12 + rise |
-| Phone, internet | needs | €1,225 | =C6 / 12 + rise |
-| Local taxes | needs | €594 | =C7 / 12 + rise |
-| Health | needs | €575 | =C8 / 12 + rise |
-| Education | needs | €440 | =C9 / 12 + rise |
-| Recreation | wants | €3,020 | =C10 / 12 + rise |
-| Furniture | wants | €2,282 | =C11 / 12 + rise |
-| Eating out, hotels | wants | €1,651 | =C12 / 12 + rise |
-| Clothes | wants | €1,394 | =C13 / 12 + rise |
-| Alcohol, tobacco | wants | €1,222 | =C14 / 12 + rise |
-| Charity | wants | €141 | =C15 / 12 + rise |
+| Item | Pot | Monthly |
+|---|---|---|
+| Housing, energy | needs | €1,206 |
+| Food | needs | €464 |
+| Transport | needs | €412 |
+| Insurance, other | needs | €279 |
+| Phone, internet | needs | €128 |
+| Local taxes | needs | €62 |
+| Health | needs | €60 |
+| Education | needs | €46 |
+| Recreation | wants | €315 |
+| Furniture | wants | €238 |
+| Eating out, hotels | wants | €172 |
+| Clothes | wants | €145 |
+| Alcohol, tobacco | wants | €127 |
+| Charity | wants | €15 |
 
 needs = SUMIF(spending.Pot, "needs", spending.Monthly)
 wants = SUMIF(spending.Pot, "wants", spending.Monthly)
@@ -162,8 +161,7 @@ gantt
 ## Sources
 
 - Income: median disposable income of households in 2025, CBS table 86380NED. Taxes and health insurance are already taken off.
-- Spending: the average of all households in 2020, the latest year in CBS table 83676NED. Which pot an item goes in is a choice.
-- Rise: how much prices rose from 2020 to 2025, from the yearly figures of CBS.
+- Spending: what an average household spent in 2020, the latest year in CBS table 83676NED, divided by 12. Prices rose 25% from 2020 to 2025 according to CBS, so that is added. Which pot an item goes in is a choice.
 - The changes and goals are made up.
 `,
   'Splitting a bill': `# Dinner with friends
