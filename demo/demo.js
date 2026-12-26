@@ -48,12 +48,20 @@ let engine = createSettings();
 locale.options[0].text = `Browser (${engine.locale})`;
 
 // The examples are written with decimal points. This rewrites their amounts for languages that use a comma.
-const exampleText = name => (engine.evaluate('1,5').ok ? examples[name].replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === '.' ? ',' : '.')) : examples[name]);
+const exampleText = name => (engine.evaluate('1,5').ok ? examples[name]?.replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === '.' ? ',' : '.')) : examples[name]);
 for (const name in examples) example.add(new Option(name));
-let stored = null;
-try { stored = localStorage.calcdown ?? null; } catch { /* storage is optional */ }
+let stored = null, storedName;
+try { stored = localStorage.calcdown ?? null; storedName = localStorage.calcdownExample; } catch { /* storage is optional */ }
 const isExample = name => !!stored && stored.startsWith(name.endsWith('formulas') ? '# Stress test' : exampleText(name)) && exampleText(name) === stored;
-let loaded = Object.keys(examples).find(isExample) ?? example.value;
+const names = Object.keys(examples), heading = text => text.split('\n', 1)[0];
+/** The example this document started as, also after it was edited. Empty when that is not known. */
+function startedAs() {
+  if (stored === null) return names[0];
+  return names.find(isExample) ?? names.find(name => name === storedName)
+    ?? names.find(name => !name.endsWith('formulas') && heading(exampleText(name)) === heading(stored)) ?? '';
+}
+let loaded = startedAs();
+if (!loaded) example.add(Object.assign(new Option('Your own text', ''), { hidden: true }), 0);
 example.value = loaded;
 
 function outputOf(document, kind = format.value) {
@@ -99,7 +107,7 @@ const editor = createEditor(container, {
   onChange({ value, document, timing }) {
     stats.textContent = `${document.formulaCount.toLocaleString(document.locale)} formulas · ${document.errorCount} errors · visible in ${timing.visible.toFixed(1)} ms · everything in ${timing.total.toFixed(1)} ms`;
     updateOutput(document);
-    try { localStorage.calcdown = value; } catch { /* storage is optional */ }
+    try { localStorage.calcdown = value; localStorage.calcdownExample = loaded; } catch { /* storage is optional */ }
   },
 });
 
