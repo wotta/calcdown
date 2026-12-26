@@ -81,19 +81,19 @@ income = €49,500 / 12
 [spending]
 | Item | Pot | Monthly |
 |---|---|---|
-| Housing, energy | needs | €1,206 |
+| Housing | needs | €1,206 |
 | Food | needs | €464 |
 | Transport | needs | €412 |
-| Insurance, other | needs | €279 |
-| Phone, internet | needs | €128 |
+| Insurance | needs | €279 |
+| Phone | needs | €128 |
 | Local taxes | needs | €62 |
 | Health | needs | €60 |
 | Education | needs | €46 |
 | Recreation | wants | €315 |
 | Furniture | wants | €238 |
-| Eating out, hotels | wants | €172 |
+| Eating out | wants | €172 |
 | Clothes | wants | €145 |
-| Alcohol, tobacco | wants | €127 |
+| Alcohol | wants | €127 |
 | Charity | wants | €15 |
 
 needs = SUMIF(spending.Pot, "needs", spending.Monthly)
@@ -161,7 +161,7 @@ gantt
 ## Sources
 
 - Income: median disposable income of households in 2025, CBS table 86380NED. Taxes and health insurance are already taken off.
-- Spending: what an average household spent in 2020, the latest year in CBS table 83676NED, divided by 12. Prices rose 25% from 2020 to 2025 according to CBS, so that is added. Which pot an item goes in is a choice.
+- Spending: what an average household spent in 2020, the latest year in CBS table 83676NED, divided by 12. Prices rose 25% from 2020 to 2025 according to CBS, so that is added. Housing includes water and energy, insurance includes personal care, phone includes internet, eating out includes hotels and alcohol includes tobacco. Which pot an item goes in is a choice.
 - The changes and goals are made up.
 `,
   'Splitting a bill': `# Dinner with friends
