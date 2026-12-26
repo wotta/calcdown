@@ -72,6 +72,64 @@ prev / 12
 time = sum
 time * 85 EUR/h
 `,
+  '50/30/20 budget': `# Household budget with the 50/30/20 rule
+
+Half of the income goes to needs, 30% to wants and 20% to savings. This is a middle-income household in the Netherlands. Change any amount to make it yours.
+
+income = €49,500 / 12
+inflation = 25%
+
+[spending]
+| Item                      | Pot   | In 2020 | Monthly               |
+|---------------------------|-------|---------|-----------------------|
+| Housing, water and energy | needs | €11,577 | =C2 / 12 + inflation  |
+| Food and soft drinks      | needs | €4,458  | =C3 / 12 + inflation  |
+| Transport                 | needs | €3,955  | =C4 / 12 + inflation  |
+| Insurance, care and other | needs | €2,677  | =C5 / 12 + inflation  |
+| Phone and internet        | needs | €1,225  | =C6 / 12 + inflation  |
+| Local and other taxes     | needs | €594    | =C7 / 12 + inflation  |
+| Health                    | needs | €575    | =C8 / 12 + inflation  |
+| Education                 | needs | €440    | =C9 / 12 + inflation  |
+| Recreation and culture    | wants | €3,020  | =C10 / 12 + inflation |
+| Furniture and appliances  | wants | €2,282  | =C11 / 12 + inflation |
+| Restaurants and hotels    | wants | €1,651  | =C12 / 12 + inflation |
+| Clothes and shoes         | wants | €1,394  | =C13 / 12 + inflation |
+| Alcohol and tobacco       | wants | €1,222  | =C14 / 12 + inflation |
+| Charity                   | wants | €141    | =C15 / 12 + inflation |
+
+needs = SUMIF(spending.Pot, "needs", spending.Monthly)
+wants = SUMIF(spending.Pot, "wants", spending.Monthly)
+savings = income - needs - wants
+
+[plan]
+| Pot     | Rule | Target       | Now      | Share               |
+|---------|------|--------------|----------|---------------------|
+| Needs   | 50%  | =B2 * income | =needs   | =ROUND(D2 / income to %) |
+| Wants   | 30%  | =B3 * income | =wants   | =ROUND(D3 / income to %) |
+| Savings | 20%  | =B4 * income | =savings | =ROUND(D4 / income to %) |
+
+Of {{ income }} a month, {{ savings }} is left to save. The rule asks for {{ plan.C4 }}, so this household {{ IF(savings >= plan.C4, "saves enough", "is " & plan.C4 - savings & " short") }}.
+
+\`\`\`chart bar
+title: The rule and this household
+labels: plan.Pot
+Rule: plan.Target
+Now: plan.Now
+\`\`\`
+
+## Buffer
+
+months = 3
+buffer = months * needs
+
+Saving {{ months }} months of needs takes {{ CEIL(buffer / savings) }} months now, and {{ CEIL(buffer / plan.C4) }} months with the rule.
+
+## Sources
+
+- Income: median disposable income of households in 2025, CBS table 86380NED. Taxes and health insurance are already taken off.
+- Spending: the average of all households in 2020, the latest year in CBS table 83676NED. Which pot an item goes in is a choice.
+- Inflation: how much prices rose from 2020 to 2025, from the yearly figures of CBS.
+`,
   'Splitting a bill': `# Dinner with friends
 
 Six friends share the dinner. Two of them also share the drinks.
