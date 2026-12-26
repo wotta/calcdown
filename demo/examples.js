@@ -8,12 +8,12 @@ nights = 2
 budget = €900
 
 [costs]
-| Item       | Category | Price   | Count              | Total   |
-|------------|----------|---------|--------------------|---------|
-| Hotel room | stay     | €118.50 | =people / 2 * nights | =C2 * D2 |
-| Train      | travel   | €34.20  | =people            | =C3 * D3 |
-| Dinner     | food     | €41     | =people * nights   | =C4 * D4 |
-| Museum     | fun      | €12     | =people            | =C5 * D5 |
+| Item | Category | Price | Count | Total |
+|---|---|---|---|---|
+| Hotel room | stay | €118.50 | =people / 2 * nights | =C2 * D2 |
+| Train | travel | €34.20 | =people | =C3 * D3 |
+| Dinner | food | €41 | =people * nights | =C4 * D4 |
+| Museum | fun | €12 | =people | =C5 * D5 |
 
 total = SUM(costs.Total)
 per_person = total / people
@@ -79,6 +79,98 @@ prev / 12
 time = sum
 time * 85 EUR/h
 `,
+  '50/30/20 budget': `# Household budget with the 50/30/20 rule
+
+Half of the income goes to needs, 30% to wants and 20% to savings. This is a middle-income household in the Netherlands. Change any amount to make it yours.
+
+income = €49,500 / 12
+
+[spending]
+| Item | Pot | Monthly |
+|---|---|---|
+| Housing | needs | €1,206 |
+| Food | needs | €464 |
+| Transport | needs | €412 |
+| Insurance | needs | €279 |
+| Phone | needs | €128 |
+| Local taxes | needs | €62 |
+| Health | needs | €60 |
+| Education | needs | €46 |
+| Recreation | wants | €315 |
+| Furniture | wants | €238 |
+| Eating out | wants | €172 |
+| Clothes | wants | €145 |
+| Alcohol | wants | €127 |
+| Charity | wants | €15 |
+
+needs = SUMIF(spending.Pot, "needs", spending.Monthly)
+wants = SUMIF(spending.Pot, "wants", spending.Monthly)
+savings = income - needs - wants
+
+[plan]
+| Pot | Rule | Target | Now | Share |
+|---|---|---|---|---|
+| Needs | 50% | =B2 * income | =needs | =ROUND(D2 / income to %) |
+| Wants | 30% | =B3 * income | =wants | =ROUND(D3 / income to %) |
+| Savings | 20% | =B4 * income | =savings | =ROUND(D4 / income to %) |
+
+Of {{ income }} a month, {{ savings }} is left to save. The rule asks for {{ plan.C4 }}, so this household {{ IF(savings >= plan.C4, "saves enough", "is " & plan.C4 - savings & " short") }}.
+
+\`\`\`chart bar
+title: The rule and this household
+labels: plan.Pot
+Rule: plan.Target
+Now: plan.Now
+\`\`\`
+
+## Getting to 20%
+
+Small changes together close the gap. These are ideas, so fill in your own.
+
+[changes]
+| Change | Saves |
+|---|---|
+| Compare energy and phone plans | €70 |
+| Plan meals and waste less food | €60 |
+| Take the bike for short trips | €60 |
+| Eat out one time less | €80 |
+| Buy furniture second-hand | €60 |
+| Wait a week before buying | €40 |
+
+new_savings = savings + SUM(changes.Saves)
+
+That makes {{ new_savings }} a month, or {{ ROUND(new_savings / income to %) }} of the income. {{ IF(new_savings >= plan.C4, "The 20% is reached.", "Still " & plan.C4 - new_savings & " to go.") }}
+
+## Saving goals
+
+start = 2027-01-01
+
+[goals]
+| Goal | Amount | Saved | Share | Months | Ready |
+|---|---|---|---|---|---|
+| Buffer | =3 * needs | €3,000 | 50% | =CEIL((B2 - C2) / (D2 * new_savings)) | =start + E2 * 1 month |
+| Summer holiday | €2,000 | €500 | 30% | =CEIL((B3 - C3) / (D3 * new_savings)) | =start + E3 * 1 month |
+| Washing machine | €700 | €0 | 20% | =CEIL((B4 - C4) / (D4 * new_savings)) | =start + E4 * 1 month |
+
+Share is the part of the monthly saving that goes to a goal. {{ IF(SUM(goals.Share) = 100%, "Together they use all of it.", "Together they use " & SUM(goals.Share) & " of it, so change them until it is 100%.") }}
+
+The buffer covers three months of needs and is full in {{ goals.E2 }} months. Without the changes above it would take {{ CEIL((goals.B2 - goals.C2) / (goals.D2 * savings)) }}. When a goal is reached, its share can go to the others.
+
+\`\`\`mermaid
+gantt
+  title Saving goals
+  dateFormat YYYY-MM-DD
+  axisFormat %m-%Y
+  tickInterval 3month
+  {{ goals.Goal }} :{{ start }}, {{ goals.Ready }}
+\`\`\`
+
+## Sources
+
+- Income: median disposable income of households in 2025, CBS table 86380NED. Taxes and health insurance are already taken off.
+- Spending: what an average household spent in 2020, the latest year in CBS table 83676NED, divided by 12. Prices rose 25% from 2020 to 2025 according to CBS, so that is added. Housing includes water and energy, insurance includes personal care, phone includes internet, eating out includes hotels and alcohol includes tobacco. Which pot an item goes in is a choice.
+- The changes and goals are made up.
+`,
   'Splitting a bill': `# Dinner with friends
 
 Six friends share the dinner. Two of them also share the drinks.
@@ -89,26 +181,26 @@ drinks = €30
 each = dinner / 6 people
 with_drinks = each + drinks / 2 people
 
-| Friend   | Pays         |
-|----------|--------------|
+| Friend | Pays |
+|---|---|
 | Friend 1 | =with_drinks |
 | Friend 2 | =with_drinks |
-| Friend 3 | =each        |
-| Friend 4 | =each        |
-| Friend 5 | =each        |
-| Friend 6 | =each        |
+| Friend 3 | =each |
+| Friend 4 | =each |
+| Friend 5 | =each |
+| Friend 6 | =each |
 `,
   'Charts': `# Charts
 
 A chart is drawn from the values of this document. On a small screen, open it as HTML to see the result.
 
 [costs]
-| Item       | Budget | Spent   |
-|------------|--------|---------|
-| Hotel      | €450   | €474.00 |
-| Train      | €150   | €136.80 |
-| Dinner     | €250   | €328.00 |
-| Museum     | €60    | €48.00  |
+| Item | Budget | Spent |
+|---|---|---|
+| Hotel | €450 | €474.00 |
+| Train | €150 | €136.80 |
+| Dinner | €250 | €328.00 |
+| Museum | €60 | €48.00 |
 
 \`\`\`chart bar
 title: Spent per item
@@ -131,12 +223,12 @@ costs.Spent
 \`\`\`
 
 [visits]
-| Month      | Visitors |
-|------------|----------|
-| 2027-01-01 | 1840     |
-| 2027-02-01 | 2310     |
-| 2027-03-01 | 2150     |
-| 2027-04-01 | 3275     |
+| Month | Visitors |
+|---|---|
+| 2027-01-01 | 1840 |
+| 2027-02-01 | 2310 |
+| 2027-03-01 | 2150 |
+| 2027-04-01 | 3275 |
 | 2027-05-01 | =B5 + 10% |
 
 \`\`\`chart line
@@ -153,12 +245,12 @@ people = 4
 budget = €900
 
 [costs]
-| Item   | Kind   | Price   | Start      | Days |
-|--------|--------|---------|------------|------|
-| Hotel  | stay   | €474.00 | 2027-01-08 | 2    |
-| Train  | travel | €136.80 | 2027-01-08 | 1    |
-| Dinner | food   | €328.00 | 2027-01-09 | 1    |
-| Museum | fun    | €48.00  | 2027-01-10 | 1    |
+| Item | Kind | Price | Start | Days |
+|---|---|---|---|---|
+| Hotel | stay | €474.00 | 2027-01-08 | 2 |
+| Train | travel | €136.80 | 2027-01-08 | 1 |
+| Dinner | food | €328.00 | 2027-01-09 | 1 |
+| Museum | fun | €48.00 | 2027-01-10 | 1 |
 
 total = SUM(costs.Price)
 
@@ -191,11 +283,11 @@ start = 2027-01-11
 buffer = 15%
 
 [tasks]
-| Task     | Estimate | Cost       |
-|----------|----------|------------|
-| Design   | 24 h     | =B2 * rate |
-| Build    | 80 h     | =B3 * rate |
-| Testing  | 20 h     | =B4 * rate |
+| Task | Estimate | Cost |
+|---|---|---|
+| Design | 24 h | =B2 * rate |
+| Build | 80 h | =B3 * rate |
+| Testing | 20 h | =B4 * rate |
 
 hours = SUM(tasks.Estimate) + buffer
 cost = hours * rate
