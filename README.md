@@ -33,6 +33,18 @@ Tests for formulas are data in `packages/core/tests/cases.json`, so a version in
 
 The `prototype` folder holds the single-file version this started with.
 
+## Publishing the demo
+
+The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:
+
+| Setting | Value |
+|---|---|
+| Build pack | Dockerfile |
+| Base directory | `/` |
+| Ports exposes | `80` |
+
+To try it on your own computer: `docker build -t calcdown-demo . && docker run --rm -p 8080:80 calcdown-demo`
+
 ## License
 
 [MIT](LICENSE). See the [changelog](CHANGELOG.md) for what changed per version.
