@@ -38,6 +38,17 @@ Tests for formulas are data in `packages/core/tests/cases.json`, so a version in
 
 The `prototype` folder holds the single-file version this started with.
 
+## Colors
+
+Combination [263](https://www.wada-sanzo-colors.com/combination/classic/263) from *A Dictionary of Color Combinations* by Sanzo Wada. Lighter tints of these four are the backgrounds.
+
+| Color | Code | Used for |
+|---|---|---|
+| Slate Color | `#34454C` | Text |
+| Burnt Sienna | `#AE5224` | Functions, errors, links and the most important buttons |
+| Pinkish Cinnamon | `#EEB480` | Numbers |
+| Turquoise Green | `#B5DECC` | Results |
+
 ## Publishing the demo
 
 The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:

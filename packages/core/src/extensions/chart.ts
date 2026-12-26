@@ -192,6 +192,6 @@ function draw(input: BlockInput, theme: Theme): BlockOutput {
 }
 
 /** Draws ```` ```chart bar ````, `line` and `pie` blocks as SVG. In Markdown output they become a table. */
-export function chart({ colors = ['#E11486', '#403c3e', '#F28DC4', '#8E878A', '#F9D3E6', '#CFC9CC'], text = '#403c3e', grid = '#e6e0e3' }: ChartOptions = {}): Extension {
+export function chart({ colors = ['#AE5224', '#34454C', '#EEB480', '#B5DECC', '#9AA2A6', '#DBB19C'], text = '#34454C', grid = '#DADEDF' }: ChartOptions = {}): Extension {
   return { blocks: { chart: { textKeys: ['title'], render: input => draw(input, { colors, text, grid }) } } };
 }

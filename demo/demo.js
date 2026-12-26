@@ -9,7 +9,8 @@ const [main, output, preview, example, locale, numbers, format, errors, errorsLa
 let outputs = globalThis.calcdownOutputs;
 // Mermaid is large, so it is only loaded when there is a diagram to draw.
 let mermaidLoading, diagramExtension, diagramCount = 0;
-const brand = { text: '#403c3e', accent: '#E11486', soft: ['#FAF1F7', '#F9EFE3', '#E0F5FF', '#DFFFF3', '#F7F0FF'] };
+// Combination 263 of Sanzo Wada, as in the editor.
+const colors = { text: '#34454C', accent: '#AE5224', cinnamon: '#EEB480', turquoise: '#B5DECC', soft: ['#FCF2E8', '#E5F3ED', '#F9E2CF', '#EBECED'] };
 function loadMermaid() {
   return (mermaidLoading ??= new Promise((done, failed) => {
     const script = Object.assign(document.createElement('script'), { src: 'mermaid.min.js' });
@@ -21,8 +22,8 @@ function loadMermaid() {
       globalThis.mermaid.initialize({
         startOnLoad: false, suppressErrorRendering: true, theme: 'base', flowchart: { wrappingWidth: 240 }, gantt: { useWidth: 720 },
         themeVariables: {
-          fontFamily: '"Source Sans 3", Calibri, system-ui, sans-serif', primaryColor: brand.soft[0], primaryTextColor: brand.text, primaryBorderColor: brand.accent, lineColor: brand.text,
-          secondaryColor: brand.soft[2], tertiaryColor: brand.soft[1], pie1: '#F28DC4', pie2: '#CFC9CC', pie3: '#F9D3E6', pie4: '#B5AFB2', pie5: brand.soft[2], pie6: brand.soft[1], pieOpacity: '1', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
+          fontFamily: '"Source Sans 3", Calibri, system-ui, sans-serif', primaryColor: colors.soft[0], primaryTextColor: colors.text, primaryBorderColor: colors.accent, lineColor: colors.text,
+          secondaryColor: colors.soft[1], tertiaryColor: colors.soft[2], pie1: colors.cinnamon, pie2: colors.turquoise, pie3: '#CCD0D2', pie4: '#DBB19C', pie5: colors.soft[2], pie6: colors.soft[1], pieOpacity: '1', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
         },
       });
       done();
