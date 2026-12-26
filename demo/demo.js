@@ -129,8 +129,10 @@ for (const setting of [numbers, locale, charts, diagrams]) {
 for (const setting of [format, errors]) setting.addEventListener('change', () => showOutput(editor.document));
 
 for (const button of [excel, print, openOutput]) button.disabled = !outputs;
+outputs?.createKeys(editor);
 addEventListener('calcdown-outputs', () => {
   outputs = globalThis.calcdownOutputs;
+  outputs.createKeys(editor);
   for (const button of [excel, print, openOutput]) button.disabled = false;
   if (charts.checked || diagrams.checked) engine = editor.engine = createSettings();
   if (format.value) showOutput(editor.document);

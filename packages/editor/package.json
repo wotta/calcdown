@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.js",
+    "./keys": "./dist/keys.js",
     "./style.css": "./style.css"
   },
   "files": [
