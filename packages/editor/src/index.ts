@@ -220,18 +220,24 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     };
     let free = 0;
     starts.forEach((line, i) => {
-      const top = Math.max(free, topOf(line)), beside = space - textEnd(line, top + 260) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
-      const result = current!.drawExtension(line, width), isPending = result.ok && !!result.pending;
-      const box = (drawings.children[i] ?? drawings.appendChild(page.createElement('div'))) as HTMLElement;
-      if (result.ok && result.pending) follow(result.pending);
-      // A drawing that is still being made keeps the one before it, so it does not flicker while someone types.
-      const html = isPending ? drawn.get(box) ?? '' : result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
-      if (drawn.get(box) !== html) {
-        box.innerHTML = html;
-        drawn.set(box, html);
-      }
-      Object.assign(box.style, { top: `${top}px`, width: `${width}px`, left: `${width > margin ? space - beside - 16 : space - margin - 16}px` });
-      free = top + box.offsetHeight + 8;
+      const top = Math.max(free, topOf(line)), box = (drawings.children[i] ?? drawings.appendChild(page.createElement('div'))) as HTMLElement;
+      /** Draws it in the space beside the text over this height. */
+      const fit = (size: number): number => {
+        const beside = space - textEnd(line, top + size) - 56, width = Math.round(Math.max(margin, Math.min(440, beside)));
+        const result = current!.drawExtension(line, width), isPending = result.ok && !!result.pending;
+        if (result.ok && result.pending) follow(result.pending);
+        // A drawing that is still being made keeps the one before it, so it does not flicker while someone types.
+        const html = isPending ? drawn.get(box) ?? '' : result.ok ? result.html : span('error', escape(`⚠ ${result.error.message}`));
+        if (drawn.get(box) !== html) {
+          box.innerHTML = html;
+          drawn.set(box, html);
+        }
+        Object.assign(box.style, { top: `${top}px`, width: `${width}px`, left: `${width > margin ? space - beside - 16 : space - margin - 16}px` });
+        return box.offsetHeight;
+      };
+      // How high it is, is only known after drawing. A high one can reach more text, which can leave less space.
+      const usual = 260, size = fit(usual);
+      free = top + (size > usual ? fit(size) : size) + 8;
     });
   }
 

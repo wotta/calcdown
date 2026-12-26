@@ -374,6 +374,23 @@ odd = "a (b) [c] {d} <e> | f; g: h # i & j %% k -- l ' m \` n"
     assert.deepEqual(await shown(), ['Price €112.50€337.50 for three']);
     assert.equal(await page.evaluate(() => (window as any).asked.length), 2);
   });
+  it('does not cover the text below a diagram that is high', async () => {
+    const long = 'A long line below it, that goes on for a while and a bit more';
+    await open(`${block('pie title Costs\n  "Hotel" : 474\n  "Train" : 137\n  "Dinner" : 328')}${'\n'.repeat(6)}${long}\n${long}\n\n${block('gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  First :2027-01-01, 3d')}`, { width: 1100, height: 900, diagrams: true });
+    await ready(2);
+    await settle();
+    const covered = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('.calcdown-drawings > div')].map(box => box.getBoundingClientRect());
+      const rows = [...document.querySelectorAll('.calcdown-mirror:not(.calcdown-ruler) > div')].map(row => {
+        const range = document.createRange();
+        range.selectNodeContents(row);
+        return { text: row.textContent, box: range.getBoundingClientRect() };
+      });
+      return { heights: boxes.map(b => b.height), texts: rows.filter(({ box }) => box.width && boxes.some(b => box.bottom > b.top && box.top < b.bottom && box.right > b.left)).map(row => row.text) };
+    });
+    assert.ok(covered.heights[0]! > 260, `the first diagram is only ${covered.heights[0]} high`);
+    assert.deepEqual(covered.texts, []);
+  });
   it('shows what Mermaid finds wrong, and the diagram again when it is fixed', async () => {
     await open(block('flowchart LR\n  A --> --> B'), { width: 1200, diagrams: true });
     await ready(1);
