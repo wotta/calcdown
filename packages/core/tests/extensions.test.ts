@@ -163,7 +163,7 @@ odd = "a (b) <c> # d; e"
     assert.equal(fill('flowchart LR\n  A["Total {{ total }}"] -->|{{ vat }}| B[{{ total + vat }} on {{ start }}]'),
       'flowchart LR\n  A["Total €1,234.50"] -->|21%| B[€1,493.75 on Mon, Jan 4, 2027]');
     assert.equal(fill('sequenceDiagram\n  A->>B: Pay {{ total * 2 }}'), 'sequenceDiagram\n  A->>B: Pay €2,469.00');
-    assert.equal(createEngine({ locale: 'nl-NL', extensions: [mermaid()] }).run('a = 1,5\n```mermaid\nflowchart LR\n  A[{{ a * €3 }}]\n```').render(markdown), 'a = 1,5\n```mermaid\nflowchart LR\n  A[€ 4,50]\n```');
+    assert.equal(createEngine({ locale: 'nl-NL', extensions: [mermaid()] }).run('a = 1,5\n```mermaid\nflowchart LR\n  A[{{ a * €3 }}]\n```').render(markdown), 'a = 1,5\n```mermaid\nflowchart LR\n  A[€\u00a04,50]\n```', 'an amount stays on one line');
   });
   it('escape what has a meaning in Mermaid, and less between quotes', () => {
     assert.equal(fill('flowchart LR\n  A[{{ odd }}] --> B["{{ odd }}"]\n  %% {{ "%% 5%" }}'),
@@ -222,7 +222,7 @@ odd = "a (b) <c> # d; e"
       const asked: string[] = [], finish: (() => void)[] = [];
       const render = (source: string) => new Promise<string>((done, failed) => {
         asked.push(source.split('\n')[1]!.trim());
-        finish.push(() => (source.includes('wrong') ? failed(new Error('\n  Parse error on line 2\nmore')) : done(`<svg>${source.length}</svg>`)));
+        finish.push(() => (source.includes('wrong') ? failed(new Error('\n  Parse error on line 2\nmore')) : done(`<svg viewBox="0 0 812.5 90">${source.length}</svg>`)));
       });
       const drawing = createEngine({ locale: 'en-US', extensions: [mermaid({ render })] });
       const draw = (node: string) => drawing.run(`\`\`\`mermaid\nflowchart LR\n  ${node}\n\`\`\``).drawExtension(0);
@@ -235,7 +235,7 @@ odd = "a (b) <c> # d; e"
       await wait();
       finish[0]!();
       await first.pending;
-      assert.deepEqual([draw('A'), asked], [{ ok: true, html: '<div class="calcdown-mermaid"><svg>16</svg></div>', markdown: '```mermaid\nflowchart LR\n  A\n```' }, ['A']]);
+      assert.deepEqual([draw('A'), asked], [{ ok: true, html: '<div class="calcdown-mermaid" style="--calcdown-min-width:407px"><svg viewBox="0 0 812.5 90">16</svg></div>', markdown: '```mermaid\nflowchart LR\n  A\n```' }, ['A']]);
     });
     it('shows the error of Mermaid', async () => {
       const { finish, draw } = setup(), first = draw('wrong');

@@ -19,10 +19,10 @@ function loadMermaid() {
     };
     script.onload = () => {
       globalThis.mermaid.initialize({
-        startOnLoad: false, suppressErrorRendering: true, theme: 'base',
+        startOnLoad: false, suppressErrorRendering: true, theme: 'base', flowchart: { wrappingWidth: 240 }, gantt: { useWidth: 720 },
         themeVariables: {
           fontFamily: '"Source Sans 3", Calibri, system-ui, sans-serif', primaryColor: brand.soft[0], primaryTextColor: brand.text, primaryBorderColor: brand.accent, lineColor: brand.text,
-          secondaryColor: brand.soft[2], tertiaryColor: brand.soft[1], pie1: brand.accent, pie2: brand.text, pie3: '#F28DC4', pie4: '#8E878A', pie5: '#F9D3E6', pie6: '#CFC9CC', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
+          secondaryColor: brand.soft[2], tertiaryColor: brand.soft[1], pie1: '#F28DC4', pie2: '#CFC9CC', pie3: '#F9D3E6', pie4: '#B5AFB2', pie5: brand.soft[2], pie6: brand.soft[1], pieOpacity: '1', pieStrokeColor: '#fff', pieOuterStrokeColor: '#fff',
         },
       });
       done();

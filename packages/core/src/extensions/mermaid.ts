@@ -13,6 +13,8 @@ export interface MermaidOptions {
 const DATA = new Set(['pie', 'xychart', 'sankey', 'quadrantchart', 'radar', 'treemap']);
 /** Diagrams that have a row of values in their own syntax. A list becomes that, instead of repeating its line. A radar has its own brackets. */
 const ARRAYS = new Set(['xychart', 'radar']);
+/** Values that stay on one line, so that € 900,00 is not broken after the sign. Mermaid 13 only does this when its boxes are wide enough. */
+const AMOUNTS = new Set<ResultValue['type']>(['number', 'percent', 'money', 'quantity']);
 const MOST_LINES = 500, MOST_KEPT = 100, MOST_WAITING = 4;
 
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -63,7 +65,7 @@ function fill({ lines, format }: BlockInput): string {
       const quoted = (before.match(/"/g)?.length ?? 0) % 2 === 1;
       // A title is text, also in a diagram of numbers.
       const isData = !quoted && i >= first && (kind === 'gantt' ? before.includes(':') : DATA.has(kind) && !/(^|\s)title\s/.test(before));
-      const show = (v: ResultValue) => (isData ? plain(v, kind, false) : escapeText(format(v), quoted));
+      const show = (v: ResultValue) => (isData ? plain(v, kind, false) : escapeText(AMOUNTS.has(v.type) ? format(v).replaceAll(' ', '\u00a0') : format(v), quoted));
       return value.type === 'list' && !(isData && ARRAYS.has(kind)) ? { start, end, items: value.value.map(show) } : { start, end, text: show(value) };
     });
     const sizes = [...new Set(parts.flatMap(part => part.items?.length ?? []))];
@@ -137,11 +139,16 @@ export function mermaid({ render }: MermaidOptions = {}): Extension {
     if (!render) return { html: text, markdown };
     const { svg, error, ready } = request(source);
     if (error !== undefined) throw new Error(error);
-    return svg !== undefined ? { html: `<div class="calcdown-mermaid">${svg}</div>`, markdown } : { html: text, markdown, pending: ready! };
+    return svg !== undefined ? { html: `<div class="calcdown-mermaid"${minimumWidth(svg, source)}>${svg}</div>`, markdown } : { html: text, markdown, pending: ready! };
   }
   return { blocks: { mermaid: { inline: true, render: draw } } };
 }
 
+/** Below this width the text gets too small to read, so on a small screen the diagram scrolls instead. The text of a Gantt chart is small already. */
+function minimumWidth(svg: string, source: string): string {
+  const width = Number(/^[^>]*\sviewBox="\S+ \S+ ([\d.]+) /.exec(svg)?.[1]);
+  return width ? ` style="--calcdown-min-width:${Math.ceil(width * (kindOf(source.split('\n')).kind === 'gantt' ? 0.85 : 0.5))}px"` : '';
+}
 function firstLine(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message.split('\n').find(line => line.trim())?.trim().slice(0, 200) || 'Mermaid could not draw this';

@@ -173,6 +173,7 @@ pie title Costs of {{ total }}
 gantt
   title Weekend for {{ people }} people
   dateFormat YYYY-MM-DD
+  tickInterval 1day
   {{ costs.Item }} :{{ costs.Start }}, {{ costs.Days }}d
 \`\`\`
 `,
