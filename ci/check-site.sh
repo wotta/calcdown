@@ -25,7 +25,7 @@ done
 # From inside the container, so it does not matter whether Jenkins itself runs in one.
 docker exec "$container" sh -euc '
   curl -fsS -o /tmp/page http://127.0.0.1/
-  grep -q "Notes that do the math" /tmp/page
+  grep -q "A spreadsheet you can read" /tmp/page
   curl -fsS http://127.0.0.1/demo/ | grep -q calcdown-editor
   curl -fsS http://127.0.0.1/guide/start/ | grep -q calc-example
   curl -fsS -H "Accept-Encoding: gzip" -D /tmp/headers -o /tmp/page.gz http://127.0.0.1/
