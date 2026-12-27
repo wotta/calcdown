@@ -1,4 +1,29 @@
 export const examples = {
+  'Keep the car?': `# Do we keep the car?
+
+What it costs now:
+
+Insurance: €68/month
+Road tax: €43/month
+Fuel: €95/month
+Repairs: €60/month
+car = sum
+
+Sharing one costs about €45 per trip.
+
+trips = 4
+sharing = trips * €45/month
+
+The difference:
+
+difference = ABS(car - sharing)
+difference * 1 year
+cheaper = IF(car > sharing, "Sharing", "Our own car")
+
+{{ cheaper }} is cheaper, by {{ difference }}.
+
+It is the same price at {{ ROUND(car / €45/month, 1) }} trips a month.
+`,
   'Tour of everything': `# Weekend in Antwerp
 
 Change any number. Results appear on the same line as you type.
@@ -297,62 +322,6 @@ finish = start + CEIL(working_days / 5) * 1 week - 3 days
 With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
 Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
 `,
-  'Quote with VAT': `# Quote for painting two rooms
-
-The living room and the hall, with paint included.
-
-date = 2027-03-01
-rate = 48 EUR/h
-vat = 21%
-
-[work]
-| Work | Hours | Cost |
-|---|---|---|
-| Sanding and filling | 6 h | =B2 * rate |
-| Walls | 14 h | =B3 * rate |
-| Doors and frames | 8 h | =B4 * rate |
-
-[materials]
-| Material | Price | Count | Cost |
-|---|---|---|---|
-| Wall paint, 10 liters | €64.50 | 2 | =B2 * C2 |
-| Primer | €21.95 | 1 | =B3 * C3 |
-| Tape and filler | €18.40 | 1 | =B4 * C4 |
-
-subtotal = SUM(work.Cost) + SUM(materials.Cost)
-total = subtotal + vat
-
-The price is **{{ total }}**, including {{ vat of subtotal }} VAT.
-
-- To pay before the start: {{ 30% of total }}
-- This quote is valid until {{ date + 30 days }}
-`,
-  'Hours and invoice': `# Invoice for March
-
-rate = 75 EUR/h
-sent = 2027-03-31
-vat = 21%
-
-[hours]
-| Date | Work | Time |
-|---|---|---|
-| 2027-03-04 | Kick-off and planning | 2 h 30 min |
-| 2027-03-11 | Design | 6 h |
-| 2027-03-18 | Building | 7 h 45 min |
-| 2027-03-25 | Changes after review | 3 h 15 min |
-
-worked = SUM(hours.Time) to h
-subtotal = worked * rate
-total = subtotal + vat
-
-| | Amount |
-|---|---|
-| {{ worked }} at {{ rate }} | =subtotal |
-| VAT | =vat of subtotal |
-| **To pay** | =total |
-
-Please pay {{ total }} before {{ sent + 14 days }}.
-`,
   'Trip budget': `# Driving to Copenhagen
 
 people = 3
@@ -384,12 +353,11 @@ The trip costs {{ total }}, or {{ total / people }} each. One way is {{ driving 
 };
 /** Names in addresses, such as /examples/budget/ and /demo/?example=budget. */
 export const slugs = {
+  'keep-the-car': 'Keep the car?',
   budget: '50/30/20 budget',
-  'quote-with-vat': 'Quote with VAT',
-  'hours-and-invoice': 'Hours and invoice',
   'trip-budget': 'Trip budget',
-  'project-planning': 'Project planning',
   'split-a-bill': 'Splitting a bill',
+  'project-planning': 'Project planning',
 };
 function stress(n) {
   const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];

@@ -51,6 +51,6 @@ All functions are in the [function reference](/reference/functions/).
 
 ## Next
 
-- [Quote with VAT](/examples/quote-with-vat/): two tables that add up to one price
+- [Trip budget](/examples/trip-budget/): a small table inside a longer calculation
 - [Charts](/guide/charts/): draw a table as a bar, line or pie chart
 - [Function reference](/reference/functions/#find-and-choose): `LOOKUP`, `IF`, `UNIQUE` and more

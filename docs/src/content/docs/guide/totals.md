@@ -69,5 +69,6 @@ A year counts as 365 days here, and a month as a twelfth of that.
 
 ## Next
 
+- [Keep the car?](/examples/keep-the-car/): compare two choices per month and per year
 - [Monthly budget](/examples/budget/): a whole household budget with the 50/30/20 rule
 - [Tables](/guide/tables/): when a list of amounts needs columns

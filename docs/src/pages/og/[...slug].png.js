@@ -24,7 +24,7 @@ export async function GET({ props: { title, section } }) {
   const line = (source, result) => box({ alignItems: 'center', marginTop: 10 }, box({ marginRight: 18 }, source), box({ padding: '2px 14px', borderRadius: 8, background: '#B5DECC', fontWeight: 600 }, result));
   const picture = box({ flexDirection: 'column', width: '100%', height: '100%', background: '#FFFCF9', color: '#34454C', fontFamily: 'source-sans-3' },
     box({ flexDirection: 'column', flexGrow: 1, justifyContent: 'center', padding: '0 80px' },
-      box({ color: '#AE5224', fontSize: 34, fontWeight: 600 }, section ?? 'Notepad calculator'),
+      box({ color: '#AE5224', fontSize: 34, fontWeight: 600 }, section ?? 'A text editor that calculates'),
       box({ marginTop: 10, fontFamily: 'petrona', fontSize: title.length > 34 ? 78 : 98, fontWeight: 600, lineHeight: 1.02, letterSpacing: -2, textWrap: 'balance' }, title)),
     box({ justifyContent: 'space-between', alignItems: 'flex-end', padding: '34px 80px 40px', background: '#B5DECC' },
       box({ alignItems: 'center', fontFamily: 'petrona', fontSize: 44, fontWeight: 600 }, 'Calcdown'),

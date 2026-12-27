@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calcdown demo: a notepad calculator in your browser</title>
-<meta name="description" content="Type a sum, a budget or a whole quote and see the answers next to your text. Start empty or from an example, and save it as Excel or PDF.">
+<title>Calcdown demo: try the text editor that calculates</title>
+<meta name="description" content="A notepad calculator in your browser. Type a sum or a whole budget and see the answers next to your words. Save it as a text, Excel or PDF file.">
 <link rel="canonical" href="https://calcdown.woutervm.com/demo/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Calcdown">
 <meta property="og:url" content="https://calcdown.woutervm.com/demo/">
 <meta property="og:title" content="Try Calcdown in your browser">
-<meta property="og:description" content="Type a sum, a budget or a whole quote and see the answers next to your text.">
+<meta property="og:description" content="Type a sum or a whole budget and see the answers next to your words.">
 <meta property="og:image" content="https://calcdown.woutervm.com/og/demo.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -66,6 +66,9 @@ dialog form { position: sticky; top: 0; float: right; margin: 0 0 8px 16px; }
   <label id="errorsLabel" hidden>Errors <select id="errors" name="errors"><option value="skip">Leave out</option><option value="note">Leave out, add note</option><option value="show">Show message</option></select></label>
   <label><input type="checkbox" id="charts" name="charts" checked> Charts</label>
   <label><input type="checkbox" id="diagrams" name="diagrams" checked> Diagrams</label>
+  <button id="openFile">Open</button>
+  <button id="saveFile">Save</button>
+  <input type="file" id="file" accept=".txt,.md,text/plain,text/markdown" aria-label="Text file to open" hidden>
   <button id="comment" title="Ctrl+/ or Cmd+/">// Comment</button>
   <button id="copy" hidden>Copy</button>
   <button id="excel">Excel</button>
@@ -77,8 +80,8 @@ dialog form { position: sticky; top: 0; float: right; margin: 0 0 8px 16px; }
 <dialog id="helpText" aria-labelledby="helpTitle">
 <form method="dialog"><button autofocus>Close</button></form>
 <h2 id="helpTitle">Type a line, get the answer</h2>
-<p>This is a notepad that calculates. Write what you want around the numbers. Lines that are a calculation show their result, and the rest stays as you wrote it.</p>
-<p>Your text is only saved in this browser. It is not sent anywhere.</p>
+<p>This is a text editor that calculates. Write what you want around the numbers. Lines that are a calculation show their result, and the rest stays as you wrote it.</p>
+<p>Your text is only saved in this browser. It is not sent anywhere. Use Save to keep it as a text file, and Open to go on with it later.</p>
 <h2>What you can type</h2>
 <ul>
 <!-- lines -->

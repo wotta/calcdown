@@ -22,7 +22,7 @@ export default defineConfig({
     sitemap({ customPages: ['https://calcdown.woutervm.com/demo/'] }),
     starlight({
       title: 'Calcdown',
-      description: 'A free notepad calculator and plain-text spreadsheet, with results while you type.',
+      description: 'A free text editor that calculates, with the answers next to your words.',
       routeMiddleware: './src/route.js',
       logo: { src: './src/logo.svg', alt: '' },
       favicon: '/favicon.svg',
@@ -31,7 +31,7 @@ export default defineConfig({
       expressiveCode: { themes: codeThemes, minSyntaxHighlightingColorContrast: 0, styleOverrides: { borderRadius: '6px', frames: { shadowColor: 'transparent', terminalTitlebarBackground: 'var(--sl-color-gray-6)', terminalTitlebarBorderBottomColor: 'transparent', terminalTitlebarDotsForeground: '#7D898E' } } },
       sidebar: [
         { label: 'Guide', items: ['guide/start', 'guide/totals', 'guide/tables', 'guide/percentages', 'guide/units', 'guide/dates', 'guide/text', 'guide/charts', 'guide/diagrams', 'guide/mistakes'] },
-        { label: 'Examples', items: ['examples', 'examples/budget', 'examples/quote-with-vat', 'examples/hours-and-invoice', 'examples/trip-budget', 'examples/project-planning', 'examples/split-a-bill'] },
+        { label: 'Examples', items: ['examples', 'examples/keep-the-car', 'examples/budget', 'examples/trip-budget', 'examples/project-planning', 'examples/split-a-bill'] },
         { label: 'Reference', items: ['reference/functions', 'reference/core', 'reference/extend', 'reference/outputs', 'reference/editor'] },
         { label: 'Demo', link: '/demo/' },
       ],

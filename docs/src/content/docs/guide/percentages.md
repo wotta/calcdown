@@ -47,5 +47,5 @@ Amounts in different currencies can't be added up, unless your application gives
 
 ## Next
 
-- [Quote with VAT](/examples/quote-with-vat/): VAT and a down payment in a real quote
+- [Monthly budget](/examples/budget/): shares of an income
 - [Units and rates](/guide/units/): amounts per hour, night or kilometer

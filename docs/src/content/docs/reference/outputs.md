@@ -52,4 +52,4 @@ document.render(names);
 ## Next
 
 - [Engine API](/reference/core/): where a document comes from
-- [Quote with VAT](/examples/quote-with-vat/): a document that is made to be sent
+- [Monthly budget](/examples/budget/): a document with tables, a chart and a diagram

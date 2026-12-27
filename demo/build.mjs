@@ -10,7 +10,7 @@ const [script, outputs, style] = await Promise.all([bundle('demo.js'), bundle('o
 // async lets the editor start before the rest of the page has arrived.
 const moduleTag = code => `<script type="module" async>${code.replaceAll('</script', '<\\/script')}</script>`;
 const engine = createEngine({ locale: 'en-US' }), escape = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const lines = ['1200 + 150 + 400', '€250 + 21%', '20% off €80', '€40/month * 1 year', '7 h 45 min * 75 EUR/h', '5 km to mi', '2027-01-31 + 1 month'].map(line => {
+const lines = ['1200 + 150 + 400', '€250 + 21%', '20% off €80', '€40/month * 1 year', '2 h 30 min + 45 min', '5 km to mi', '2027-01-31 + 1 month'].map(line => {
   const result = engine.evaluate(line);
   if (!result.ok) throw new Error(`"${line}" in the help gives "${result.error.message}"`);
   return `<li>${escape(line)} <b>${escape(result.text)}</b></li>`;

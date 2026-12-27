@@ -2,8 +2,8 @@ import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
 import { examples, slugs } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats', 'help', 'helpText'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats, help, helpText] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats', 'help', 'helpText', 'openFile', 'saveFile', 'file'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats, help, helpText, openFile, saveFile, file] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
@@ -69,7 +69,8 @@ if (asked && (stored === null || names.some(isExample) || confirm(`Replace your 
 }
 if (location.search) history.replaceState(null, '', location.pathname);
 let loaded = stored === null && storedName === asked && asked ? asked : startedAs();
-if (!loaded) example.add(Object.assign(new Option('Your own text', ''), { hidden: true }), 0);
+const ownText = Object.assign(new Option('Your own text', ''), { hidden: true });
+if (!loaded) example.add(ownText, 0);
 example.value = loaded;
 
 function outputOf(document, kind = format.value) {
@@ -146,6 +147,31 @@ addEventListener('calcdown-outputs', () => {
   if (format.value) showOutput(editor.document);
 });
 
+/** Downloads a file that is made here. */
+function download(content, type, name) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+let saved = null;
+saveFile.addEventListener('click', () => {
+  // The first line is often the title.
+  const title = heading(editor.value).replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 60);
+  download(editor.value, 'text/plain;charset=utf-8', `${title || 'calcdown'}.txt`);
+  saved = editor.value;
+});
+openFile.addEventListener('click', () => file.click());
+file.addEventListener('change', async () => {
+  const [chosen] = file.files;
+  if (!chosen) return;
+  const text = (await chosen.text()).replaceAll('\r\n', '\n').replace(/^\uFEFF/, '');
+  // The same file can be chosen again.
+  file.value = '';
+  if (editor.value.trim() && ![saved, exampleText(loaded)].includes(editor.value) && !confirm(`Replace your current document with "${chosen.name}"?`)) return;
+  if (!ownText.parentNode) example.add(ownText, 0);
+  loaded = example.value = '';
+  editor.value = saved = text;
+});
 help.addEventListener('click', () => helpText.showModal());
 // A click next to the window closes it.
 helpText.addEventListener('click', event => { if (event.target === helpText) helpText.close(); });
@@ -156,9 +182,7 @@ copy.addEventListener('click', async () => {
   setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
 });
 excel.addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([editor.document.render(outputs.xlsx)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  Object.assign(document.createElement('a'), { href: url, download: 'calcdown.xlsx' }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download(editor.document.render(outputs.xlsx), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'calcdown.xlsx');
 });
 /** On a small screen the editor draws no diagrams, so they can still have to be made. */
 async function diagramsReady(document) {

@@ -40,5 +40,4 @@ Your application can [add its own units](/reference/extend/#units), such as a bo
 
 ## Next
 
-- [Hours and invoice](/examples/hours-and-invoice/): hours and minutes times an hourly rate
 - [Trip budget](/examples/trip-budget/): distance, fuel and driving time

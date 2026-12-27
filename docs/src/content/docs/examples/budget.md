@@ -7,6 +7,23 @@ sidebar:
 
 This budget splits an income into needs, wants and savings, and compares it with the 50/30/20 rule. The amounts are based on figures from Statistics Netherlands (CBS), with the sources at the end. Replace them with your own.
 
+## Start small
+
+A budget can be a few lines. What is left each month, and in a year:
+
+```calcdown
+left =
+Income: €2,900 -
+Rent: €1,100 -
+Groceries: €420 -
+Energy and phone: €190 -
+Everything else: €600
+
+left * 12
+```
+
+## The whole budget
+
 Change a number to see the rest follow, or [open it in the demo](/demo/?example=budget) to make it yours. The finished document is below the text.
 
 ```calcdown output template=budget

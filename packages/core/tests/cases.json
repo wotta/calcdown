@@ -637,6 +637,10 @@
         "result": "500 s"
       },
       {
+        "formula": "500 kB + 500 KB to MB",
+        "result": "1 MB"
+      },
+      {
         "formula": "€600 / €50/week",
         "result": "12 weeks"
       },

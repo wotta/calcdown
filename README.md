@@ -1,6 +1,6 @@
 # Calcdown
 
-A spreadsheet you can read. Calcdown is a notepad calculator and plain-text spreadsheet: write a budget, a quote or a planning, and the answers appear while you type.
+A spreadsheet you can read. Calcdown is a text editor that calculates: write down what you know, and the answers appear next to your words.
 
 [Website](https://calcdown.woutervm.com) | [Demo](https://calcdown.woutervm.com/demo/) | [Guide](https://calcdown.woutervm.com/guide/start/) | [Examples](https://calcdown.woutervm.com/examples/)
 

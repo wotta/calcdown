@@ -12,7 +12,7 @@ import { exampleHtml } from '../example.js';
 
 const ORDER = Object.keys(slugs).map(slug => `examples/${slug}`);
 const engine = engineWith();
-const hero = `# Weekend in Antwerp
+const hero = `Weekend in Antwerp
 
 people = 4
 hotel = €118.50/night * 2 nights
@@ -20,40 +20,40 @@ train = €34.20 * people
 
 Together: hotel + train
 Each: prev / people
+Pay now: 20% of hotel`;
+const costs = `Insurance: €68/month
+Road tax: €43/month
+Fuel: €95/month
+Repairs: €60/month
+car = sum`;
+const sharing = `trips = 4
+sharing = trips * €45/month`;
+const difference = `car = €266/month
+sharing = €180/month
 
-We leave on a {{ WEEKDAY(2027-04-16) }} and pay {{ 20% of hotel }} now.`;
-const monday = `digging = 6 h
-planting = 4 h
+saved = car - sharing
+saved * 1 year`;
+const flipped = `car = €266/month
+trips = 6
+sharing = trips * €45/month
 
-(digging + planting) * 45 EUR/h`;
-const tuesday = `[plants]
-| Plant | Price | Count | Total |
-|---|---|---|---|
-| Hydrangea | €18.50 | 4 | =B2 * C2 |
-| Lavender | €4.25 | 12 | =B3 * C3 |
+IF(car > sharing, "Share a car", "Keep the car")`;
+const grown = `# Weekend in Antwerp
 
-SUM(plants.Total)`;
-const thursday = `labor = €450
-plants = €125
-
-quote = labor + plants - 10%
-quote + 21% vat`;
-const friday = `# Quote for the garden
-
-[work]
-| Part | Cost |
+[costs]
+| What | Cost |
 |---|---|
-| Labor | €450 |
-| Plants | €125 |
+| Hotel | €237 |
+| Train | €136.80 |
+| Dinner | €164 |
 
-quote = SUM(work.Cost) - 10%
-total = quote + 21%
+total = SUM(costs.Cost)
 
-You pay **{{ total }}**, with VAT.
+That is **{{ total / 4 }}** each.
 
 \`\`\`chart bar
-labels: work.Part
-Cost: work.Cost
+labels: costs.What
+Cost: costs.Cost
 \`\`\``;
 const lines = [
   ['20% off €80', 'Percentages', 'percentages'],
@@ -61,6 +61,7 @@ const lines = [
   ['€40/month * 1 year', 'Prices per period', 'totals'],
   ['2027-01-31 + 1 month', 'Dates', 'dates'],
   ['AVG([7, 8.5, 6, 9])', 'Lists', 'text'],
+  ['2000 * 40 MB to GB', 'Data sizes', 'units'],
   ['0.1 + 0.2', 'Exact numbers', 'percentages'],
 ].map(([source, name, page]) => {
   const result = engine.evaluate(source!);
@@ -78,8 +79,8 @@ const document = engine.run(\`
 
 document.get('total').text; // ${engine.run('price = €12.50\ntotal = price * 3').get('total').text}
 document.render(html);`;
-const title = 'Calcdown: notepad calculator and plain-text spreadsheet';
-const description = 'Write a budget, quote or planning in plain text, and see the answers while you type. Works with money, percentages, units, dates and tables. Free.';
+const title = 'Calcdown: a text editor that calculates';
+const description = 'A free notepad calculator in your browser. Write down what you know, and the answers appear next to your words: money, percentages, units and dates.';
 const url = (path: string) => new URL(path, Astro.site).href;
 const templates = (await getCollection('docs')).filter(({ id }) => id.startsWith('examples/')).map(({ id, data }) => ({ id, name: data.sidebar.label, description: data.description }))
   .sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
@@ -139,15 +140,15 @@ const data = {
   <main>
     <div class="wrap opening">
       <h1>A spreadsheet you can read</h1>
-      <p>Write a budget, a quote or a planning the way you’d write a note. The answers appear while you type.</p>
-      <p>Calcdown is a free notepad calculator and plain-text spreadsheet. It understands money, percentages, units, dates and tables.</p>
+      <p>Calcdown is a text editor that calculates. Write down what you know, and the answers appear next to your words.</p>
+      <p>It is a free notepad calculator for money, percentages, units and dates. There are no cells to set up.</p>
     </div>
 
     <div class="wrap">
       <div class="field">
         <Fragment set:html={exampleHtml(hero)} />
         <div class="beside">
-          <p>This is a real document, not a picture. Change the number of people and see the price per person move.</p>
+          <p>This is a real text, not a picture. Change the number of people and see the price per person move.</p>
           <p class="links"><a class="link" href="/demo/">Open the demo</a><a class="link" href="/guide/start/">Read the guide</a></p>
           <p class="small">No account needed. Your text stays in your browser.</p>
         </div>
@@ -156,50 +157,32 @@ const data = {
 
     <section class="wrap" id="story">
       <p class="label">How it works</p>
-      <h2>One quote, from first note to sent</h2>
+      <h2>Do we keep the car?</h2>
+      <p class="lead">Some questions are too big for a calculator and too small for a spreadsheet. The amounts here are an example.</p>
       <div class="path">
         <div class="rail" aria-hidden="true"><div class="fill"></div></div>
         <div class="chapter">
-          <p class="when">Monday</p>
-          <div>
-            <h3>You write down what you know</h3>
-            <p>Ten hours in the garden, at your usual rate. Give a value a name and use it further on. Hours and euros per hour work out by themselves.</p>
-            <Fragment set:html={exampleHtml(monday)} />
-          </div>
+          <h3>Write down what it costs</h3>
+          <p>One thing per line, in your own words. <code>sum</code> adds up the lines above it.</p>
+          <Fragment set:html={exampleHtml(costs)} />
         </div>
         <div class="chapter">
-          <p class="when">Tuesday</p>
-          <div>
-            <h3>The plants get a table</h3>
-            <p>An ordinary Markdown table, with formulas where you need them.</p>
-            <Fragment set:html={exampleHtml(tuesday)} />
-          </div>
+          <h3>Add the other choice</h3>
+          <p>Sharing a car costs about €45 per trip. Give a value a name, and you can use it in the next line.</p>
+          <Fragment set:html={exampleHtml(sharing)} />
         </div>
         <div class="chapter">
-          <p class="when">Thursday</p>
-          <div>
-            <h3>They ask for a discount</h3>
-            <p>Add it to the line, the way you would say it. Everything that depends on it changes too.</p>
-            <Fragment set:html={exampleHtml(thursday)} />
-          </div>
+          <h3>See the difference</h3>
+          <p>Per month, and in a year. You can read back how you got there.</p>
+          <Fragment set:html={exampleHtml(difference)} />
         </div>
         <div class="chapter">
-          <p class="when">Friday</p>
-          <div>
-            <h3>You send it</h3>
-            <p>The same document becomes a web page, Markdown, CSV, JSON or an Excel file. In Excel, most formulas keep working.</p>
-            <div class="outputs">
-              <div class="from"><Fragment set:html={exampleHtml(friday)} /></div>
-              <div class="to">
-                <div role="tablist" aria-label="Output">
-                  {['Page', 'Markdown', 'CSV', 'JSON'].map((name, i) => <button role="tab" id={`tab-${name}`} aria-controls="output" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-format={name.toLowerCase()}>{name}</button>)}
-                </div>
-                <div id="output" role="tabpanel" aria-labelledby="tab-Page" tabindex="0"></div>
-              </div>
-            </div>
-          </div>
+          <h3>Change your mind</h3>
+          <p>Six trips instead of four? Change one number. The answer changes with it.</p>
+          <Fragment set:html={exampleHtml(flipped)} />
         </div>
       </div>
+      <p class="after"><a class="link" href="/examples/keep-the-car/">See the whole text</a></p>
     </section>
 
     <section class="wrap">
@@ -211,8 +194,32 @@ const data = {
     </section>
 
     <section class="wrap">
+      <p class="label">When it grows</p>
+      <h2>Need a table or a chart? Add one</h2>
+      <p class="lead">Markdown works too, but you don’t need it to start. Take the result with you as a web page, Markdown, CSV, JSON or Excel file.</p>
+      <div class="outputs">
+        <div class="from"><Fragment set:html={exampleHtml(grown)} /></div>
+        <div class="to">
+          <div role="tablist" aria-label="Output">
+            {['Page', 'Markdown', 'CSV', 'JSON'].map((name, i) => <button role="tab" id={`tab-${name}`} aria-controls="output" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-format={name.toLowerCase()}>{name}</button>)}
+          </div>
+          <div id="output" role="tabpanel" aria-labelledby="tab-Page" tabindex="0"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <p class="label">Or a spreadsheet?</p>
+      <h2>Use the one that fits</h2>
+      <ul class="lines choice">
+        <li><b>Calcdown</b> <span>When you want to work something out, and still understand it when you read it back next month.</span></li>
+        <li><b>A spreadsheet</b> <span>When you have hundreds of rows, or work on the same numbers with other people.</span></li>
+      </ul>
+    </section>
+
+    <section class="wrap">
       <p class="label">Examples</p>
-      <h2>Start from a document that works</h2>
+      <h2>Start from something you know</h2>
       <ul class="lines templates">
         {templates.map(({ id, name, description }) => <li><a href={`/${id}/`}>{name}</a> <span>{description}</span></li>)}
       </ul>
@@ -231,8 +238,8 @@ const data = {
 
     <section class="wrap closing">
       <h2>Start with one line</h2>
-      <p>The guide takes you from there.</p>
-      <p><a class="link" href="/guide/start/">Read the guide</a></p>
+      <p>Something you were going to work out anyway.</p>
+      <p><a class="link" href="/demo/">Open the demo</a></p>
     </section>
   </main>
   <footer class="wrap">
@@ -310,7 +317,7 @@ const data = {
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
   .calcdown-input:focus-visible { outline: 0; }
   .wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: 40px; }
-  h1, h2, h3, .brand, .label, .when { font-family: var(--display); }
+  h1, h2, h3, .brand, .label { font-family: var(--display); }
 
   .top { position: sticky; top: 0; z-index: 20; background: var(--page); }
   .top .wrap { display: flex; align-items: center; gap: 22px; padding-block: 12px; }
@@ -340,18 +347,20 @@ const data = {
   h2 { max-width: 24ch; margin-top: 6px; font-size: clamp(32px, 4.2vw, 46px); font-weight: 500; line-height: 1.12; letter-spacing: -.012em; text-wrap: balance; }
   h3 { font-size: clamp(25px, 2.8vw, 31px); font-weight: 500; line-height: 1.2; }
 
+  .lead { max-width: 58ch; margin-top: 14px; color: var(--quiet); font-size: 20px; }
+  .after { margin-top: 36px; padding-left: 52px; }
+  .chapter code { font: inherit; color: var(--accent); font-weight: 600; }
   .path { position: relative; margin-top: 48px; padding-left: 52px; }
   .rail { position: absolute; left: 11px; top: 10px; bottom: 0; width: 2px; background: var(--rule); }
   .fill { width: 100%; height: 0; max-height: 100%; background: var(--accent); }
-  .chapter { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 20px; padding-bottom: 60px; }
+  .chapter { position: relative; padding-bottom: 56px; }
   .chapter:last-child { padding-bottom: 0; }
   .chapter::before { content: ""; position: absolute; left: -46px; top: 10px; width: 12px; height: 12px; border: 2px solid var(--rule); border-radius: 50%; background: var(--page); }
   .chapter.lit::before { border-color: var(--accent); background: var(--accent); }
-  .when { padding-top: 6px; color: var(--accent); font-size: 19px; font-weight: 600; }
   .chapter h3 + p { max-width: 58ch; margin-top: 8px; color: var(--quiet); }
   .chapter .example { max-width: 640px; margin: 22px 0 0; }
 
-  .outputs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border: 1px solid var(--wada-line); color: var(--wada-slate); }
+  .outputs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 32px; border: 1px solid var(--wada-line); color: var(--wada-slate); }
   .outputs > * { min-width: 0; }
   .from { background: #fff; }
   .outputs .example { margin: 0; border: 0; border-radius: 0; }
@@ -371,6 +380,8 @@ const data = {
   .lines a:hover { color: var(--accent); }
   .lines li > span { font-size: 23px; line-height: 1.5; font-variant-numeric: tabular-nums; }
   .lines .result { margin-left: 10px; }
+  .choice b { font-weight: 600; }
+  .choice li > span { max-width: 62ch; font-size: 18px; }
   .templates a { color: var(--ink); font-weight: 600; }
   .templates li > span { max-width: 62ch; font-size: 18px; }
 
@@ -406,12 +417,12 @@ const data = {
     section { padding-top: 68px; }
     .path { margin-top: 30px; padding-left: 30px; }
     .rail { left: 5px; }
-    .chapter { grid-template-columns: minmax(0, 1fr); padding-bottom: 44px; }
+    .chapter { padding-bottom: 44px; }
     .chapter::before { left: -30px; }
-    .when { padding-top: 0; }
     .lines li { grid-template-columns: minmax(0, 1fr); }
     .lines li > span { font-size: 21px; }
-    .templates li > span { font-size: 17px; }
+    .templates li > span, .choice li > span { font-size: 17px; }
+    .after { padding-left: 30px; }
     #output { padding-inline: 16px; }
     footer a + span { margin-left: 0; }
     footer span { flex-basis: 100%; }

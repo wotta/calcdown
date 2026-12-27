@@ -54,10 +54,16 @@ A published version cannot be replaced, only followed by a new one. Do not count
 
 ## Being found
 
-What Calcdown is called: **notepad calculator**, because people already search for that, and **plain-text spreadsheet**, which fits "A spreadsheet you can read". For developers it is a **calculation engine for TypeScript**. Markdown is a feature, not the first thing to say. How often people search for these words is not known yet, so Search Console decides what to change.
+**Who it is for:** people who work something out for themselves, such as a budget, a trip or a choice between two things, and now do that in a notes app or on paper. It is not positioned for sending quotes or invoices. Developers who want this in their own application are the second group, and get more attention after the release.
+
+**What it is called:** a **text editor that calculates**. "Notepad calculator" is the word that similar tools use, so it is in the descriptions. For developers it is a **calculation engine for TypeScript**. Markdown is an extra, not the first thing to say.
+
+How often people search for these words is not known, and nobody has tested yet whether this group wants Calcdown. So first:
+
+- [ ] Ask five people who keep sums in their notes to redo a real one in the demo. Ask a week later whether they used it again, and for what
 
 - [x] A title and description per page that say what the reader wants to do
-- [x] Example pages: budget, quote, invoice, trip, planning and bill
+- [x] Example pages: car, budget, trip, bill and planning
 - [x] Text, links and `?example=` addresses for the demo
 - [x] Images for shared links, structured data without made-up ratings, `robots.txt`, and previews kept out of search engines
 - [x] Markdown copies and `llms.txt`. Useful for people with a coding assistant. Google does not use them
