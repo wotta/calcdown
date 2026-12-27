@@ -197,7 +197,7 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
     </section>
   </main>
   <footer class="wrap">
-    <div><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a><span>Colors: combination 263 by Sanzo Wada</span></div>
+    <div><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a><span>Built by <a class="maker" href="https://woutervm.com">Wouter van Marrum</a></span><span>Colors: combination 263 by Sanzo Wada</span></div>
   </footer>
 </body>
 </html>
@@ -342,7 +342,8 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
 
   footer { margin-top: 72px; padding-bottom: 48px; }
   footer div { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 16px; }
-  footer span { margin-left: auto; }
+  footer a + span { margin-left: auto; }
+  .maker { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--mark); text-underline-offset: 4px; }
 
   @media (max-width: 900px) {
     .field, .developers, .outputs { grid-template-columns: minmax(0, 1fr); }
@@ -365,6 +366,7 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
     .lines li { grid-template-columns: minmax(0, 1fr); }
     .lines li > span { font-size: 21px; }
     #output { padding-inline: 16px; }
-    footer span { margin-left: 0; }
+    footer a + span { margin-left: 0; }
+    footer span { flex-basis: 100%; }
   }
 </style>
