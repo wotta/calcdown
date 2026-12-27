@@ -1,6 +1,8 @@
 ---
-title: Mistakes and languages
-description: What Calcdown does when it can't read something, and how decimals differ per language.
+title: "Fix mistakes and write decimals"
+description: "See what Calcdown does with a line it cannot read, and why 1.200 is another number in Dutch than in English."
+sidebar:
+  label: Mistakes and languages
 ---
 
 ## When something is wrong
@@ -31,3 +33,8 @@ Languages with a decimal comma separate arguments with `;`.
 :::caution
 If you store or share documents, always set the language yourself. Otherwise the same text can give another result on someone else's computer. See [Engine options](/reference/core/#options).
 :::
+
+## Next
+
+- [Function reference](/reference/functions/): every function with an example
+- [Engine options](/reference/core/#options): set the language in your own application

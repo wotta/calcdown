@@ -1,6 +1,8 @@
 ---
-title: Diagrams
-description: Mermaid diagrams that use the values of the document.
+title: "Put calculated values in Mermaid diagrams"
+description: "Write Mermaid flowcharts, timelines and pie charts that use the values of your document, and repeat a line for every table row."
+sidebar:
+  label: Diagrams
 ---
 
 [Mermaid](https://mermaid.js.org) makes diagrams from text. In Calcdown, a diagram can use the values of the document between `{{` and `}}`.
@@ -42,3 +44,8 @@ pie title Costs of {{ SUM(costs.Price) }}
 - GitHub, GitLab and Obsidian draw the diagrams in the Markdown output.
 
 To turn diagrams on in your own application, see [Extend the engine](/reference/extend/#charts-and-diagrams).
+
+## Next
+
+- [Monthly budget](/examples/budget/): a timeline of saving goals
+- [Outputs](/reference/outputs/): what a diagram becomes in HTML and Markdown

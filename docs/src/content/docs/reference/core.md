@@ -1,6 +1,8 @@
 ---
-title: Engine and documents
-description: Install @calcdown/core, run a document and read its values.
+title: "Engine API: @calcdown/core"
+description: "Run a Calcdown document from TypeScript or JavaScript, read its values and errors, and calculate again while someone types."
+sidebar:
+  label: Engine and documents
 ---
 
 `@calcdown/core` reads and calculates documents. It has no dependencies, and works in browsers and in Node 20 or newer.
@@ -73,3 +75,8 @@ document = engine.run(text, document);
 ```
 
 Results are calculated when you first read them. Use `document.calculate(8)` to work for about 8 milliseconds at a time. It returns `true` when everything is done.
+
+## Next
+
+- [Extend the engine](/reference/extend/): your own functions, units and rates
+- [Editor API](/reference/editor/): a text field with live results

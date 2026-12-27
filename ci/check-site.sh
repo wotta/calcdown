@@ -32,5 +32,13 @@ docker exec "$container" sh -euc '
   cat /tmp/headers
   grep -qi "content-encoding: gzip" /tmp/headers
   gunzip -c /tmp/page.gz | cmp - /tmp/page
+  # Search engines may only have the real address, and never a preview.
+  curl -fsSI http://127.0.0.1/ | grep -qi "x-robots-tag: noindex"
+  curl -fsSI -H "Host: calcdown.woutervm.com" http://127.0.0.1/ > /tmp/real
+  if grep -qi "x-robots-tag" /tmp/real; then echo "The real address is hidden from search engines"; exit 1; fi
+  curl -fsS http://127.0.0.1/robots.txt | grep -q sitemap-index.xml
+  curl -fsS http://127.0.0.1/sitemap-0.xml | grep -q /demo/
+  curl -fsSI http://127.0.0.1/guide/start.md | grep -qi "content-type: text/markdown"
+  curl -fsSI http://127.0.0.1/og/home.png | grep -qi "content-type: image/png"
 '
 echo 'The site works'

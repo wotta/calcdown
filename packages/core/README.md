@@ -1,6 +1,6 @@
 # @calcdown/core
 
-Calculations inside Markdown text: variables, tables, units, money, percentages and dates. No dependencies.
+Calculation engine for plain text: variables, money, percentages, units, dates and tables with formulas. No dependencies.
 
 ```sh
 npm install @calcdown/core

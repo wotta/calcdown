@@ -1,6 +1,8 @@
 ---
-title: Charts
-description: Bar, line and pie charts from the values in a document.
+title: "Make charts from your numbers"
+description: "Turn a table into a bar, line or pie chart with a few lines of text. The chart changes when a number in the document changes."
+sidebar:
+  label: Charts
 ---
 
 A chart is a code block that uses values from the document. Change a price and the chart changes with it.
@@ -69,3 +71,8 @@ Amount: plan.Amount
 ````
 
 In the finished document a chart is a drawing, and in Markdown it is a table. In your own application charts are [an extension](/reference/extend/#charts-and-diagrams) that you turn on.
+
+## Next
+
+- [Monthly budget](/examples/budget/): a chart that compares the plan with reality
+- [Diagrams](/guide/diagrams/): flowcharts and timelines

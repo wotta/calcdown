@@ -1,6 +1,8 @@
 ---
-title: Extend the engine
-description: Add charts, diagrams, functions, units, rates and your own blocks.
+title: "Add your own functions, units and charts"
+description: "Give the Calcdown engine your own functions, units, exchange rates and variables, turn on charts and diagrams, or draw your own blocks."
+sidebar:
+  label: Extend the engine
 ---
 
 ## Charts and diagrams
@@ -102,3 +104,8 @@ The HTML is used as it is, so escape any text that comes from the document.
 :::
 
 For text in another language, set `inline: true`. Formulas are then only between `{{ }}`, and `render` gets `lines`, each with its `text` and `formulas`. Return a promise as `pending` when a drawing takes time. The editor draws again when it is done.
+
+## Next
+
+- [Engine API](/reference/core/): run documents and read their values
+- [Outputs](/reference/outputs/): what your additions become in a file

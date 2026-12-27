@@ -1,6 +1,8 @@
 ---
-title: Values in sentences
-description: Put results in running text, and choose the words with them.
+title: "Use results inside sentences"
+description: "Put a calculated value in the middle of a sentence, let the words change with the outcome, and calculate with lists."
+sidebar:
+  label: Values in sentences
 ---
 
 Put a formula between `{{` and `}}` to use it inside a sentence, a list or a heading.
@@ -39,3 +41,8 @@ SORT(scores)
 scores * 2
 JOIN(["bread", "milk"], ", ")
 ```
+
+## Next
+
+- [Trip budget](/examples/trip-budget/): a sentence that changes when you go over budget
+- [Function reference](/reference/functions/#text): functions for text

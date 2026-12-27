@@ -1,6 +1,8 @@
 # Calcdown
 
-Calculations inside Markdown text. Results appear while you type, like a spreadsheet you can write in.
+A spreadsheet you can read. Calcdown is a text editor that calculates: write down what you know, and the answers appear next to your words.
+
+[Website](https://calcdown.woutervm.com) | [Demo](https://calcdown.woutervm.com/demo/) | [Guide](https://calcdown.woutervm.com/guide/start/) | [Examples](https://calcdown.woutervm.com/examples/)
 
 ```
 Rent: €1,200
@@ -56,6 +58,10 @@ The landing page and documentation are in `docs`, made with [Starlight](https://
 
 Pages are Markdown files in `docs/src/content/docs`. A code block with the language `calcdown` becomes an example that readers can edit, and `calcdown output` also shows the finished document. The build stops when an example has a mistake. Use `calcdown mistakes` for an example that has to show one.
 
+A page in `examples` shows a document from `demo/examples.js`, so the website and the demo always have the same one. To add one, write the document there, give it a name in `slugs`, and add a page with `calcdown output template=<name>`.
+
+Every page needs a title that says what the reader wants to do, and its own description. The short name in the menu is `sidebar.label`. The build makes the image for shared links, the Markdown copy of each page (`/guide/tables.md`) and `llms.txt`.
+
 ## Publishing the website
 
 The `Dockerfile` builds the website, with the demo at `/demo/`, and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:
@@ -65,6 +71,8 @@ The `Dockerfile` builds the website, with the demo at `/demo/`, and serves it wi
 | Build pack | Dockerfile |
 | Base directory | `/` |
 | Ports exposes | `80` |
+
+Only `calcdown.woutervm.com` can be found in search engines, so previews of pull requests stay out of them. On another address, change it in `demo/nginx.conf`, `demo/index.html`, `docs/astro.config.mjs` and `docs/public/robots.txt`.
 
 To try it on your own computer: `docker build -t calcdown-site . && docker run --rm -p 8080:80 calcdown-site`
 

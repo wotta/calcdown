@@ -1,4 +1,29 @@
 export const examples = {
+  'Keep the car?': `# Do we keep the car?
+
+What it costs now:
+
+Insurance: €68/month
+Road tax: €43/month
+Fuel: €95/month
+Repairs: €60/month
+car = sum
+
+Sharing one costs about €45 per trip.
+
+trips = 4
+sharing = trips * €45/month
+
+The difference:
+
+difference = ABS(car - sharing)
+difference * 1 year
+cheaper = IF(car > sharing, "Sharing", "Our own car")
+
+{{ cheaper }} is cheaper, by {{ difference }}.
+
+It is the same price at {{ ROUND(car / €45/month, 1) }} trips a month.
+`,
   'Tour of everything': `# Weekend in Antwerp
 
 Change any number. Results appear on the same line as you type.
@@ -297,8 +322,42 @@ finish = start + CEIL(working_days / 5) * 1 week - 3 days
 With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
 Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
 `,
+  'Trip budget': `# Driving to Copenhagen
+
+people = 3
+nights = 4
+budget = €1,500
+
+distance = 780 km
+fuel_price = 1.95 EUR/L
+
+fuel = distance * 2 * 6.4 L / 100 km
+driving = distance / 95 km/h
+
+[costs]
+| Item | Cost |
+|---|---|
+| Fuel | =fuel * fuel_price |
+| Bridge and ferry | €130 |
+| Apartment | =€145 * nights |
+| Food | =€30 * people * nights |
+
+total = SUM(costs.Cost)
+
+The trip costs {{ total }}, or {{ total / people }} each. One way is {{ driving to h }} of driving.
+
+{{ IF(total <= budget, "That leaves " & budget - total & " for fun", "That is " & total - budget & " over budget") }}.
+`,
   get '1,000 formulas'() { return stress(1000); },
   get '10,000 formulas'() { return stress(10000); },
+};
+/** Names in addresses, such as /examples/budget/ and /demo/?example=budget. */
+export const slugs = {
+  'keep-the-car': 'Keep the car?',
+  budget: '50/30/20 budget',
+  'trip-budget': 'Trip budget',
+  'split-a-bill': 'Splitting a bill',
+  'project-planning': 'Project planning',
 };
 function stress(n) {
   const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];
