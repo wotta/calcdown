@@ -23,7 +23,7 @@ export default defineConfig({
       logo: { src: './src/logo.svg', alt: '' },
       favicon: '/favicon.svg',
       customCss: ['@fontsource-variable/petrona/wght.css', '@fontsource-variable/source-sans-3/wght.css', '@calcdown/editor/style.css', './src/styles/docs.css', './src/styles/example.css'],
-      components: { MarkdownContent: './src/components/MarkdownContent.astro' },
+      components: { Footer: './src/components/Footer.astro', MarkdownContent: './src/components/MarkdownContent.astro' },
       expressiveCode: { themes: codeThemes, minSyntaxHighlightingColorContrast: 0, styleOverrides: { borderRadius: '6px', frames: { shadowColor: 'transparent', terminalTitlebarBackground: 'var(--sl-color-gray-6)', terminalTitlebarBorderBottomColor: 'transparent', terminalTitlebarDotsForeground: '#7D898E' } } },
       sidebar: [
         { label: 'Guide', items: ['guide/start', 'guide/totals', 'guide/tables', 'guide/percentages', 'guide/units', 'guide/dates', 'guide/text', 'guide/charts', 'guide/diagrams', 'guide/mistakes'] },

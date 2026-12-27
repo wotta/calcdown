@@ -19,6 +19,8 @@ select, button { font: inherit; color: inherit; padding: 4px 10px; border: 1px s
 button { cursor: pointer; }
 :is(select, button):focus-visible { outline: 2px solid var(--accent); }
 #stats { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+#maker { font-size: 15px; }
+#maker a { font-weight: 600; text-decoration: underline; text-decoration-color: #EEB480; text-underline-offset: 3px; }
 /* A change in the header must not lay out the whole document and preview again. */
 main { display: grid; min-height: 0; contain: strict; }
 main.split { grid-template-columns: 1fr 1fr; }
@@ -46,6 +48,7 @@ main.split { grid-template-columns: 1fr 1fr; }
   <button id="excel">Excel</button>
   <button id="print">Print / PDF</button>
   <span id="stats"></span>
+  <span id="maker">Built by <a href="https://woutervm.com">Wouter van Marrum</a></span>
 </header>
 <main id="main"><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre><button id="open">Open in new tab</button></main>
 <!-- script -->

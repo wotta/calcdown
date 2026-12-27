@@ -31,5 +31,6 @@ hours = 60 h
 days = hours / 8 h
 finish = start + CEIL(days / 5) * 1 week - 3 days
 
-Work starts on a {{ WEEKDAY(start) }} and is done on {{ finish }}.
+Work starts on a {{ WEEKDAY(start) }}.
+It is done on {{ finish }}.
 ```
