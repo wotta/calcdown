@@ -100,7 +100,7 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
 <body>
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/">Calcdown</a>
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="26" height="26" />Calcdown</a>
       <nav aria-label="Main"><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a></nav>
       <button class="theme" type="button" aria-label="Switch color theme">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></svg>
@@ -274,7 +274,7 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
 
   .top { position: sticky; top: 0; z-index: 20; background: var(--page); }
   .top .wrap { display: flex; align-items: center; gap: 22px; padding-block: 12px; }
-  .brand { margin-right: auto; font-size: 19px; font-weight: 600; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 19px; font-weight: 600; }
   .top nav { display: flex; gap: 22px; }
   .top nav a { padding-block: 8px; color: var(--quiet); font-size: 16px; font-weight: 500; }
   .top nav a:hover, footer a:hover, .theme:hover { color: var(--accent); }
@@ -352,7 +352,8 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
   }
   @media (max-width: 760px) {
     .wrap { padding-inline: 20px; }
-    .top .wrap, .top nav { gap: 16px; }
+    .top .wrap, .top nav { gap: 14px; }
+    .brand { gap: 7px; }
     .opening { padding-block: 28px 32px; }
     .opening p { margin-top: 16px; font-size: 19px; }
     .field { margin-inline: -20px; padding: 20px; }
@@ -369,4 +370,9 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
     footer a + span { margin-left: 0; }
     footer span { flex-basis: 100%; }
   }
+  @media (max-width: 380px) {
+    .top .wrap, .top nav { gap: 10px; }
+    .top nav a { font-size: 15px; }
+  }
+  @media (max-width: 350px) { .top nav a[href^='/reference'] { display: none; } }
 </style>
