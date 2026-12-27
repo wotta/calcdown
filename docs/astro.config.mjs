@@ -22,7 +22,7 @@ export default defineConfig({
       description: 'Calculations inside Markdown text, with results while you type.',
       logo: { src: './src/logo.svg', alt: '' },
       favicon: '/favicon.svg',
-      customCss: ['@fontsource-variable/source-sans-3/wght.css', '@calcdown/editor/style.css', './src/styles/docs.css', './src/styles/example.css'],
+      customCss: ['@fontsource-variable/petrona/wght.css', '@fontsource-variable/source-sans-3/wght.css', '@calcdown/editor/style.css', './src/styles/docs.css', './src/styles/example.css'],
       components: { MarkdownContent: './src/components/MarkdownContent.astro' },
       expressiveCode: { themes: codeThemes, minSyntaxHighlightingColorContrast: 0, styleOverrides: { borderRadius: '6px', frames: { shadowColor: 'transparent', terminalTitlebarBackground: 'var(--sl-color-gray-6)', terminalTitlebarBorderBottomColor: 'transparent', terminalTitlebarDotsForeground: '#7D898E' } } },
       sidebar: [

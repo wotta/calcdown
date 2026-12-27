@@ -70,7 +70,7 @@ To try it on your own computer: `docker build -t calcdown-site . && docker run -
 
 ## Jenkins
 
-The `Jenkinsfile` runs the same checks as GitHub Actions. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
+The `Jenkinsfile` runs the tests on Node 22 and 24, and builds and checks the website. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
 
 ## License
 

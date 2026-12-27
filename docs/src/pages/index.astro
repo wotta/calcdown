@@ -1,4 +1,5 @@
 ---
+import '@fontsource-variable/petrona/wght.css';
 import '@fontsource-variable/source-sans-3/wght.css';
 import '@calcdown/editor/style.css';
 import '../styles/docs.css';
@@ -18,21 +19,37 @@ Together: hotel + train
 Each: prev / people
 
 We leave on a {{ WEEKDAY(2027-04-16) }} and pay {{ 20% of hotel }} now.`;
-const invoice = `# Quote for the garden
+const monday = `digging = 6 h
+planting = 4 h
+
+(digging + planting) * 45 EUR/h`;
+const tuesday = `[plants]
+| Plant | Price | Count | Total |
+|---|---|---|---|
+| Hydrangea | €18.50 | 4 | =B2 * C2 |
+| Lavender | €4.25 | 12 | =B3 * C3 |
+
+SUM(plants.Total)`;
+const thursday = `labor = €450
+plants = €125
+
+quote = labor + plants - 10%
+quote + 21% vat`;
+const friday = `# Quote for the garden
 
 [work]
-| Task | Hours | Cost |
-|---|---|---|
-| Digging | 6 h | =B2 * 45 EUR/h |
-| Planting | 4 h | =B3 * 45 EUR/h |
+| Part | Cost |
+|---|---|
+| Labor | €450 |
+| Plants | €125 |
 
-work_total = SUM(work.Cost)
-total = work_total + 21%
+quote = SUM(work.Cost) - 10%
+total = quote + 21%
 
-The total is **{{ total }}**, with VAT.
+You pay **{{ total }}**, with VAT.
 
 \`\`\`chart bar
-labels: work.Task
+labels: work.Part
 Cost: work.Cost
 \`\`\``;
 const lines = [
@@ -71,64 +88,116 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
   <meta property="og:description" content={description} />
   <link rel="canonical" href={Astro.site} />
   <link rel="icon" href="/favicon.svg" />
+  <script is:inline>
+    // The same choice as in the documentation, set before the page is drawn.
+    (() => {
+      let theme;
+      try { theme = localStorage.getItem('starlight-theme'); } catch {}
+      document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    })();
+  </script>
 </head>
 <body>
-  <div class="hero">
-    <header class="wrap">
+  <header class="top">
+    <div class="wrap">
       <a class="brand" href="/">Calcdown</a>
       <nav aria-label="Main"><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a></nav>
-    </header>
+      <button class="theme" type="button" aria-label="Switch color theme">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" /></svg>
+      </button>
+    </div>
+  </header>
+  <main>
     <div class="wrap opening">
       <h1>Notes that do the math</h1>
-      <div>
-        <p>Write a budget, a quote or a planning as plain Markdown. The answer appears on the same line, while you type.</p>
-        <p class="actions"><a class="button" href="/demo/">Open the demo</a><a href="/guide/start/">Read the guide</a></p>
+      <p>Write a budget, a quote or a planning as plain Markdown. The answer appears on the same line, while you type.</p>
+    </div>
+
+    <div class="wrap">
+      <div class="field">
+        <Fragment set:html={exampleHtml(hero)} />
+        <div class="beside">
+          <p>This is a real document, not a picture. Change the number of people and see the price per person move.</p>
+          <p><a class="link" href="/demo/">Open the demo</a></p>
+        </div>
       </div>
     </div>
-  </div>
-  <main>
-    <section class="wrap sheet">
-      <Fragment set:html={exampleHtml(hero)} />
-      <p>This is a real document. Change the number of people.</p>
+
+    <section class="wrap" id="story">
+      <p class="label">How it works</p>
+      <h2>One quote, from first note to sent</h2>
+      <div class="path">
+        <div class="rail" aria-hidden="true"><div class="fill"></div></div>
+        <div class="chapter">
+          <p class="when">Monday</p>
+          <div>
+            <h3>You write down what you know</h3>
+            <p>Ten hours in the garden, at your usual rate. Give a value a name and use it further on. Hours and euros per hour work out by themselves.</p>
+            <Fragment set:html={exampleHtml(monday)} />
+          </div>
+        </div>
+        <div class="chapter">
+          <p class="when">Tuesday</p>
+          <div>
+            <h3>The plants get a table</h3>
+            <p>An ordinary Markdown table, with formulas where you need them.</p>
+            <Fragment set:html={exampleHtml(tuesday)} />
+          </div>
+        </div>
+        <div class="chapter">
+          <p class="when">Thursday</p>
+          <div>
+            <h3>They ask for a discount</h3>
+            <p>Add it to the line, the way you would say it. Everything that depends on it changes too.</p>
+            <Fragment set:html={exampleHtml(thursday)} />
+          </div>
+        </div>
+        <div class="chapter">
+          <p class="when">Friday</p>
+          <div>
+            <h3>You send it</h3>
+            <p>The same document becomes a web page, Markdown, CSV, JSON or an Excel file. In Excel, most formulas keep working.</p>
+            <div class="outputs">
+              <div class="from"><Fragment set:html={exampleHtml(friday)} /></div>
+              <div class="to">
+                <div role="tablist" aria-label="Output">
+                  {['Page', 'Markdown', 'CSV', 'JSON'].map((name, i) => <button role="tab" id={`tab-${name}`} aria-controls="output" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-format={name.toLowerCase()}>{name}</button>)}
+                </div>
+                <div id="output" role="tabpanel" aria-labelledby="tab-Page" tabindex="0"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="wrap">
-      <h2>It reads what you write</h2>
-      <p class="lead">No cells to point at and no formulas to memorize first.</p>
+      <p class="label">What you can write</p>
+      <h2>It reads what you mean</h2>
       <ul class="lines">
-        {lines.map(({ source, name, page, text }) => <li><span class="source">{source}</span> <span class="result">{text}</span> <a href={`/guide/${page}/`}>{name}</a></li>)}
+        {lines.map(({ source, name, page, text }) => <li><a href={`/guide/${page}/`}>{name}</a> <span><span class="source">{source}</span> <span class="result">{text}</span></span></li>)}
       </ul>
     </section>
 
-    <section class="wrap">
-      <h2>Then send it to someone</h2>
-      <p class="lead">One document becomes a web page, Markdown, CSV, JSON or an Excel file. Excel keeps the formulas working.</p>
-      <div class="outputs">
-        <div class="from"><Fragment set:html={exampleHtml(invoice)} /></div>
-        <div class="to">
-          <div role="tablist" aria-label="Output">
-            {['Page', 'Markdown', 'CSV', 'JSON'].map((name, i) => <button role="tab" id={`tab-${name}`} aria-controls="output" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-format={name.toLowerCase()}>{name}</button>)}
-          </div>
-          <div id="output" role="tabpanel" aria-labelledby="tab-Page" tabindex="0"></div>
-        </div>
+    <section class="wrap developers">
+      <div>
+        <p class="label">For developers</p>
+        <h2>Put it in your own app</h2>
+        <p>The engine is TypeScript without dependencies, for browsers and Node. The editor is a normal text field with results next to it, and needs no framework.</p>
+        <p>Calcdown is MIT licensed. The first release on npm is being prepared.</p>
+        <p class="links"><a class="link" href="/reference/core/">The engine</a><a class="link" href="/reference/editor/">The editor</a><a class="link" href="/reference/extend/">Your own functions</a></p>
       </div>
+      <Code code={code} lang="ts" />
     </section>
 
-    <section class="developers">
-      <div class="wrap">
-        <div>
-          <h2>Put it in your own app</h2>
-          <p>The engine is TypeScript without dependencies, for browsers and Node. The editor is a normal text field with results next to it, and needs no framework.</p>
-          <p>Calcdown is MIT licensed. The first release on npm is being prepared.</p>
-          <p class="links"><a href="/reference/core/">The engine</a><a href="/reference/editor/">The editor</a><a href="/reference/extend/">Add your own functions</a></p>
-        </div>
-        <Code code={code} lang="ts" />
-      </div>
+    <section class="wrap closing">
+      <h2>Start with one line</h2>
+      <p>The guide takes you from there.</p>
+      <p><a class="link" href="/guide/start/">Read the guide</a></p>
     </section>
   </main>
   <footer class="wrap">
-    <nav aria-label="Footer"><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a></nav>
-    <p>Colors from combination 263 in <cite>A Dictionary of Color Combinations</cite> by Sanzo Wada.</p>
+    <div><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a><span>Colors: combination 263 by Sanzo Wada</span></div>
   </footer>
 </body>
 </html>
@@ -172,80 +241,130 @@ const description = 'Write a budget, quote or planning as plain text. Results ap
     if (calculated) { current = calculated; show(); }
   });
   show();
+
+  document.querySelector('.theme')!.addEventListener('click', () => {
+    const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('starlight-theme', theme); } catch {}
+  });
+
+  // The line of the story fills up while you scroll. With reduced motion it is full from the start.
+  const path = document.querySelector<HTMLElement>('.path')!, fill = document.querySelector<HTMLElement>('.fill')!, chapters = [...document.querySelectorAll<HTMLElement>('.chapter')];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const draw = () => {
+    const top = path.getBoundingClientRect().top, mark = still.matches ? Infinity : innerHeight * .62;
+    fill.style.height = `${Math.min(path.offsetHeight, Math.max(0, mark - top))}px`;
+    for (const chapter of chapters) chapter.classList.toggle('lit', top + chapter.offsetTop < mark);
+  };
+  addEventListener('scroll', draw, { passive: true });
+  new ResizeObserver(draw).observe(path);
 </script>
 
 <style is:global>
   *, ::before, ::after { box-sizing: border-box; }
-  html { color-scheme: light; }
-  body { margin: 0; color: var(--wada-slate); background: #fff; font: 400 19px/1.5 var(--calcdown-font); -webkit-text-size-adjust: 100%; }
-  a { color: inherit; text-underline-offset: 3px; }
-  a:hover { text-decoration-thickness: 2px; }
-  :focus-visible { outline: 2px solid var(--wada-sienna); outline-offset: 3px; border-radius: 2px; }
+  html { color-scheme: light; background: var(--page); }
+  html[data-theme='dark'] { color-scheme: dark; }
+  body { margin: 0; color: var(--ink); font: 400 18px/1.55 var(--calcdown-font); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; }
+  p, h1, h2, h3, ul { margin: 0; }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
   .calcdown-input:focus-visible { outline: 0; }
-  .wrap { width: min(100% - 40px, 1080px); margin-inline: auto; }
+  .wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: 40px; }
+  h1, h2, h3, .brand, .label, .when { font-family: var(--display); }
 
-  .hero { background: var(--wada-turquoise); padding-bottom: 150px; }
-  .hero header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-block: 18px; }
-  .brand { font-size: 24px; font-weight: 900; text-decoration: none; }
-  .hero nav { display: flex; gap: 26px; }
-  .opening { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px 64px; align-items: end; padding-top: 56px; }
-  h1 { margin: 0; font-size: clamp(52px, 8.4vw, 100px); font-weight: 900; line-height: .92; letter-spacing: -.035em; text-wrap: balance; }
-  .opening p { margin: 0 0 20px; font-size: 21px; line-height: 1.42; }
-  .opening .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0; font-size: 19px; }
-  .button { padding: 11px 22px; border-radius: 6px; color: #fff; background: var(--wada-sienna); font-weight: 700; text-decoration: none; }
-  .button:hover { background: #8F421B; }
+  .top { position: sticky; top: 0; z-index: 20; background: var(--page); }
+  .top .wrap { display: flex; align-items: center; gap: 22px; padding-block: 12px; }
+  .brand { margin-right: auto; font-size: 19px; font-weight: 600; }
+  .top nav { display: flex; gap: 22px; }
+  .top nav a { padding-block: 8px; color: var(--quiet); font-size: 16px; font-weight: 500; }
+  .top nav a:hover, footer a:hover, .theme:hover { color: var(--accent); }
+  .theme { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -11px; padding: 0; border: 0; color: var(--quiet); background: none; cursor: pointer; }
 
-  .sheet { margin-top: -96px; }
-  .sheet .example { margin: 0; border: 0; box-shadow: 0 0 0 1px var(--wada-slate); font-size: 21px; }
-  .sheet .calcdown-editor { font-size: 21px; }
-  .sheet p { margin: 12px 0 0; }
+  .opening { padding-block: 60px 52px; }
+  h1 { font-size: clamp(46px, 8.6vw, 98px); font-weight: 600; line-height: .98; letter-spacing: -.028em; text-wrap: balance; }
+  .opening p { margin-top: 24px; color: var(--quiet); font-size: 20px; }
 
-  main section { margin-top: 104px; }
-  main section.sheet { margin-top: -96px; }
-  h2 { margin: 0; font-size: clamp(32px, 4.4vw, 46px); font-weight: 900; line-height: 1.05; letter-spacing: -.02em; }
-  .lead { max-width: 34em; margin: 12px 0 28px; }
+  .field { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: end; padding: 48px; color: var(--wada-slate); background: var(--wada-turquoise); }
+  .field .example { margin: 0; border: 0; border-radius: 0; }
+  .field .example, .field .calcdown-editor { font-size: 19px; }
+  .beside p { font-size: 20px; line-height: 1.45; }
+  .beside p + p { margin-top: 20px; }
+  .link { color: var(--accent); font-weight: 600; box-shadow: inset 0 -.1em 0 var(--mark); }
+  .link:hover { box-shadow: inset 0 -.2em 0 var(--mark); }
+  .field .link { color: var(--wada-slate); box-shadow: inset 0 -.1em 0 var(--wada-sienna); }
 
-  .lines { margin: 0; padding: 0; list-style: none; }
-  .lines li { display: grid; grid-template-columns: 1fr 1fr 12em; align-items: baseline; gap: 4px 20px; padding: 13px 0; border-top: 1px solid var(--wada-line); }
-  .lines .source { font-size: 23px; font-variant-numeric: tabular-nums; }
-  .lines .result { justify-self: start; font-size: 23px; }
+  section { padding-top: 104px; }
+  .label { color: var(--accent); font-size: 16px; font-weight: 600; }
+  h2 { max-width: 24ch; margin-top: 6px; font-size: clamp(32px, 4.2vw, 46px); font-weight: 500; line-height: 1.12; letter-spacing: -.012em; text-wrap: balance; }
+  h3 { font-size: clamp(25px, 2.8vw, 31px); font-weight: 500; line-height: 1.2; }
 
-  .outputs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--wada-slate); border-radius: 6px; overflow: hidden; }
+  .path { position: relative; margin-top: 48px; padding-left: 52px; }
+  .rail { position: absolute; left: 11px; top: 10px; bottom: 0; width: 2px; background: var(--rule); }
+  .fill { width: 100%; height: 0; max-height: 100%; background: var(--accent); }
+  .chapter { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 20px; padding-bottom: 60px; }
+  .chapter:last-child { padding-bottom: 0; }
+  .chapter::before { content: ""; position: absolute; left: -46px; top: 10px; width: 12px; height: 12px; border: 2px solid var(--rule); border-radius: 50%; background: var(--page); }
+  .chapter.lit::before { border-color: var(--accent); background: var(--accent); }
+  .when { padding-top: 6px; color: var(--accent); font-size: 19px; font-weight: 600; }
+  .chapter h3 + p { max-width: 58ch; margin-top: 8px; color: var(--quiet); }
+  .chapter .example { max-width: 640px; margin: 22px 0 0; }
+
+  .outputs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border: 1px solid var(--wada-line); color: var(--wada-slate); }
   .outputs > * { min-width: 0; }
+  .from { background: #fff; }
   .outputs .example { margin: 0; border: 0; border-radius: 0; }
   .outputs .calcdown-drawings { display: none; }
-  .outputs :is(.calcdown-input, .calcdown-mirror) { padding-right: 7em; }
-  .to { display: flex; flex-direction: column; background: var(--wada-soft); border-left: 1px solid var(--wada-slate); }
-  [role=tablist] { display: flex; gap: 4px; padding: 8px 14px 0; }
-  [role=tab] { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: 17px; color: inherit; background: none; cursor: pointer; }
-  [role=tab][aria-selected=true] { border-color: var(--wada-sienna); font-weight: 700; }
-  #output { flex: 1 1 0; min-height: 420px; padding: 18px 26px; border: 0; overflow: auto; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .outputs :is(.calcdown-input, .calcdown-mirror) { padding-right: 6em; }
+  .to { display: flex; flex-direction: column; background: var(--wada-soft); }
+  [role=tablist] { display: flex; padding: 6px 12px 0; }
+  [role=tab] { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; font: inherit; font-size: 17px; color: inherit; background: none; cursor: pointer; }
+  [role=tab][aria-selected=true] { border-color: var(--wada-sienna); font-weight: 600; }
+  [role=tab]:focus-visible { outline-offset: -3px; }
+  #output { flex: 1 1 0; min-height: 400px; padding: 18px 24px; border: 0; overflow: auto; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   #output.example-output { white-space: normal; }
 
-  .developers { padding-block: 72px; color: #fff; background: var(--wada-slate); }
-  .developers .wrap { display: grid; grid-template-columns: 1fr 1.25fr; gap: 32px 56px; align-items: center; }
-  .developers .wrap > * { min-width: 0; }
-  .developers p { margin: 16px 0 0; }
-  .links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .lines { display: grid; gap: 24px; margin-top: 40px; padding: 0; list-style: none; }
+  .lines li { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 2px 20px; align-items: baseline; }
+  .lines a { color: var(--quiet); font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
+  .lines a:hover { color: var(--accent); }
+  .lines li > span { font-size: 23px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  .lines .result { margin-left: 10px; }
+
+  .developers { display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px 56px; align-items: end; }
+  .developers > * { min-width: 0; }
+  .developers div > p:not(.label) { margin-top: 16px; color: var(--quiet); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .expressive-code { font-size: 16px; }
 
-  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding-block: 32px; font-size: 17px; }
-  footer nav { display: flex; gap: 22px; }
-  footer p { margin: 0; }
+  .closing h2 { margin: 0; font-size: clamp(38px, 6vw, 66px); line-height: 1.04; }
+  .closing p { margin-top: 16px; color: var(--quiet); }
+  .closing .link { font-family: var(--display); font-size: 25px; }
 
+  footer { margin-top: 72px; padding-bottom: 48px; }
+  footer div { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--quiet); font-size: 16px; }
+  footer span { margin-left: auto; }
+
+  @media (max-width: 900px) {
+    .field, .developers, .outputs { grid-template-columns: minmax(0, 1fr); }
+    .field { gap: 22px; padding: 28px; }
+    .to { border-top: 1px solid var(--wada-line); }
+  }
   @media (max-width: 760px) {
-    body { font-size: 18px; }
-    .hero { padding-bottom: 116px; }
-    .hero nav { gap: 18px; font-size: 17px; }
-    .opening, .outputs, .developers .wrap { grid-template-columns: minmax(0, 1fr); }
-    .opening { padding-top: 32px; }
-    .opening p { font-size: 19px; }
-    main section { margin-top: 72px; }
-    .sheet .example, .sheet .calcdown-editor { font-size: 18px; }
-    .to { border-left: 0; border-top: 1px solid var(--wada-slate); }
+    .wrap { padding-inline: 20px; }
+    .top .wrap, .top nav { gap: 16px; }
+    .opening { padding-block: 28px 32px; }
+    .opening p { margin-top: 16px; font-size: 19px; }
+    .field { margin-inline: -20px; padding: 20px; }
+    .field .example, .field .calcdown-editor { font-size: 17px; }
+    section { padding-top: 68px; }
+    .path { margin-top: 30px; padding-left: 30px; }
+    .rail { left: 5px; }
+    .chapter { grid-template-columns: minmax(0, 1fr); padding-bottom: 44px; }
+    .chapter::before { left: -30px; }
+    .when { padding-top: 0; }
+    .lines li { grid-template-columns: minmax(0, 1fr); }
+    .lines li > span { font-size: 21px; }
     #output { padding-inline: 16px; }
-    .lines li { grid-template-columns: 1fr auto; }
-    .lines :is(.source, .result) { font-size: 20px; }
-    .lines a { grid-column: 1 / -1; font-size: 16px; }
+    footer span { margin-left: 0; }
   }
 </style>

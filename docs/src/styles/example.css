@@ -23,7 +23,7 @@
 .example-output { padding: 18px 24px; border-top: 1px solid var(--wada-line); background: var(--wada-soft); overflow-x: auto; }
 .example-output > * { margin: 0 0 12px; }
 .example-output > :last-child { margin-bottom: 0; }
-.example-output :is(h1, h2, h3) { font-size: 22px; font-weight: 800; line-height: 1.25; color: inherit; }
+.example-output :is(h1, h2, h3) { font-size: 22px; font-weight: 800; line-height: 1.25; color: inherit; font-family: var(--calcdown-font); letter-spacing: 0; }
 .example-output table { border-collapse: collapse; }
 .example-output caption { display: none; }
 .example-output :is(th, td) { padding: 4px 16px 4px 0; border-bottom: 1px solid var(--wada-line); text-align: left; font-variant-numeric: tabular-nums; }

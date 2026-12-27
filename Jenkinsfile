@@ -25,9 +25,9 @@ pipeline {
           environment { HOME = "${WORKSPACE_TMP}" }
           steps { testAndBuild() }
         }
-        stage('Demo') {
+        stage('Website') {
           agent any
-          steps { sh 'ci/check-demo.sh' }
+          steps { sh 'ci/check-site.sh' }
         }
       }
     }

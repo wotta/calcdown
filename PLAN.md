@@ -34,7 +34,7 @@ The way formulas are written is hard to change once others use it, so this comes
 - [x] Add `repository`, `homepage` and `keywords` to both packages
 - [x] Replace the relative links between the READMEs, because they do not work on npm
 - [x] Add `CHANGELOG.md`
-- [x] Run tests and build on GitHub Actions for every push, on Node 22 and 24
+- [x] Run tests and build on Jenkins for every push, on Node 22 and 24
 - [x] Test the editor in Chrome, as part of `npm test`
 - [x] State which browsers are supported. Only Chrome is tested; Firefox, Safari and phones are on hold
 
@@ -56,7 +56,7 @@ A published version cannot be replaced, only followed by a new one. Do not count
 
 - Clock times, such as `09:00 - 17:30` in a time sheet
 - Names with spaces inside formulas. Now `per person = 4` is used as `per_person`
-- Publish from GitHub Actions, so no npm token is needed on a laptop
+- Publish from Jenkins, so no npm token is needed on a laptop
 - Dutch function names and error messages, as an extension
 - Temperature, time zones, trigonometry and logarithms
 - Faster renaming, adding and removing of variables in documents with 10,000 formulas
