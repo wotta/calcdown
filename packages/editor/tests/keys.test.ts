@@ -215,11 +215,11 @@ describe('the keys on a phone', () => {
     assert.equal(await text(), 'budget = €900\nrent = €500\nleft = budget<>');
     assert.deepEqual(await names(), []);
   });
-  it('show a whole error, that is short in the text', async () => {
+  it('show a whole error, that does not cover the text', async () => {
     await openAt('something = nothing + 1^');
     assert.match(await page.locator('.calcdown-keys-message').textContent() ?? '', /^⚠ Unknown name "nothing"/);
-    const box = (await page.locator('.calcdown-error').boundingBox())!;
-    assert.ok(box.width < 135, `${box.width} wide`);
+    const [error, name] = await Promise.all([page.locator('.calcdown-error').boundingBox(), page.locator('.calcdown-number').last().boundingBox()]);
+    assert.ok(error!.x > name!.x + name!.width, 'the error is after the text');
   });
   it('make a table and fill it, row by row', async () => {
     await openAt('Trip^\nend');
