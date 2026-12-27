@@ -78,7 +78,21 @@
   .calcdown-input, .calcdown-mirror { padding: 16px 8em 40px 16px; }
   .calcdown-ruler { padding-top: 0; padding-bottom: 0; }
   .calcdown-results { right: 0; }
+  .calcdown-editor { --calcdown-is-narrow: 1; }
 }
+/* Results that need more room than there always is. The editor sets their places. */
+.calcdown-placed > span {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  margin: 1px 0;
+  overflow: hidden;
+  line-height: calc(1.55em - 2px);
+  text-overflow: ellipsis;
+}
+/* Smaller edges often save the last digits. */
+.calcdown-placed > .calcdown-tight { padding-inline: 3px; }
+.calcdown-placed > .calcdown-wrapped { display: -webkit-box; -webkit-box-orient: vertical; white-space: normal; }
 
 /* The keys above the keyboard of a phone. */
 .calcdown-keys {
@@ -112,10 +126,6 @@
 .calcdown-keys .calcdown-keys-add { flex: none; width: 44px; padding: 0; font-size: 26px; font-weight: 700; background: var(--calcdown-soft); }
 .calcdown-keys .calcdown-keys-next { flex: none; min-height: 38px; padding: 0 14px; color: #fff; background: var(--calcdown-accent); font-weight: 700; }
 .calcdown-keys-message { flex: none; padding: 9px 6px; color: var(--calcdown-accent); font-weight: 700; white-space: nowrap; }
-/* The whole message is in the bar, so in the text it can stay clear of what someone types. */
-@media (max-width: 760px) {
-  .calcdown-has-keys .calcdown-error { display: inline-block; max-width: 6.7em; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
-}
 .calcdown-keys-panel { display: flex; flex-direction: column; max-height: calc(var(--calcdown-room, 100vh) * .8); outline: 0; }
 .calcdown-keys-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px 2px 16px; font-size: 20px; }
 .calcdown-keys-head strong { flex: 1; font-weight: 800; }

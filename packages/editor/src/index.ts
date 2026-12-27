@@ -54,6 +54,18 @@ function lineHtml(document: CalcDocument, line: number): string {
   return html + (results && span('results', results));
 }
 
+/** The largest size that lets all of these fit in the room, when only the ones above it are made smaller. */
+function shareRoom(sizes: readonly number[], room: number): number {
+  let left = room;
+  const sorted = [...sizes].sort((a, b) => a - b);
+  for (const [i, size] of sorted.entries()) {
+    const share = left / (sorted.length - i);
+    if (size > share) return share;
+    left -= size;
+  }
+  return Infinity;
+}
+
 const PLAIN = /^[ -\u024f\u2010-\u2026\u20ac\u2190-\u2193]*$/;
 
 /** Finds out how many rows on screen a line takes, exactly as the browser wraps it, without a layout of all lines. */
@@ -65,7 +77,9 @@ function createLineHeights(mirror: HTMLElement, textarea: HTMLTextAreaElement) {
   const known = new Map<string, number>();
   let room = 0, em = 0, hasSpacing = false;
   const heights = {
-    sample, line: 0, paddingTop: 0, paddingBottom: 0,
+    sample, line: 0, paddingTop: 0, paddingBottom: 0, paddingRight: 0,
+    /** On a narrow screen, results are at the right edge instead of directly after the text. */
+    isNarrow: false,
     attach(root: HTMLElement): void {
       root.append(ruler);
       ruler.append(sample);
@@ -79,7 +93,9 @@ function createLineHeights(mirror: HTMLElement, textarea: HTMLTextAreaElement) {
       heights.paddingTop = px(style.paddingTop);
       heights.paddingBottom = px(style.paddingBottom);
       left = px(style.paddingLeft);
-      room = textarea.clientWidth - left - px(style.paddingRight);
+      heights.paddingRight = px(style.paddingRight);
+      heights.isNarrow = style.getPropertyValue('--calcdown-is-narrow').trim() === '1';
+      room = textarea.clientWidth - left - heights.paddingRight;
       em = px(style.fontSize);
       hasSpacing = px(style.letterSpacing) !== 0 || px(style.wordSpacing) !== 0;
       if (context) context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
@@ -176,7 +192,60 @@ export function createEditor(parent: HTMLElement, options: EditorOptions = {}): 
     mirror.style.paddingTop = `${topOf(start)}px`;
     first = start;
     last = end;
+    if (height.isNarrow) placeResults();
+    else for (const results of mirror.querySelectorAll('.calcdown-placed')) results.classList.remove('calcdown-placed');
     return true;
+  }
+
+  /**
+   * On a narrow screen, results can be wider than the space that is always free. They then go where the text of their line
+   * leaves room: the last ones on its last row, the others on the rows above. All sizes are read before anything moves.
+   */
+  function placeResults(): void {
+    const GAP = 6, all = [...mirror.querySelectorAll<HTMLElement>('.calcdown-results')], range = page.createRange(), width = mirror.clientWidth;
+    for (const results of all) results.classList.remove('calcdown-placed');
+    const wide = all.filter(results => results.offsetWidth + GAP > height.paddingRight).map(results => {
+      const row = results.parentElement!, box = row.getBoundingClientRect(), left = mirror.getBoundingClientRect().left;
+      const ends = new Array<number>(Math.max(1, Math.round(box.height / height.line))).fill(0);
+      range.setStart(row, 0);
+      range.setEndBefore(results);
+      for (const { top, bottom, right } of range.getClientRects()) {
+        const i = Math.min(ends.length - 1, Math.max(0, Math.floor(((top + bottom) / 2 - box.top) / height.line)));
+        ends[i] = Math.max(ends[i]!, right - left);
+      }
+      const items = [...results.children] as HTMLElement[];
+      return { results, rooms: ends.map(end => width - end - GAP * 2), items: items.map(item => ({ item, size: item.getBoundingClientRect().width })) };
+    });
+    for (const { results, rooms, items } of wide) {
+      results.classList.add('calcdown-placed');
+      const put = (item: HTMLElement, row: number, right: number, widest: number, rows = 1) => {
+        item.classList.toggle('calcdown-wrapped', rows > 1);
+        item.style.cssText = `right: ${right}px; top: ${(row - rooms.length + 1) * height.line}px; max-width: ${widest}px; -webkit-line-clamp: ${rows}`;
+      };
+      let row = rooms.length - 1, used = 0, cap = Infinity;
+      for (let i = items.length - 1; i >= 0; i--) {
+        const { item, size } = items[i]!;
+        if (row && used && used + size > rooms[row]!) {
+          row--;
+          used = 0;
+        }
+        if (row && size > rooms[row]!) {
+          // Too long for one row, so it wraps, and ends on this row.
+          const widest = Math.min(...rooms.slice(0, row + 1));
+          put(item, row, GAP, widest, row + 1);
+          row -= Math.min(row, Math.round(item.offsetHeight / height.line) - 1);
+          put(item, row, GAP, widest, rooms.length);
+          used = widest + GAP;
+          continue;
+        }
+        // The first row is the last chance, so there the results that are left share the room.
+        if (!row && cap === Infinity) cap = shareRoom(items.slice(0, i + 1).map(({ size }) => size + GAP), rooms[0]! - used + GAP) - GAP;
+        const widest = Math.max(0, Math.min(size, cap)), isTight = size > cap, extra = isTight && !used ? 4 : 0, toText = isTight && !i ? 3 : 0;
+        put(item, row, GAP + used - extra, Math.ceil(widest * 10) / 10 + extra + toText);
+        item.classList.toggle('calcdown-tight', isTight);
+        used += widest + GAP;
+      }
+    }
   }
 
   let rowCounts: number[] = [];

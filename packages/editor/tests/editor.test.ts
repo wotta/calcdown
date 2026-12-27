@@ -333,6 +333,74 @@ describe('charts', () => {
   });
 });
 
+describe('results on a phone', () => {
+  /** Results that cover text or each other, or stick out of their line or the screen. */
+  const covered = () => page.evaluate(() => {
+    const problems: string[] = [], meet = (a: DOMRect, b: DOMRect) => a.left < b.right - .5 && a.right > b.left + .5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 6;
+    for (const results of document.querySelectorAll('.calcdown-results')) {
+      const row = results.parentElement!, line = row.getBoundingClientRect(), range = document.createRange(), items = [...results.children].map(item => ({ text: item.textContent!, box: item.getBoundingClientRect() }));
+      range.setStart(row, 0);
+      range.setEndBefore(results);
+      const text = [...range.getClientRects()];
+      items.forEach(({ text: name, box }, i) => {
+        if (text.some(part => part.width && meet(box, part))) problems.push(`${name} covers text`);
+        if (items.slice(i + 1).some(other => meet(box, other.box))) problems.push(`${name} covers a result`);
+        if (box.left < 0 || box.right > innerWidth || box.top < line.top - 3 || box.bottom > line.bottom + 3) problems.push(`${name} sticks out`);
+      });
+    }
+    return problems;
+  });
+  const isWhole = (text: string) => page.locator('.calcdown-results > span', { hasText: text }).last().evaluate(item => {
+    const range = document.createRange(), box = item.getBoundingClientRect();
+    range.selectNodeContents(item);
+    const { right, bottom } = range.getBoundingClientRect();
+    return right <= box.right + .1 && bottom <= box.bottom + 3;
+  });
+  const source = `start = 2027-05-10
+finish = 2027-05-21
+left = €70
+
+Work starts on a {{ WEEKDAY(start) }} and is done on {{ finish + 0 days }}.
+That leaves {{ left }}, {{ left * 2 }}, {{ left * 3 }} and {{ left * 1000 }} for the rest of the year.
+{{ IF(left >= €0, "Within budget, with " & left & " to spare", "Over budget by " & left) }}
+back = finish + 2 * 1 day
+{{left}} {{left*2}} {{left*3}}
+left * cuont`;
+
+  it('never cover text or each other, at any width', async () => {
+    await open(source, { width: 390, height: 900 });
+    for (const width of [280, 320, 360, 390, 430, 600, 760]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settle();
+      assert.deepEqual(await covered(), [], `${width} pixels wide`);
+      await checkPlaces();
+    }
+  });
+  it('stay whole when the rows of their line have room', async () => {
+    await open(source, { width: 390, height: 900 });
+    for (const text of ['Monday', 'Fri, May 21, 2027', '€70,000.00', 'Within budget, with €70.00 to spare', 'Sun, May 23, 2027']) assert.ok(await isWhole(text), text);
+  });
+  it('move while someone types', async () => {
+    await open('people = 4\nWe pay {{ people * 2 }}', { width: 390 });
+    await select(21);
+    for (const part of [' and {{ people * 1000 }}', ' and then {{ people * €1000 }}', ' on {{ 2027-05-21 + 0 days }}']) {
+      await page.keyboard.press('End');
+      await page.keyboard.type(part);
+      await settle();
+      assert.deepEqual(await covered(), [], part);
+    }
+    await setValue('1 + 1');
+    assert.equal(await page.locator('.calcdown-placed').count(), 0);
+  });
+  it('are after the text again on a wide screen', async () => {
+    await open(source, { width: 390, height: 900 });
+    assert.notEqual(await page.locator('.calcdown-placed').count(), 0);
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await settle();
+    assert.equal(await page.locator('.calcdown-placed').count(), 0);
+  });
+});
+
 describe('Mermaid diagrams', () => {
   const VALUES = `price = €12.50
 vat = 21%
