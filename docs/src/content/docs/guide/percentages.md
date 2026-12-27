@@ -1,6 +1,8 @@
 ---
-title: Money and percentages
-description: VAT, discounts, shares and changes, without rounding surprises.
+title: "Calculate VAT, discounts and percentages"
+description: "Add VAT, take off a discount, work out a share or a change between two amounts, and see how results are rounded."
+sidebar:
+  label: Money and percentages
 ---
 
 ```calcdown
@@ -42,3 +44,8 @@ ROUND(20 / 3, 4)
 ## Currencies
 
 Amounts in different currencies can't be added up, unless your application gives the engine [exchange rates](/reference/extend/#rates).
+
+## Next
+
+- [Quote with VAT](/examples/quote-with-vat/): VAT and a down payment in a real quote
+- [Units and rates](/guide/units/): amounts per hour, night or kilometer

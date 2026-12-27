@@ -1,6 +1,8 @@
 ---
-title: Tables
-description: Named Markdown tables with formulas in their cells.
+title: "Tables with spreadsheet formulas"
+description: "Put formulas in the cells of a plain-text table, use a whole column by its name, and look up or add up the rows you need."
+sidebar:
+  label: Tables
 ---
 
 A table is a Markdown table. Cells that start with `=` are formulas, and work like a spreadsheet: columns are letters and row 1 is the header.
@@ -46,3 +48,9 @@ boat = LOOKUP("Boat", costs.Item, costs.Price, €0)
 - To use a variable in a condition, write `COUNTIF(costs.Price > limit, true)`.
 
 All functions are in the [function reference](/reference/functions/).
+
+## Next
+
+- [Quote with VAT](/examples/quote-with-vat/): two tables that add up to one price
+- [Charts](/guide/charts/): draw a table as a bar, line or pie chart
+- [Function reference](/reference/functions/#find-and-choose): `LOOKUP`, `IF`, `UNIQUE` and more

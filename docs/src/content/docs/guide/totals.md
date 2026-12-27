@@ -1,6 +1,8 @@
 ---
-title: Totals and budgets
-description: Add up the lines above or below, with plus and minus.
+title: "Make a budget with totals"
+description: "Add up the lines above or below, mark amounts with plus or minus, and mix amounts per week, month, quarter and year in one total."
+sidebar:
+  label: Totals and budgets
 ---
 
 ## Lines above
@@ -64,3 +66,8 @@ Amounts per week, month, quarter or year can be in the same total. The period of
 ```
 
 A year counts as 365 days here, and a month as a twelfth of that.
+
+## Next
+
+- [Monthly budget](/examples/budget/): a whole household budget with the 50/30/20 rule
+- [Tables](/guide/tables/): when a list of amounts needs columns

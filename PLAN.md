@@ -52,6 +52,27 @@ The way formulas are written is hard to change once others use it, so this comes
 
 A published version cannot be replaced, only followed by a new one. Do not count on being able to remove it.
 
+## Being found
+
+What Calcdown is called: **notepad calculator**, because people already search for that, and **plain-text spreadsheet**, which fits "A spreadsheet you can read". For developers it is a **calculation engine for TypeScript**. Markdown is a feature, not the first thing to say. How often people search for these words is not known yet, so Search Console decides what to change.
+
+- [x] A title and description per page that say what the reader wants to do
+- [x] Example pages: budget, quote, invoice, trip, planning and bill
+- [x] Text, links and `?example=` addresses for the demo
+- [x] Images for shared links, structured data without made-up ratings, `robots.txt`, and previews kept out of search engines
+- [x] Markdown copies and `llms.txt`. Useful for people with a coding assistant. Google does not use them
+- [ ] Add the website to Google Search Console and Bing Webmaster Tools, and send in `sitemap-index.xml`
+- [ ] After 4 to 8 weeks: see which searches show which page, and change titles where they do not match
+
+After the release:
+
+- [ ] GitHub: description, website, topics and a preview image of 1280 by 640
+- [ ] A page about installing, and one about the editor in React, Vue and Svelte
+- [ ] A comparison with other notepad calculators, only with facts that were checked
+- [ ] Say "open source" in titles and descriptions
+
+Not doing: FAQ pages for search engines, a page per conversion, or a blog without a plan to keep it going.
+
 ## Later
 
 - Clock times, such as `09:00 - 17:30` in a time sheet

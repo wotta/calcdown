@@ -10,7 +10,7 @@ RUN npm ci --include=dev
 COPY docs/package.json docs/package-lock.json docs/
 RUN npm ci --include=dev --prefix docs
 COPY . .
-RUN npm run site && find docs/dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.xml' \) -exec gzip -9 -k {} +
+RUN npm run site && find docs/dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.svg' -o -name '*.xml' -o -name '*.md' -o -name '*.txt' \) -exec gzip -9 -k {} +
 
 FROM nginx:stable-alpine
 COPY demo/nginx.conf /etc/nginx/conf.d/default.conf

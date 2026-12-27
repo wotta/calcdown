@@ -2,9 +2,10 @@
 import Default from '@astrojs/starlight/components/Footer.astro';
 ---
 <Default />
-<p class="credit">Built by <a href="https://woutervm.com">Wouter van Marrum</a></p>
+<p class="credit">{!Astro.locals.starlightRoute.entry.id.startsWith('404') && <a class="text" href={Astro.url.pathname.replace(/\/$/, '.md')}>This page as Markdown</a>}Built by <a href="https://woutervm.com">Wouter van Marrum</a></p>
 <style>
   .credit { margin: 2.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--rule); color: var(--quiet); font-size: var(--sl-text-sm); }
   a { color: var(--ink); font-weight: 600; text-decoration-color: var(--mark); text-underline-offset: 4px; }
+  .text { float: right; margin-left: 1.5rem; font-weight: 400; }
   a:hover { color: var(--accent); }
 </style>

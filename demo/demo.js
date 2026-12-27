@@ -1,9 +1,9 @@
 import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
-import { examples } from './examples.js';
+import { examples, slugs } from './examples.js';
 
-const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats'];
-const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats] = ids.map(id => document.getElementById(id));
+const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats', 'help', 'helpText'];
+const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats, help, helpText] = ids.map(id => document.getElementById(id));
 
 // From outputs.js, which can still be loading.
 let outputs = globalThis.calcdownOutputs;
@@ -61,7 +61,14 @@ function startedAs() {
   return names.find(isExample) ?? names.find(name => name === storedName)
     ?? names.find(name => !name.endsWith('formulas') && heading(exampleText(name)) === heading(stored)) ?? '';
 }
-let loaded = startedAs();
+// An address such as ?example=budget opens that example, but never throws away someone's own text without asking.
+const asked = slugs[new URLSearchParams(location.search).get('example')];
+if (asked && (stored === null || names.some(isExample) || confirm(`Replace your current document with the example "${asked}"?`))) {
+  stored = null;
+  storedName = asked;
+}
+if (location.search) history.replaceState(null, '', location.pathname);
+let loaded = stored === null && storedName === asked && asked ? asked : startedAs();
 if (!loaded) example.add(Object.assign(new Option('Your own text', ''), { hidden: true }), 0);
 example.value = loaded;
 
@@ -139,6 +146,9 @@ addEventListener('calcdown-outputs', () => {
   if (format.value) showOutput(editor.document);
 });
 
+help.addEventListener('click', () => helpText.showModal());
+// A click next to the window closes it.
+helpText.addEventListener('click', event => { if (event.target === helpText) helpText.close(); });
 comment.addEventListener('click', () => editor.toggleComment());
 copy.addEventListener('click', async () => {
   await navigator.clipboard.writeText(outputOf(editor.document));

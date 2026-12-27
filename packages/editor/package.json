@@ -2,7 +2,7 @@
   "name": "@calcdown/editor",
   "version": "0.1.0",
   "private": true,
-  "description": "A plain textarea with Calcdown highlighting and live results.",
+  "description": "Text editor that calculates: a plain textarea with highlighting and live results. No framework needed.",
   "type": "module",
   "exports": {
     ".": "./dist/index.js",
@@ -22,14 +22,17 @@
     "url": "git+https://github.com/wotta/calcdown.git",
     "directory": "packages/editor"
   },
-  "homepage": "https://github.com/wotta/calcdown/tree/main/packages/editor#readme",
+  "homepage": "https://calcdown.woutervm.com/reference/editor/",
   "bugs": "https://github.com/wotta/calcdown/issues",
   "keywords": [
-    "markdown",
     "calculator",
+    "notepad-calculator",
+    "text-calculator",
+    "spreadsheet",
+    "plain-text",
     "editor",
     "textarea",
-    "spreadsheet",
+    "markdown",
     "formula",
     "syntax-highlighting",
     "notes"

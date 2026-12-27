@@ -1,3 +1,5 @@
+import { embed } from './embed.js';
+
 // Turns the examples on a page into editors. The code for that is only loaded when an example comes close to the screen.
 let loading, mermaidLoading, count = 0;
 
@@ -37,7 +39,7 @@ customElements.define('calc-example', class extends HTMLElement {
     const { createEditor, createKeys, html, engineWith } = await load();
     const place = this.querySelector('.example-editor'), output = this.querySelector('.example-output');
     let editor;
-    const showOutput = () => { if (output && editor) output.innerHTML = editor.document.render(html); };
+    const showOutput = () => { if (output && editor) output.innerHTML = embed(editor.document.render(html)); };
     const engine = engineWith({
       render: source => loadMermaid().then(() => globalThis.mermaid.render(`example-diagram-${count++}`, source)).then(({ svg }) => { setTimeout(showOutput, 50); return svg; }),
     });

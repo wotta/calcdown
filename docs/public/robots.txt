@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://calcdown.woutervm.com/sitemap-index.xml

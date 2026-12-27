@@ -14,6 +14,7 @@ First release.
 - **Core:** comments with `//`, for a whole line or after a calculation
 - **Core:** follows the notation of a locale, and only calculates again what changed
 - **Core:** your own functions, units, variables, rates and blocks, with charts as an included extension
+- **Demo:** a help window, three new examples, and addresses that open an example, such as `/demo/?example=budget`
 - **Editor:** results on a phone go where the text leaves room, and never cover it
 - **Editor:** keys for phones, with a menu to add tables, charts, diagrams and functions
 - **Core:** Mermaid diagrams with values of the document, as an included extension

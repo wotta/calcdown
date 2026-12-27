@@ -1,6 +1,8 @@
 ---
-title: Outputs
-description: Turn a document into Markdown, HTML, CSV, Excel or JSON.
+title: "Export to HTML, Markdown, CSV, Excel and JSON"
+description: "Turn a Calcdown document into a web page, Markdown, a CSV file, an Excel file with formulas or JSON, or write your own output."
+sidebar:
+  label: Outputs
 ---
 
 ```ts
@@ -46,3 +48,8 @@ const names = document => document.formulas.filter(f => f.kind === 'definition')
 
 document.render(names);
 ```
+
+## Next
+
+- [Engine API](/reference/core/): where a document comes from
+- [Quote with VAT](/examples/quote-with-vat/): a document that is made to be sent

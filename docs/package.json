@@ -9,10 +9,15 @@
   },
   "devDependencies": {
     "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/sitemap": "^3.7.8",
     "@astrojs/starlight": "^0.43.4",
     "@fontsource-variable/petrona": "^6.0.1",
     "@fontsource-variable/source-sans-3": "^6.0.0",
+    "@fontsource/petrona": "^6.0.1",
+    "@fontsource/source-sans-3": "^6.0.1",
     "astro": "^7.5.3",
-    "sharp": "^0.35.6"
+    "satori": "^0.67.1",
+    "sharp": "^0.35.6",
+    "wawoff2": "^2.0.1"
   }
 }

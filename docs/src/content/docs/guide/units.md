@@ -1,6 +1,8 @@
 ---
-title: Units and rates
-description: Distances, times, weights and speeds that convert themselves.
+title: "Calculate with units and rates"
+description: "Add kilometers to meters, convert hours to minutes, and use rates such as euros per hour or liters per 100 km in plain text."
+sidebar:
+  label: Units and rates
 ---
 
 Write a unit after a number. Units that belong together are converted for you.
@@ -35,3 +37,8 @@ Adding kilometers to hours is a mistake, and Calcdown says so instead of guessin
 ```
 
 Your application can [add its own units](/reference/extend/#units), such as a box of 24 pieces.
+
+## Next
+
+- [Hours and invoice](/examples/hours-and-invoice/): hours and minutes times an hourly rate
+- [Trip budget](/examples/trip-budget/): distance, fuel and driving time

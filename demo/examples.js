@@ -297,8 +297,99 @@ finish = start + CEIL(working_days / 5) * 1 week - 3 days
 With a {{ buffer }} buffer: {{ hours }}, {{ working_days }} working days, **{{ cost }}**.
 Finished by {{ finish }}. Working days available: {{ WORKDAYS(start, finish) }}.
 `,
+  'Quote with VAT': `# Quote for painting two rooms
+
+The living room and the hall, with paint included.
+
+date = 2027-03-01
+rate = 48 EUR/h
+vat = 21%
+
+[work]
+| Work | Hours | Cost |
+|---|---|---|
+| Sanding and filling | 6 h | =B2 * rate |
+| Walls | 14 h | =B3 * rate |
+| Doors and frames | 8 h | =B4 * rate |
+
+[materials]
+| Material | Price | Count | Cost |
+|---|---|---|---|
+| Wall paint, 10 liters | €64.50 | 2 | =B2 * C2 |
+| Primer | €21.95 | 1 | =B3 * C3 |
+| Tape and filler | €18.40 | 1 | =B4 * C4 |
+
+subtotal = SUM(work.Cost) + SUM(materials.Cost)
+total = subtotal + vat
+
+The price is **{{ total }}**, including {{ vat of subtotal }} VAT.
+
+- To pay before the start: {{ 30% of total }}
+- This quote is valid until {{ date + 30 days }}
+`,
+  'Hours and invoice': `# Invoice for March
+
+rate = 75 EUR/h
+sent = 2027-03-31
+vat = 21%
+
+[hours]
+| Date | Work | Time |
+|---|---|---|
+| 2027-03-04 | Kick-off and planning | 2 h 30 min |
+| 2027-03-11 | Design | 6 h |
+| 2027-03-18 | Building | 7 h 45 min |
+| 2027-03-25 | Changes after review | 3 h 15 min |
+
+worked = SUM(hours.Time) to h
+subtotal = worked * rate
+total = subtotal + vat
+
+| | Amount |
+|---|---|
+| {{ worked }} at {{ rate }} | =subtotal |
+| VAT | =vat of subtotal |
+| **To pay** | =total |
+
+Please pay {{ total }} before {{ sent + 14 days }}.
+`,
+  'Trip budget': `# Driving to Copenhagen
+
+people = 3
+nights = 4
+budget = €1,500
+
+distance = 780 km
+fuel_price = 1.95 EUR/L
+
+fuel = distance * 2 * 6.4 L / 100 km
+driving = distance / 95 km/h
+
+[costs]
+| Item | Cost |
+|---|---|
+| Fuel | =fuel * fuel_price |
+| Bridge and ferry | €130 |
+| Apartment | =€145 * nights |
+| Food | =€30 * people * nights |
+
+total = SUM(costs.Cost)
+
+The trip costs {{ total }}, or {{ total / people }} each. One way is {{ driving to h }} of driving.
+
+{{ IF(total <= budget, "That leaves " & budget - total & " for fun", "That is " & total - budget & " over budget") }}.
+`,
   get '1,000 formulas'() { return stress(1000); },
   get '10,000 formulas'() { return stress(10000); },
+};
+/** Names in addresses, such as /examples/budget/ and /demo/?example=budget. */
+export const slugs = {
+  budget: '50/30/20 budget',
+  'quote-with-vat': 'Quote with VAT',
+  'hours-and-invoice': 'Hours and invoice',
+  'trip-budget': 'Trip budget',
+  'project-planning': 'Project planning',
+  'split-a-bill': 'Splitting a bill',
 };
 function stress(n) {
   const lines = ['# Stress test', '', `Change v0. All ${n} formulas depend on it.`, '', 'v0 = 1'];

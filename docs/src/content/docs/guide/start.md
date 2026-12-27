@@ -1,6 +1,8 @@
 ---
-title: Your first document
-description: Write text, add a sum, and read the answer on the same line.
+title: "Write your first calculation"
+description: "Type a sum in plain text and read the answer on the same line. Learn how to name a value, label an amount and add a comment."
+sidebar:
+  label: Your first document
 ---
 
 A Calcdown document is ordinary text. A line that is a calculation gets a result, and everything else stays as you wrote it.

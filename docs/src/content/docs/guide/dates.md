@@ -1,6 +1,8 @@
 ---
-title: Dates
-description: Add weeks and months, count days, and plan ahead.
+title: "Calculate with dates and deadlines"
+description: "Add weeks or months to a date, count the days between two dates, and find out how many working days you have."
+sidebar:
+  label: Dates
 ---
 
 Write a date as year, month and day. It is shown in the notation of your language.
@@ -34,3 +36,8 @@ finish = start + CEIL(days / 5) * 1 week - 3 days
 Work starts on a {{ WEEKDAY(start) }}.
 It is done on {{ finish }}.
 ```
+
+## Next
+
+- [Project planning](/examples/project-planning/): from estimates to an end date
+- [Function reference](/reference/functions/#dates): all functions for dates

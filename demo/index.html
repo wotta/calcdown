@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calcdown</title>
-<meta name="description" content="Calculations inside Markdown text. Results appear while you type.">
+<title>Calcdown demo: a notepad calculator in your browser</title>
+<meta name="description" content="Type a sum, a budget or a whole quote and see the answers next to your text. Start empty or from an example, and save it as Excel or PDF.">
+<link rel="canonical" href="https://calcdown.woutervm.com/demo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Calcdown">
+<meta property="og:url" content="https://calcdown.woutervm.com/demo/">
+<meta property="og:title" content="Try Calcdown in your browser">
+<meta property="og:description" content="Type a sum, a budget or a whole quote and see the answers next to your text.">
+<meta property="og:image" content="https://calcdown.woutervm.com/og/demo.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Calcdown: try it in your browser">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../favicon.svg">
 <!-- editor style -->
 <style>
@@ -12,9 +23,9 @@
 * { box-sizing: border-box; }
 body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: var(--ink); background: #fff; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; border-bottom: 1px solid #DADEDF; }
-header strong { font-size: 22px; font-weight: 900; }
+header h1 { margin: 0; font-size: 22px; font-weight: 900; line-height: inherit; }
 header a { color: inherit; text-decoration: none; }
-header strong a { display: flex; align-items: center; gap: 8px; }
+header h1 a { display: flex; align-items: center; gap: 8px; }
 header a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 select, button { font: inherit; color: inherit; padding: 4px 10px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; }
 button { cursor: pointer; }
@@ -30,13 +41,24 @@ main.split { grid-template-columns: 1fr 1fr; }
 #open { position: absolute; right: 16px; bottom: 16px; padding: 8px 16px; border: 0; color: #fff; background: var(--ink); font-weight: 700; }
 #open:focus-visible { outline-offset: 2px; }
 @media (pointer: coarse) { main:has(textarea:focus) #open { display: none; } }
+dialog { width: min(100% - 32px, 620px); max-height: calc(100dvh - 32px); padding: 24px 28px; border: 1px solid var(--ink); border-radius: 6px; color: inherit; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(52 69 76 / .6); }
+dialog h2 { margin: 24px 0 6px; font-size: 21px; font-weight: 800; line-height: 1.25; }
+dialog #helpTitle { margin-top: 0; font-size: 26px; }
+dialog p { margin: 0 0 8px; }
+dialog ul { margin: 0; padding: 0; list-style: none; }
+dialog li { padding: 6px 0; border-top: 1px solid #DADEDF; }
+dialog b { margin-left: 6px; padding: 1px 7px; border-radius: 4px; background: #B5DECC; white-space: nowrap; }
+dialog a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+dialog form { position: sticky; top: 0; float: right; margin: 0 0 8px 16px; }
 [hidden] { display: none !important; }
 @media (max-width: 760px) { header { flex-wrap: nowrap; padding: 10px 16px; overflow-x: auto; } header > * { flex: none; } #stats { margin-left: 0; } main.split { grid-template: 1fr 1fr / 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <strong><a href="../"><img src="../favicon.svg" alt="" width="26" height="26">Calcdown</a></strong>
+  <h1><a href="../"><img src="../favicon.svg" alt="" width="26" height="26">Calcdown</a></h1>
+  <button id="help" aria-haspopup="dialog">Help</button>
   <label>Example <select id="example" name="example"></select></label>
   <label>Language <select id="locale" name="locale"><option value="">Browser</option><option value="nl-NL">Nederlands</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="de-DE">Deutsch</option></select></label>
   <label>Numbers <select id="numbers" name="numbers"><option value="exact">Exact</option><option value="fast">Fast</option></select></label>
@@ -52,6 +74,23 @@ main.split { grid-template-columns: 1fr 1fr; }
   <span id="maker">Built by <a href="https://woutervm.com">Wouter van Marrum</a></span>
 </header>
 <main id="main"><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre><button id="open">Open in new tab</button></main>
+<dialog id="helpText" aria-labelledby="helpTitle">
+<form method="dialog"><button autofocus>Close</button></form>
+<h2 id="helpTitle">Type a line, get the answer</h2>
+<p>This is a notepad that calculates. Write what you want around the numbers. Lines that are a calculation show their result, and the rest stays as you wrote it.</p>
+<p>Your text is only saved in this browser. It is not sent anywhere.</p>
+<h2>What you can type</h2>
+<ul>
+<!-- lines -->
+</ul>
+<h2>Start from an example</h2>
+<ul>
+<!-- examples -->
+</ul>
+<h2>Learn more</h2>
+<p><a href="../guide/start/">Write your first calculation</a>, look up a <a href="../reference/functions/">function</a>, or <a href="../reference/editor/">use this editor in your own application</a>.</p>
+</dialog>
+<noscript><p style="padding: 0 24px">The demo needs JavaScript. The <a href="../guide/start/">guide</a> and the <a href="../examples/">examples</a> show their results without it.</p></noscript>
 <!-- script -->
 </body>
 </html>

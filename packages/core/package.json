@@ -2,7 +2,7 @@
   "name": "@calcdown/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Calculations inside Markdown text: variables, tables, units, money, percentages and dates.",
+  "description": "Calculation engine for plain text: variables, money, percentages, units, dates and tables with formulas. No dependencies.",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -24,12 +24,15 @@
     "url": "git+https://github.com/wotta/calcdown.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/wotta/calcdown/tree/main/packages/core#readme",
+  "homepage": "https://calcdown.woutervm.com/reference/core/",
   "bugs": "https://github.com/wotta/calcdown/issues",
   "keywords": [
-    "markdown",
     "calculator",
+    "notepad-calculator",
+    "text-calculator",
     "spreadsheet",
+    "plain-text",
+    "markdown",
     "formula",
     "units",
     "currency",

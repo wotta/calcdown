@@ -1,6 +1,8 @@
 ---
-title: Editor
-description: Put the editor from these pages in your own application.
+title: "Editor API: @calcdown/editor"
+description: "Put a plain text field with highlighting and live results in any web page. No framework needed, with extra keys for phones."
+sidebar:
+  label: Editor
 ---
 
 `@calcdown/editor` is the editor you see on these pages. It is a normal `<textarea>` with highlighting and results, so typing, selecting and undo work as people expect. It needs no framework.
@@ -78,3 +80,8 @@ Highlighting must not change the width of text. Use colors, not bold or another 
 ## Browsers
 
 Tested in Chrome 111 or newer. Firefox and Safari have no automatic tests yet.
+
+## Next
+
+- [Engine API](/reference/core/): options and values
+- [Extend the engine](/reference/extend/): your own functions in the editor
