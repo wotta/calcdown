@@ -1,0 +1,251 @@
+---
+import '@fontsource-variable/source-sans-3/wght.css';
+import '@calcdown/editor/style.css';
+import '../styles/docs.css';
+import '../styles/example.css';
+import { Code } from '@astrojs/starlight/components';
+import { engineWith } from '../engine.js';
+import { exampleHtml } from '../example.js';
+
+const engine = engineWith();
+const hero = `# Weekend in Antwerp
+
+people = 4
+hotel = €118.50/night * 2 nights
+train = €34.20 * people
+
+Together: hotel + train
+Each: prev / people
+
+We leave on a {{ WEEKDAY(2027-04-16) }} and pay {{ 20% of hotel }} now.`;
+const invoice = `# Quote for the garden
+
+[work]
+| Task | Hours | Cost |
+|---|---|---|
+| Digging | 6 h | =B2 * 45 EUR/h |
+| Planting | 4 h | =B3 * 45 EUR/h |
+
+work_total = SUM(work.Cost)
+total = work_total + 21%
+
+The total is **{{ total }}**, with VAT.
+
+\`\`\`chart bar
+labels: work.Task
+Cost: work.Cost
+\`\`\``;
+const lines = [
+  ['20% off €80', 'Percentages', 'percentages'],
+  ['90 km / 1 h 30 min', 'Units and rates', 'units'],
+  ['€40/month * 1 year', 'Prices per period', 'totals'],
+  ['2027-01-31 + 1 month', 'Dates', 'dates'],
+  ['AVG([7, 8.5, 6, 9])', 'Lists', 'text'],
+  ['0.1 + 0.2', 'Exact numbers', 'percentages'],
+].map(([source, name, page]) => {
+  const result = engine.evaluate(source!);
+  if (!result.ok) throw new Error(`${source}: ${result.error.message}`);
+  return { source, name, page, text: result.text };
+});
+const code = `import { createEngine } from '@calcdown/core';
+import { html } from '@calcdown/core/html';
+
+const engine = createEngine({ locale: 'en-US' });
+const document = engine.run(\`
+  price = €12.50
+  total = price * 3
+\`);
+
+document.get('total').text; // ${engine.run('price = €12.50\ntotal = price * 3').get('total').text}
+document.render(html);`;
+const description = 'Write a budget, quote or planning as plain text. Results appear while you type.';
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calcdown: calculations inside Markdown</title>
+  <meta name="description" content={description} />
+  <meta property="og:title" content="Calcdown" />
+  <meta property="og:description" content={description} />
+  <link rel="canonical" href={Astro.site} />
+  <link rel="icon" href="/favicon.svg" />
+</head>
+<body>
+  <div class="hero">
+    <header class="wrap">
+      <a class="brand" href="/">Calcdown</a>
+      <nav aria-label="Main"><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a></nav>
+    </header>
+    <div class="wrap opening">
+      <h1>Notes that do the math</h1>
+      <div>
+        <p>Write a budget, a quote or a planning as plain Markdown. The answer appears on the same line, while you type.</p>
+        <p class="actions"><a class="button" href="/demo/">Open the demo</a><a href="/guide/start/">Read the guide</a></p>
+      </div>
+    </div>
+  </div>
+  <main>
+    <section class="wrap sheet">
+      <Fragment set:html={exampleHtml(hero)} />
+      <p>This is a real document. Change the number of people.</p>
+    </section>
+
+    <section class="wrap">
+      <h2>It reads what you write</h2>
+      <p class="lead">No cells to point at and no formulas to memorize first.</p>
+      <ul class="lines">
+        {lines.map(({ source, name, page, text }) => <li><span class="source">{source}</span> <span class="result">{text}</span> <a href={`/guide/${page}/`}>{name}</a></li>)}
+      </ul>
+    </section>
+
+    <section class="wrap">
+      <h2>Then send it to someone</h2>
+      <p class="lead">One document becomes a web page, Markdown, CSV, JSON or an Excel file. Excel keeps the formulas working.</p>
+      <div class="outputs">
+        <div class="from"><Fragment set:html={exampleHtml(invoice)} /></div>
+        <div class="to">
+          <div role="tablist" aria-label="Output">
+            {['Page', 'Markdown', 'CSV', 'JSON'].map((name, i) => <button role="tab" id={`tab-${name}`} aria-controls="output" aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-format={name.toLowerCase()}>{name}</button>)}
+          </div>
+          <div id="output" role="tabpanel" aria-labelledby="tab-Page" tabindex="0"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="developers">
+      <div class="wrap">
+        <div>
+          <h2>Put it in your own app</h2>
+          <p>The engine is TypeScript without dependencies, for browsers and Node. The editor is a normal text field with results next to it, and needs no framework.</p>
+          <p>Calcdown is MIT licensed. The first release on npm is being prepared.</p>
+          <p class="links"><a href="/reference/core/">The engine</a><a href="/reference/editor/">The editor</a><a href="/reference/extend/">Add your own functions</a></p>
+        </div>
+        <Code code={code} lang="ts" />
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <nav aria-label="Footer"><a href="/guide/start/">Guide</a><a href="/reference/functions/">Reference</a><a href="/demo/">Demo</a></nav>
+    <p>Colors from combination 263 in <cite>A Dictionary of Color Combinations</cite> by Sanzo Wada.</p>
+  </footer>
+</body>
+</html>
+
+<script>
+  import '../live.js';
+  import { csv } from '@calcdown/core/csv';
+  import { html } from '@calcdown/core/html';
+  import { json } from '@calcdown/core/json';
+  import { markdown } from '@calcdown/core/markdown';
+  import type { CalcDocument } from '@calcdown/core';
+  import { engineWith } from '../engine.js';
+
+  const example = document.querySelector<HTMLElement>('.from calc-example')!, output = document.getElementById('output')!;
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+  let current: CalcDocument = engineWith().run(example.dataset.code!), format = 'page';
+  function show() {
+    output.classList.toggle('example-output', format === 'page');
+    if (format === 'page') output.innerHTML = current.render(html, { width: 440 });
+    else output.textContent = format === 'markdown' ? current.render(markdown) : format === 'csv' ? current.render(csv) : current.render(json, { indent: 2 });
+  }
+  function choose(tab: HTMLButtonElement) {
+    for (const other of tabs) { other.setAttribute('aria-selected', String(other === tab)); other.tabIndex = other === tab ? 0 : -1; }
+    output.setAttribute('aria-labelledby', tab.id);
+    output.scrollTop = 0;
+    format = tab.dataset.format!;
+    show();
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => choose(tab));
+    tab.addEventListener('keydown', event => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length]!;
+      next.focus();
+      choose(next);
+    });
+  });
+  example.addEventListener('calculated', event => {
+    const { document: calculated } = (event as CustomEvent).detail;
+    if (calculated) { current = calculated; show(); }
+  });
+  show();
+</script>
+
+<style is:global>
+  *, ::before, ::after { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; color: var(--wada-slate); background: #fff; font: 400 19px/1.5 var(--calcdown-font); -webkit-text-size-adjust: 100%; }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--wada-sienna); outline-offset: 3px; border-radius: 2px; }
+  .calcdown-input:focus-visible { outline: 0; }
+  .wrap { width: min(100% - 40px, 1080px); margin-inline: auto; }
+
+  .hero { background: var(--wada-turquoise); padding-bottom: 150px; }
+  .hero header { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-block: 18px; }
+  .brand { font-size: 24px; font-weight: 900; text-decoration: none; }
+  .hero nav { display: flex; gap: 26px; }
+  .opening { display: grid; grid-template-columns: 1.25fr 1fr; gap: 28px 64px; align-items: end; padding-top: 56px; }
+  h1 { margin: 0; font-size: clamp(52px, 8.4vw, 100px); font-weight: 900; line-height: .92; letter-spacing: -.035em; text-wrap: balance; }
+  .opening p { margin: 0 0 20px; font-size: 21px; line-height: 1.42; }
+  .opening .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 0; font-size: 19px; }
+  .button { padding: 11px 22px; border-radius: 6px; color: #fff; background: var(--wada-sienna); font-weight: 700; text-decoration: none; }
+  .button:hover { background: #8F421B; }
+
+  .sheet { margin-top: -96px; }
+  .sheet .example { margin: 0; border: 0; box-shadow: 0 0 0 1px var(--wada-slate); font-size: 21px; }
+  .sheet .calcdown-editor { font-size: 21px; }
+  .sheet p { margin: 12px 0 0; }
+
+  main section { margin-top: 104px; }
+  main section.sheet { margin-top: -96px; }
+  h2 { margin: 0; font-size: clamp(32px, 4.4vw, 46px); font-weight: 900; line-height: 1.05; letter-spacing: -.02em; }
+  .lead { max-width: 34em; margin: 12px 0 28px; }
+
+  .lines { margin: 0; padding: 0; list-style: none; }
+  .lines li { display: grid; grid-template-columns: 1fr 1fr 12em; align-items: baseline; gap: 4px 20px; padding: 13px 0; border-top: 1px solid var(--wada-line); }
+  .lines .source { font-size: 23px; font-variant-numeric: tabular-nums; }
+  .lines .result { justify-self: start; font-size: 23px; }
+
+  .outputs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--wada-slate); border-radius: 6px; overflow: hidden; }
+  .outputs > * { min-width: 0; }
+  .outputs .example { margin: 0; border: 0; border-radius: 0; }
+  .outputs .calcdown-drawings { display: none; }
+  .outputs :is(.calcdown-input, .calcdown-mirror) { padding-right: 7em; }
+  .to { display: flex; flex-direction: column; background: var(--wada-soft); border-left: 1px solid var(--wada-slate); }
+  [role=tablist] { display: flex; gap: 4px; padding: 8px 14px 0; }
+  [role=tab] { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; font: inherit; font-size: 17px; color: inherit; background: none; cursor: pointer; }
+  [role=tab][aria-selected=true] { border-color: var(--wada-sienna); font-weight: 700; }
+  #output { flex: 1 1 0; min-height: 420px; padding: 18px 26px; border: 0; overflow: auto; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  #output.example-output { white-space: normal; }
+
+  .developers { padding-block: 72px; color: #fff; background: var(--wada-slate); }
+  .developers .wrap { display: grid; grid-template-columns: 1fr 1.25fr; gap: 32px 56px; align-items: center; }
+  .developers .wrap > * { min-width: 0; }
+  .developers p { margin: 16px 0 0; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .expressive-code { font-size: 16px; }
+
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; padding-block: 32px; font-size: 17px; }
+  footer nav { display: flex; gap: 22px; }
+  footer p { margin: 0; }
+
+  @media (max-width: 760px) {
+    body { font-size: 18px; }
+    .hero { padding-bottom: 116px; }
+    .hero nav { gap: 18px; font-size: 17px; }
+    .opening, .outputs, .developers .wrap { grid-template-columns: minmax(0, 1fr); }
+    .opening { padding-top: 32px; }
+    .opening p { font-size: 19px; }
+    main section { margin-top: 72px; }
+    .sheet .example, .sheet .calcdown-editor { font-size: 18px; }
+    .to { border-left: 0; border-top: 1px solid var(--wada-slate); }
+    #output { padding-inline: 16px; }
+    .lines li { grid-template-columns: 1fr auto; }
+    .lines :is(.source, .result) { font-size: 20px; }
+    .lines a { grid-column: 1 / -1; font-size: 16px; }
+  }
+</style>

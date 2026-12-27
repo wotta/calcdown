@@ -44,7 +44,8 @@ The way formulas are written is hard to change once others use it, so this comes
 - [ ] `npm test && npm run build`, then `npm pack --dry-run` per package to check its files
 - [ ] Set the release date in `CHANGELOG.md`
 - [ ] Make the GitHub repository public, so the links on npm work
-- [ ] Link from the README to the demo, and from the demo to GitHub
+- [ ] Link from the README to the website, and from the website to GitHub
+- [ ] Take away "not on npm yet" on the website: the landing page and the pages about the engine and the editor
 - [ ] `npm publish --access public` in `packages/core` first, then in `packages/editor`, which depends on it
 - [ ] Install both in an empty project and run the README examples
 - [ ] Tag the commit `v0.1.0` and push the tag

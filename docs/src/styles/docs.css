@@ -1,0 +1,72 @@
+/* Combination 263 of Sanzo Wada, with lighter and darker tints of the same four colors. */
+:root {
+  --wada-slate: #34454C;
+  --wada-sienna: #AE5224;
+  --wada-cinnamon: #EEB480;
+  --wada-turquoise: #B5DECC;
+  --wada-soft: #FCF2E8;
+  --wada-cinnamon-soft: #F9E2CF;
+  --wada-turquoise-soft: #E5F3ED;
+  --wada-slate-soft: #EBECED;
+  --wada-line: #DADEDF;
+  --calcdown-font: "Source Sans 3 Variable", "Source Sans 3", Calibri, system-ui, sans-serif;
+  --sl-font: var(--calcdown-font);
+  --sl-color-backdrop-overlay: rgb(52 69 76 / .6);
+
+  --sl-text-body: 1.0625rem;
+  --sl-text-body-sm: .9375rem;
+  --sl-text-code: .9375rem;
+  --sl-line-height: 1.6;
+  --sl-text-h2: 1.75rem;
+  --sl-text-h3: 1.3125rem;
+
+  /* The dark theme is the slate of the palette, darkened. */
+  --sl-color-white: #fff;
+  --sl-color-gray-1: #EBECED;
+  --sl-color-gray-2: #DADEDF;
+  --sl-color-gray-3: #A3AEB2;
+  --sl-color-gray-4: #67777E;
+  --sl-color-gray-5: #34454C;
+  --sl-color-gray-6: #263339;
+  --sl-color-black: #1D272B;
+  --sl-color-accent-low: #4D2612;
+  --sl-color-accent: #AE5224;
+  --sl-color-accent-high: #EEB480;
+  --sl-color-orange-low: #4D2612;
+  --sl-color-orange: #EEB480;
+  --sl-color-orange-high: #F9E2CF;
+  --sl-color-blue-low: #2C4642;
+  --sl-color-blue: #B5DECC;
+  --sl-color-blue-high: #E5F3ED;
+  --sl-color-purple-low: var(--sl-color-blue-low);
+  --sl-color-purple: var(--sl-color-blue);
+  --sl-color-purple-high: var(--sl-color-blue-high);
+}
+:root[data-theme='light'] {
+  --sl-color-backdrop-overlay: rgb(52 69 76 / .6);
+  --sl-color-white: #34454C;
+  --sl-color-gray-1: #34454C;
+  --sl-color-gray-2: #34454C;
+  --sl-color-gray-3: #5C6A70;
+  --sl-color-gray-4: #7D898E;
+  --sl-color-gray-5: #C5CBCD;
+  --sl-color-gray-6: #EBECED;
+  --sl-color-gray-7: #fff;
+  --sl-color-black: #fff;
+  --sl-color-accent-low: #F9E2CF;
+  --sl-color-accent: #AE5224;
+  --sl-color-accent-high: #7A3817;
+  --sl-color-orange-low: #FCF2E8;
+  --sl-color-orange: #EEB480;
+  --sl-color-orange-high: #34454C;
+  --sl-color-blue-low: #E5F3ED;
+  --sl-color-blue: #B5DECC;
+  --sl-color-blue-high: #34454C;
+}
+.site-title { color: var(--sl-color-white); font-weight: 800; }
+.site-title img { height: 1.75rem; }
+h1, .sl-markdown-content :is(h2, h3) { font-weight: 800; letter-spacing: -.01em; }
+.sl-markdown-content table { font-variant-numeric: tabular-nums; }
+.sl-markdown-content th:not(.not-content *) { padding-inline: 12px; background: var(--sl-color-blue-low); }
+.sl-markdown-content td:not(.not-content *) { padding-inline: 12px; }
+.result { padding: 1px 7px; border-radius: 4px; background: var(--wada-turquoise); color: var(--wada-slate); font-weight: 700; white-space: nowrap; }

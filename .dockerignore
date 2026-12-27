@@ -3,4 +3,6 @@
 **/node_modules
 **/dist
 **/*.tsbuildinfo
+docs/public/demo
+**/.astro
 prototype

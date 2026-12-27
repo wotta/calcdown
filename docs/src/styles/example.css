@@ -1,0 +1,35 @@
+/* An example is a sheet of paper, in the light and the dark theme. */
+.example {
+  display: block;
+  margin-block: 1.25rem;
+  border: 1px solid var(--wada-line);
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--wada-slate);
+  background: #fff;
+  font: 400 17px/1.55 var(--calcdown-font);
+}
+.example:focus-within { outline: 2px solid var(--wada-sienna); outline-offset: 1px; }
+.example .calcdown-editor { font-family: var(--calcdown-font); }
+.example :is(.calcdown-input, .calcdown-mirror) { padding-block: 14px; }
+.example .calcdown-ruler { padding-block: 0; }
+.example-static { padding: 14px 24px; white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.example-static b { margin-left: 8px; padding: 1px 7px; border-radius: 4px; background: var(--wada-turquoise); }
+.example-static .example-error { color: var(--wada-sienna); background: none; }
+
+/* The finished document is below the text, so there is no need to draw it next to the text too. */
+.example:has(.example-output) .calcdown-drawings { display: none; }
+.example:has(.example-output) :is(.calcdown-input, .calcdown-mirror) { padding-right: 8em; }
+.example-output { padding: 18px 24px; border-top: 1px solid var(--wada-line); background: var(--wada-soft); overflow-x: auto; }
+.example-output > * { margin: 0 0 12px; }
+.example-output > :last-child { margin-bottom: 0; }
+.example-output :is(h1, h2, h3) { font-size: 22px; font-weight: 800; line-height: 1.25; color: inherit; }
+.example-output table { border-collapse: collapse; }
+.example-output caption { display: none; }
+.example-output :is(th, td) { padding: 4px 16px 4px 0; border-bottom: 1px solid var(--wada-line); text-align: left; font-variant-numeric: tabular-nums; }
+.example-output th { font-weight: 700; }
+.example-output svg { display: block; max-width: 100%; height: auto; }
+.example-output pre.mermaid { margin: 0; font: inherit; white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .example-static, .example-output { padding-inline: 16px; }
+}

@@ -1,0 +1,53 @@
+---
+import { functions } from '../../../packages/editor/dist/catalog.js';
+import { engineWith } from '../engine.js';
+import { exampleHtml } from '../example.js';
+
+const table = `[costs]
+| Item | Category | Price |
+|---|---|---|
+| Train | travel | €34.20 |
+| Tram | travel | €8.50 |
+| Museum | fun | €12 |`;
+const examples: Record<string, string> = {
+  SUM: 'SUM(costs.Price)', AVG: 'AVG(costs.Price)', MIN: 'MIN(costs.Price)', MAX: 'MAX(costs.Price)', MEDIAN: 'MEDIAN(costs.Price)', COUNT: 'COUNT(costs.Item)',
+  SUMIF: 'SUMIF(costs.Category, "travel", costs.Price)', COUNTIF: 'COUNTIF(costs.Price, ">€10")',
+  LOOKUP: 'LOOKUP("Tram", costs.Item, costs.Price)', IF: 'IF(costs.C2 > €30, "expensive", "fine")', ITEM: 'ITEM(costs.Item, 2)', SORT: 'SORT([7, 3, 5])', UNIQUE: 'UNIQUE(costs.Category)',
+  ROUND: 'ROUND(20 / 3, 4)', FLOOR: 'FLOOR(6.7)', CEIL: 'CEIL(6.2)', ABS: 'ABS(-5)', CHANGE: 'CHANGE(€50, €60)', MOD: 'MOD(17, 5)', SQRT: 'SQRT(81)',
+  TODAY: 'TODAY()', WORKDAYS: 'WORKDAYS(2027-04-01, 2027-04-30)', WEEKDAY: 'WEEKDAY(2027-04-16)', YEAR: 'YEAR(2027-04-16)', MONTH: 'MONTH(2027-04-16)', DAY: 'DAY(2027-04-16)',
+  JOIN: 'JOIN(costs.Item, ", ")', LEN: 'LEN("Museum")', UPPER: 'UPPER("tram")', LOWER: 'LOWER("TRAM")',
+};
+const document = engineWith().run(table);
+// A new group in the editor also needs a heading in functions.mdx.
+const shown = ['Totals', 'Find and choose', 'Numbers', 'Dates', 'Text'], missing = functions.find(f => !shown.includes(f.group));
+if (missing) throw new Error(`Add the group ${missing.group} to functions.mdx`);
+const { group } = Astro.props;
+const items = functions.filter(f => f.group === group);
+if (group && !items.length) throw new Error(`There is no group of functions called ${group}`);
+function resultOf(name: string) {
+  const example = examples[name];
+  if (!example) throw new Error(`Add an example for ${name} in Functions.astro`);
+  const result = document.evaluate(example);
+  if (!result.ok) throw new Error(`The example for ${name} gives "${result.error.message}"`);
+  return result.text;
+}
+---
+{!group && <Fragment set:html={exampleHtml(table)} />}
+{group && <dl class="functions not-content">
+  {items.map(({ name, description }) => (
+    <div>
+      <dt id={name.toLowerCase()}>{name}</dt>
+      <dd>{description}</dd>
+      <dd class="call"><code>{examples[name]}</code> {name === 'TODAY' ? 'The result is different every day' : <span class="result">{resultOf(name)}</span>}</dd>
+    </div>
+  ))}
+</dl>}
+<style>
+  .functions { margin: 1rem 0 0; }
+  .functions > div { display: grid; grid-template-columns: 7rem 1fr; gap: 2px 1rem; padding: 12px 0; border-top: 1px solid var(--sl-color-hairline-light); }
+  dt { font-weight: 700; color: var(--sl-color-text-accent); }
+  dd { margin: 0; }
+  .call { grid-column: 2; }
+  code { margin-right: 6px; font-family: var(--sl-font-mono); font-size: var(--sl-text-code); overflow-wrap: anywhere; }
+  @media (max-width: 30rem) { .functions > div { grid-template-columns: 1fr; } .call { grid-column: 1; } }
+</style>

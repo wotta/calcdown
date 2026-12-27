@@ -1,0 +1,17 @@
+{
+  "name": "calcdown-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node -e \"fs.cpSync('../demo/dist', 'public/demo', { recursive: true })\"",
+    "dev": "npm run demo && astro dev",
+    "build": "npm run demo && astro build --force"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/starlight": "^0.43.4",
+    "@fontsource-variable/source-sans-3": "^6.0.0",
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6"
+  }
+}
