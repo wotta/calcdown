@@ -29,6 +29,7 @@ See the [release plan](PLAN.md) for what is still open.
 npm install
 npm test          # all tests, straight from the TypeScript source
 npm run demo      # builds both packages and the page in demo/dist
+npm run site      # builds the website in docs/dist, with the demo in it
 npm run bench     # speed of large documents
 ```
 
@@ -49,9 +50,15 @@ Combination [263](https://www.wada-sanzo-colors.com/combination/classic/263) fro
 | Pinkish Cinnamon | `#EEB480` | Numbers |
 | Turquoise Green | `#B5DECC` | Results |
 
-## Publishing the demo
+## Website
 
-The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:
+The landing page and documentation are in `docs`, made with [Starlight](https://starlight.astro.build). It has its own packages, so run `npm install --prefix docs` once. After `npm run site`, `npm --prefix docs run dev` shows changes while you write.
+
+Pages are Markdown files in `docs/src/content/docs`. A code block with the language `calcdown` becomes an example that readers can edit, and `calcdown output` also shows the finished document. The build stops when an example has a mistake. Use `calcdown mistakes` for an example that has to show one.
+
+## Publishing the website
+
+The `Dockerfile` builds the website, with the demo at `/demo/`, and serves it with nginx on port 80. In [Coolify](https://coolify.io), add this repository as a new resource and choose:
 
 | Setting | Value |
 |---|---|
@@ -59,11 +66,11 @@ The `Dockerfile` builds the demo and serves it with nginx on port 80. In [Coolif
 | Base directory | `/` |
 | Ports exposes | `80` |
 
-To try it on your own computer: `docker build -t calcdown-demo . && docker run --rm -p 8080:80 calcdown-demo`
+To try it on your own computer: `docker build -t calcdown-site . && docker run --rm -p 8080:80 calcdown-site`
 
 ## Jenkins
 
-The `Jenkinsfile` runs the same checks as GitHub Actions. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
+The `Jenkinsfile` runs the tests on Node 22 and 24, and builds and checks the website. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
 
 ## License
 

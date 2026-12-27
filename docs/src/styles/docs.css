@@ -1,0 +1,100 @@
+/* Combination 263 of Sanzo Wada, with lighter and darker tints of the same four colors. */
+:root {
+  --wada-slate: #34454C;
+  --wada-sienna: #AE5224;
+  --wada-cinnamon: #EEB480;
+  --wada-turquoise: #B5DECC;
+  --wada-soft: #FCF2E8;
+  --wada-cinnamon-soft: #F9E2CF;
+  --wada-turquoise-soft: #E5F3ED;
+  --wada-slate-soft: #EBECED;
+  --wada-line: #DADEDF;
+  --calcdown-font: "Source Sans 3 Variable", "Source Sans 3", Calibri, system-ui, sans-serif;
+  --display: "Petrona Variable", Petrona, Georgia, serif;
+  --sl-font: var(--calcdown-font);
+
+  --page: #1D272B;
+  --ink: #EBECED;
+  --quiet: #A3AEB2;
+  --rule: #3C4E56;
+  --accent: #EEB480;
+  --mark: #7A3817;
+  --sl-color-backdrop-overlay: rgb(52 69 76 / .6);
+
+  --sl-text-body: 1.0625rem;
+  --sl-text-body-sm: .9375rem;
+  --sl-text-code: .9375rem;
+  --sl-line-height: 1.6;
+  --sl-text-h2: 1.9375rem;
+  --sl-text-h3: 1.4375rem;
+
+  /* The dark theme is the slate of the palette, darkened. */
+  --sl-color-white: #fff;
+  --sl-color-gray-1: #EBECED;
+  --sl-color-gray-2: #DADEDF;
+  --sl-color-gray-3: #A3AEB2;
+  --sl-color-gray-4: #67777E;
+  --sl-color-gray-5: #34454C;
+  --sl-color-gray-6: #263339;
+  --sl-color-black: #1D272B;
+  --sl-color-accent-low: #4D2612;
+  --sl-color-accent: #AE5224;
+  --sl-color-accent-high: #EEB480;
+  --sl-color-orange-low: #4D2612;
+  --sl-color-orange: #EEB480;
+  --sl-color-orange-high: #F9E2CF;
+  --sl-color-blue-low: #2C4642;
+  --sl-color-blue: #B5DECC;
+  --sl-color-blue-high: #E5F3ED;
+  --sl-color-purple-low: var(--sl-color-blue-low);
+  --sl-color-purple: var(--sl-color-blue);
+  --sl-color-purple-high: var(--sl-color-blue-high);
+}
+:root[data-theme='light'] {
+  --page: #FFFCF9;
+  --ink: #34454C;
+  --quiet: #5C6A70;
+  --rule: #DADEDF;
+  --accent: #AE5224;
+  --mark: #EEB480;
+  --sl-color-backdrop-overlay: rgb(52 69 76 / .6);
+  --sl-color-white: #34454C;
+  --sl-color-gray-1: #34454C;
+  --sl-color-gray-2: #34454C;
+  --sl-color-gray-3: #5C6A70;
+  --sl-color-gray-4: #7D898E;
+  --sl-color-gray-5: #C5CBCD;
+  --sl-color-gray-6: #EBECED;
+  --sl-color-gray-7: #FFFCF9;
+  --sl-color-black: #FFFCF9;
+  --sl-color-accent-low: #F9E2CF;
+  --sl-color-accent: #AE5224;
+  --sl-color-accent-high: #7A3817;
+  --sl-color-orange-low: #FCF2E8;
+  --sl-color-orange: #EEB480;
+  --sl-color-orange-high: #34454C;
+  --sl-color-blue-low: #E5F3ED;
+  --sl-color-blue: #B5DECC;
+  --sl-color-blue-high: #34454C;
+}
+
+/* Quiet around the text: no boxes or lines between the menu, the page and the contents. */
+:root {
+  --sl-color-bg-nav: var(--page);
+  --sl-color-bg-sidebar: var(--page);
+  --sl-color-hairline: transparent;
+  --sl-color-hairline-shade: transparent;
+}
+.site-title { color: var(--ink); font-family: var(--display); font-size: 1.25rem; font-weight: 600; }
+.site-title img { height: 1.5rem; }
+h1, .sl-markdown-content :is(h2, h3), #starlight__on-this-page { font-family: var(--display); }
+h1 { font-weight: 600; letter-spacing: -.015em; }
+.sl-markdown-content :is(h2, h3) { font-weight: 500; }
+.sidebar-content .large { font-family: var(--display); font-size: 1.0625rem; font-weight: 600; }
+.sidebar-content [aria-current='page'], .sidebar-content [aria-current='page']:is(:hover, :focus) { color: var(--accent); background: none; }
+site-search button[data-open-modal] { border-radius: 999px; }
+.pagination-links a { box-shadow: none; border-color: var(--rule); }
+.sl-markdown-content table { font-variant-numeric: tabular-nums; }
+.sl-markdown-content th:not(.not-content *) { padding-inline: 12px; background: var(--sl-color-blue-low); }
+.sl-markdown-content td:not(.not-content *) { padding-inline: 12px; }
+.result { padding: 1px 7px; border-radius: 4px; background: var(--wada-turquoise); color: var(--wada-slate); font-weight: 700; white-space: nowrap; }

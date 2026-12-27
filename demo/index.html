@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calcdown</title>
 <meta name="description" content="Calculations inside Markdown text. Results appear while you type.">
-<link rel="icon" href="data:,">
+<link rel="icon" href="../favicon.svg">
 <!-- editor style -->
 <style>
 :root { color-scheme: light; --ink: #34454C; --accent: #AE5224; accent-color: var(--ink); }
@@ -13,10 +13,15 @@
 body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); font: 400 17px/1.55 "Source Sans 3", Calibri, system-ui, sans-serif; color: var(--ink); background: #fff; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 24px; border-bottom: 1px solid #DADEDF; }
 header strong { font-size: 22px; font-weight: 900; }
+header a { color: inherit; text-decoration: none; }
+header strong a { display: flex; align-items: center; gap: 8px; }
+header a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 select, button { font: inherit; color: inherit; padding: 4px 10px; border: 1px solid var(--ink); border-radius: 6px; background: #fff; }
 button { cursor: pointer; }
 :is(select, button):focus-visible { outline: 2px solid var(--accent); }
 #stats { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+#maker { font-size: 15px; }
+#maker a { font-weight: 600; text-decoration: underline; text-decoration-color: #EEB480; text-underline-offset: 3px; }
 /* A change in the header must not lay out the whole document and preview again. */
 main { display: grid; min-height: 0; contain: strict; }
 main.split { grid-template-columns: 1fr 1fr; }
@@ -31,7 +36,7 @@ main.split { grid-template-columns: 1fr 1fr; }
 </head>
 <body>
 <header>
-  <strong>Calcdown</strong>
+  <strong><a href="../"><img src="../favicon.svg" alt="" width="26" height="26">Calcdown</a></strong>
   <label>Example <select id="example" name="example"></select></label>
   <label>Language <select id="locale" name="locale"><option value="">Browser</option><option value="nl-NL">Nederlands</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="de-DE">Deutsch</option></select></label>
   <label>Numbers <select id="numbers" name="numbers"><option value="exact">Exact</option><option value="fast">Fast</option></select></label>
@@ -44,6 +49,7 @@ main.split { grid-template-columns: 1fr 1fr; }
   <button id="excel">Excel</button>
   <button id="print">Print / PDF</button>
   <span id="stats"></span>
+  <span id="maker">Built by <a href="https://woutervm.com">Wouter van Marrum</a></span>
 </header>
 <main id="main"><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre><button id="open">Open in new tab</button></main>
 <!-- script -->

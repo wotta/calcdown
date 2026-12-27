@@ -1,0 +1,37 @@
+---
+title: Units and rates
+description: Distances, times, weights and speeds that convert themselves.
+---
+
+Write a unit after a number. Units that belong together are converted for you.
+
+```calcdown
+2 km + 300 m
+5 km to mi
+1.5 h to min
+500 g * 3 to kg
+```
+
+## Rates
+
+Divide one unit by another, and multiply it back.
+
+```calcdown
+90 km / 1 h 30 min
+85 EUR/h * 90 min
+
+distance = 195 km
+speed = 90 km/h
+distance / speed to min
+distance * 6.4 L / 100 km
+```
+
+## Units that don't match
+
+Adding kilometers to hours is a mistake, and Calcdown says so instead of guessing.
+
+```calcdown mistakes
+90 km + 2 h
+```
+
+Your application can [add its own units](/reference/extend/#units), such as a box of 24 pieces.
