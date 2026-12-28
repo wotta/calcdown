@@ -6,6 +6,11 @@ void testAndBuild() {
   sh 'npm run build'
 }
 
+// A release that has succeeded is finished. Building its tag again then does nothing.
+boolean isReleased() {
+  return env.TAG_NAME && currentBuild.previousSuccessfulBuild
+}
+
 pipeline {
   agent none
   options {
@@ -13,6 +18,7 @@ pipeline {
   }
   stages {
     stage('Checks') {
+      when { expression { !isReleased() } }
       options { timeout(time: 20, unit: 'MINUTES') }
       parallel {
         stage('Node 22') {
@@ -39,7 +45,7 @@ pipeline {
       }
     }
     stage('Upload to npm') {
-      when { beforeAgent true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP' }
+      when { beforeAgent true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP'; expression { !isReleased() } }
       options { timeout(time: 10, unit: 'MINUTES') }
       agent { dockerfile { dir 'ci'; additionalBuildArgs '--build-arg NODE=24' } }
       environment { HOME = "${WORKSPACE_TMP}" }
@@ -58,7 +64,7 @@ pipeline {
       }
     }
     stage('Approve on npm') {
-      when { beforeInput true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP' }
+      when { beforeInput true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP'; expression { !isReleased() } }
       options { timeout(time: 3, unit: 'DAYS') }
       input {
         message 'Approve @calcdown/core and then @calcdown/editor on npmjs.com, under Staged Packages. Are both public?'
@@ -67,7 +73,7 @@ pipeline {
       steps { echo 'Approved' }
     }
     stage('Check on npm') {
-      when { beforeAgent true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP' }
+      when { beforeAgent true; tag pattern: 'v\\d+\\.\\d+\\.\\d+.*', comparator: 'REGEXP'; expression { !isReleased() } }
       options { timeout(time: 15, unit: 'MINUTES') }
       agent { dockerfile { dir 'ci'; additionalBuildArgs '--build-arg NODE=24' } }
       environment { HOME = "${WORKSPACE_TMP}" }
