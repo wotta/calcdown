@@ -36,7 +36,7 @@ export default defineConfig({
       sidebar: [
         { label: 'Guide', items: ['guide/start', 'guide/totals', 'guide/tables', 'guide/percentages', 'guide/units', 'guide/dates', 'guide/text', 'guide/charts', 'guide/diagrams', 'guide/mistakes'] },
         { label: 'Examples', items: ['examples', 'examples/keep-the-car', 'examples/budget', 'examples/trip-budget', 'examples/project-planning', 'examples/split-a-bill'] },
-        { label: 'Reference', items: ['reference/functions', 'reference/core', 'reference/extend', 'reference/outputs', 'reference/editor'] },
+        { label: 'Reference', items: ['reference/functions', 'reference/install', 'reference/core', 'reference/extend', 'reference/outputs', 'reference/editor'] },
         { label: 'Demo', link: '/demo/' },
       ],
     }),

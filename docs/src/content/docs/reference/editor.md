@@ -26,6 +26,8 @@ const editor = createEditor(document.querySelector('#notes')!, {
 });
 ```
 
+Using React, Vue or Svelte? [Install](/reference/install/) has a component for each.
+
 The editor fills its parent, so give that element a height. Without one the editor is about 13 lines high, and scrolls.
 
 ## Options

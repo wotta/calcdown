@@ -75,7 +75,7 @@ How often people search for these words is not known, and nobody has tested yet 
 After the release:
 
 - [ ] GitHub: description, website, topics and a preview image of 1280 by 640
-- [ ] A page about installing, and one about the editor in React, Vue and Svelte
+- [x] A page about installing, with the editor in React, Vue and Svelte
 - [ ] A comparison with other notepad calculators, only with facts that were checked
 - [ ] Say "open source" in titles and descriptions
 
