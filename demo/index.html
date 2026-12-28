@@ -76,7 +76,14 @@ dialog form { position: sticky; top: 0; float: right; margin: 0 0 8px 16px; }
   <span id="stats"></span>
   <span id="maker">Built by <a href="https://woutervm.com">Wouter van Marrum</a></span>
 </header>
-<main id="main"><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre><button id="open">Open in new tab</button></main>
+<main id="main"><!-- first --><script>
+// Only for new visitors, because others get their own text back.
+{
+  let isNew = false;
+  try { isNew = !('calcdown' in localStorage); } catch {}
+  for (const element of document.querySelectorAll('.first')) element.hidden = !isNew || !!location.search || element.lang !== navigator.language.slice(0, 2).toLowerCase();
+}
+</script><iframe id="preview" title="HTML output" sandbox="allow-same-origin allow-modals" hidden></iframe><pre id="output" tabindex="0" aria-label="Output" hidden></pre><button id="open">Open in new tab</button></main>
 <dialog id="helpText" aria-labelledby="helpTitle">
 <form method="dialog"><button autofocus>Close</button></form>
 <h2 id="helpTitle">Type a line, get the answer</h2>

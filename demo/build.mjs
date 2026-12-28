@@ -1,7 +1,8 @@
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createEngine } from '@calcdown/core';
 import { build } from 'esbuild';
-import { examples, slugs } from './examples.js';
+import { lineHtml } from '../packages/editor/dist/line.js';
+import { examples, exampleText, slugs } from './examples.js';
 
 const path = name => new URL(name, import.meta.url);
 const bundle = async entry => (await build({ entryPoints: [path(entry).pathname], bundle: true, minify: true, format: 'esm', target: 'es2022', charset: 'utf8', write: false })).outputFiles[0].text.trim();
@@ -19,8 +20,16 @@ const templates = Object.entries(slugs).map(([slug, name]) => {
   if (!examples[name]) throw new Error(`There is no example called ${name}`);
   return `<li><a href="?example=${slug}">${name}</a> (<a href="../examples/${slug}/">how it works</a>)</li>`;
 });
+// What new visitors see until the script has arrived: the first example, the way the editor draws it. Without dates, all kinds of
+// English and all kinds of Dutch write it the same.
+const first = [['en', 'en-US'], ['nl', 'nl-NL']].map(([language, locale]) => {
+  const document = createEngine({ locale }).run(exampleText(Object.keys(examples)[0], locale === 'nl-NL'));
+  if (document.errorCount) throw new Error(`The first example has mistakes in ${locale}`);
+  return `<div class="calcdown-editor first" lang="${language}" hidden><div class="calcdown-mirror">${document.lines.map((_, line) => `<div>${lineHtml(document, line)}</div>`).join('')}</div></div>`;
+});
 const page = readFileSync(path('index.html'), 'utf8')
   .replace('<!-- editor style -->', () => `<style>${style}</style>`)
+  .replace('<!-- first -->', () => first.join(''))
   .replace('<!-- lines -->', () => lines.join('\n'))
   .replace('<!-- examples -->', () => templates.join('\n'))
   .replace('<!-- script -->', () => `${moduleTag(script)}\n${moduleTag(outputs)}`);

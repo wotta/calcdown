@@ -351,6 +351,9 @@ The trip costs {{ total }}, or {{ total / people }} each. One way is {{ driving 
   get '1,000 formulas'() { return stress(1000); },
   get '10,000 formulas'() { return stress(10000); },
 };
+/** The examples are written with decimal points. This rewrites their amounts for languages that use a comma. */
+export const exampleText = (name, usesComma) => (usesComma ? examples[name]?.replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === '.' ? ',' : '.')) : examples[name]);
+
 /** Names in addresses, such as /examples/budget/ and /demo/?example=budget. */
 export const slugs = {
   'keep-the-car': 'Keep the car?',
