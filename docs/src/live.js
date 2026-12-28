@@ -2,6 +2,9 @@ import { embed } from './embed.js';
 
 // Turns the examples on a page into editors. The code for that is only loaded when an example comes close to the screen.
 let loading, mermaidLoading, count = 0;
+// The width of the text has to be right before the editor measures it. The font of the headings can come later.
+// Always load it with a text: every file of the font has a space in it, so without one all languages are loaded.
+const FONT = '17px "Source Sans 3 Variable"';
 
 function loadMermaid() {
   return (mermaidLoading ??= new Promise((done, failed) => {
@@ -22,7 +25,7 @@ function loadMermaid() {
 }
 
 function load() {
-  return (loading ??= Promise.all([import('@calcdown/editor'), import('@calcdown/editor/keys'), import('@calcdown/core/html'), import('./engine.js'), document.fonts.ready])
+  return (loading ??= Promise.all([import('@calcdown/editor'), import('@calcdown/editor/keys'), import('@calcdown/core/html'), import('./engine.js'), document.fonts.load(FONT, 'a')])
     .then(([{ createEditor }, { createKeys }, { html }, { engineWith }]) => ({ createEditor, createKeys, html, engineWith })));
 }
 

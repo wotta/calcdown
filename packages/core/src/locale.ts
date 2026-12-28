@@ -16,12 +16,19 @@ export type Locale = ReturnType<typeof createLocale>;
 
 export function createLocale(name = detectLocale()) {
   const latin = { numberingSystem: 'latn' } as const, utc = { ...latin, calendar: 'gregory', timeZone: 'UTC' } as const;
-  const decimalComma = new Intl.NumberFormat(name, latin).formatToParts(1.5).some(p => p.type === 'decimal' && p.value === ',');
+  const formats = new Map([['number', new Intl.NumberFormat(name, { ...latin, maximumFractionDigits: 6 })]]);
+  const decimalComma = formats.get('number')!.formatToParts(1.5).some(p => p.type === 'decimal' && p.value === ',');
 
-  const dateParts = new Intl.DateTimeFormat(name, { ...utc, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(0);
-  const dateOrder = dateParts.filter(p => p.type !== 'literal').map(p => p.type), dateSeparator = dateParts.find(p => p.type === 'literal')?.value ?? '';
-  const localDate = /^[-/.]$/.test(dateSeparator) && dateOrder[2] === 'year' ? `|\\d{1,2}[${dateSeparator}]\\d{1,2}[${dateSeparator}]\\d{4}(?!\\d)` : '';
-  const datePattern = `\\d{4}-\\d\\d-\\d\\d(?!\\d)${localDate}`;
+  // Made when first used, because each one takes about a millisecond, and the first one for dates much more.
+  const later = <T>(make: () => T) => {
+    let made: T | undefined;
+    return () => (made ??= make());
+  };
+  /** How this language writes a date in numbers: the order of its parts, and the sign between them. */
+  const dateNotation = later(() => {
+    const parts = new Intl.DateTimeFormat(name, { ...utc, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(0);
+    return { order: parts.filter(p => p.type !== 'literal').map(p => p.type), separator: parts.find(p => p.type === 'literal')?.value ?? '' };
+  });
   const numberPattern = decimalComma
     ? `\\d{1,3}(?:\\.\\d{3})+(?![.\\d])(?:,\\d+)?${EXPONENT}|\\d+(?:,\\d+)?${EXPONENT}`
     : `\\d+(?:\\.\\d+)?${EXPONENT}|\\.\\d+`;
@@ -29,7 +36,7 @@ export function createLocale(name = detectLocale()) {
   const wholeAmount = '(?:[,.][-–](?![\\d(\\p{L}]|\\s+[\\d(]))?';
   // One pattern per kind of token. They only look at `lastIndex`, and give no arrays that have to be cleaned up again.
   const sticky = (pattern: string) => new RegExp(pattern, 'uy');
-  const space = sticky('\\s+'), date = sticky(datePattern), number = sticky(`(?:${numberPattern})${wholeAmount}`), quoted = sticky('"[^"]*"');
+  const space = sticky('\\s+'), isoDate = sticky('\\d{4}-\\d\\d-\\d\\d(?!\\d)'), otherDate = sticky('\\d{1,2}([-/.])\\d{1,2}\\1\\d{4}(?!\\d)'), number = sticky(`(?:${numberPattern})${wholeAmount}`), quoted = sticky('"[^"]*"');
   const word = sticky('[\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?'), operator = sticky('==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−@]');
   let end = 0;
   const matches = (pattern: RegExp, source: string, at: number) => {
@@ -38,11 +45,17 @@ export function createLocale(name = detectLocale()) {
     end = pattern.lastIndex;
     return true;
   };
+  function isDateAt(source: string, at: number): boolean {
+    if (matches(isoDate, source, at)) return true;
+    if (!matches(otherDate, source, at)) return false;
+    const { order, separator } = dateNotation();
+    return order[2] === 'year' && /[-/.]/.exec(source.slice(at, end))![0] === separator;
+  }
   /** The kind of the token on this place, and sets `end`. The first character rules out most kinds. */
   function kindAt(source: string, at: number): RawToken['kind'] {
     const c = source.charCodeAt(at), isAscii = c < 128;
     if (c >= 48 && c <= 57) {
-      if (matches(date, source, at)) return 'date';
+      if (isDateAt(source, at)) return 'date';
       if (matches(number, source, at)) return 'number';
     } else if (c === 46 && matches(number, source, at)) return 'number';
     else if (c === 34 && matches(quoted, source, at)) return 'text';
@@ -52,9 +65,6 @@ export function createLocale(name = detectLocale()) {
     end = at + (source.codePointAt(at)! > 0xffff ? 2 : 1);
     return 'unknown';
   }
-  const isDate = new RegExp(`^(?:${datePattern})$`);
-
-  const formats = new Map<string, Intl.NumberFormat>();
   // Decimal strings keep all digits, where a JavaScript number would lose some.
   function format(key: string, decimal: string, options: Intl.NumberFormatOptions): string {
     let formatter = formats.get(key);
@@ -62,11 +72,6 @@ export function createLocale(name = detectLocale()) {
     return formatter.format(decimal as Intl.StringNumericLiteral).replace(/[\u00a0\u202f]/g, ' ');
   }
   const digits = new Map<string, number>();
-  // Made when first used, because each one takes about a millisecond.
-  const later = <T>(make: () => T) => {
-    let made: T | undefined;
-    return () => (made ??= make());
-  };
   const day = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }));
   const dayAndTime = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
   const weekday = later(() => new Intl.DateTimeFormat(name, { ...utc, weekday: 'long' }));
@@ -92,13 +97,13 @@ export function createLocale(name = detectLocale()) {
       const digits = source.replace(/[,.][-–]$/, '');
       return decimalComma ? digits.replaceAll('.', '').replace(',', '.') : digits;
     },
-    isDate: (source: string) => isDate.test(source),
+    isDate: (source: string) => isDateAt(source, 0) && end === source.length,
     toIsoDate(source: string): string {
       if (/^\d{4}-/.test(source)) return source;
-      const parts = source.split(dateSeparator), part = (type: string) => parts[dateOrder.indexOf(type as 'day')]!.padStart(2, '0');
+      const { order, separator } = dateNotation(), parts = source.split(separator), part = (type: string) => parts[order.indexOf(type as 'day')]!.padStart(2, '0');
       return `${part('year')}-${part('month')}-${part('day')}`;
     },
-    number: (decimal: string) => format('number', decimal, { maximumFractionDigits: 6 }),
+    number: (decimal: string) => format('number', decimal, {}),
     scientific: (x: number) => String(+x.toPrecision(6)).replace('.', decimalComma ? ',' : '.'),
     percent: (fraction: string) => format('percent', fraction, { style: 'percent', maximumFractionDigits: 2 }),
     money: (decimal: string, currency: string) => format(currency, decimal, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }),
