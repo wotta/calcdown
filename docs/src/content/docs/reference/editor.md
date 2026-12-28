@@ -5,7 +5,7 @@ sidebar:
   label: Editor
 ---
 
-`@calcdown/editor` is the editor you see on these pages. It is a normal `<textarea>` with highlighting and results, so typing, selecting and undo work as people expect. It needs no framework.
+`@calcdown/editor` is the editor you see on these pages. It is a normal `<textarea>` with highlighting and results, so typing, selecting and undo work as people expect. It needs no framework, and has components for React, Vue and Svelte.
 
 ```sh
 npm install @calcdown/core @calcdown/editor
@@ -25,6 +25,8 @@ const editor = createEditor(document.querySelector('#notes')!, {
   },
 });
 ```
+
+Using React, Vue or Svelte? There is [a component for each](/reference/install/).
 
 The editor fills its parent, so give that element a height. Without one the editor is about 13 lines high, and scrolls.
 

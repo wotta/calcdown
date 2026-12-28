@@ -44,7 +44,9 @@ For a CSV file that people open in Excel, use `bom: true`.
 An output is a function that gets the document:
 
 ```ts
-const names = document => document.formulas.filter(f => f.kind === 'definition').map(f => f.name);
+import type { CalcDocument } from '@calcdown/core';
+
+const names = (document: CalcDocument) => document.formulas.filter(f => f.kind === 'definition').map(f => f.name);
 
 document.render(names);
 ```
