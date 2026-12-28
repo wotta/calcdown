@@ -235,10 +235,13 @@ const data = {
         <p class="label">For developers</p>
         <h2>Put it in your own app</h2>
         <p>Calcdown is also a calculation engine for TypeScript and JavaScript. It has no dependencies, and runs in browsers and Node. The editor is a normal text field with results next to it, and needs no framework.</p>
-        <p>Both are MIT licensed. They are not on npm yet: the first release is being prepared.</p>
+        <p>Both are MIT licensed.</p>
         <p class="links"><a class="link" href="/reference/core/">The engine</a><a class="link" href="/reference/editor/">The editor</a><a class="link" href="/reference/extend/">Your own functions</a></p>
       </div>
-      <Code code={code} lang="ts" />
+      <div class="samples">
+        <Code code={"npm install @calcdown/core"} lang="sh" frame="none" />
+        <Code code={code} lang="ts" />
+      </div>
     </section>
 
     <section class="wrap closing">
@@ -410,6 +413,8 @@ const data = {
 
   .developers { display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px 56px; align-items: end; }
   .developers > * { min-width: 0; }
+  .samples { display: grid; gap: 14px; }
+  .samples > * { min-width: 0; }
   .developers div > p:not(.label) { margin-top: 16px; color: var(--quiet); }
   .links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .expressive-code { font-size: 16px; }

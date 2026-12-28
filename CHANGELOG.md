@@ -2,7 +2,7 @@
 
 `@calcdown/core` and `@calcdown/editor` always get the same version number.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-28)
 
 First release.
 
