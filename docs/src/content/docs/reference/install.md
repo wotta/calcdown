@@ -69,10 +69,13 @@ For Svelte 5 or newer.
 | `value` | The text. In Vue this is `v-model`. |
 | `locale` | Notation of numbers and dates. Defaults to the language of the browser. |
 | `engine` | Your own engine, instead of `locale`. |
+| `height` | A number of pixels, or a size such as `'50vh'`. Without it the editor is about 13 lines high, and scrolls. |
 | `label` | Name for screen readers |
 | `keys` | A [bar with signs](/reference/editor/#keys-for-phones) above the keyboard: `true` on touch screens, `'always'` everywhere |
 
-A class and style go to the element around the editor. Use them to give it a height. Without one the editor is about 13 lines high, and scrolls.
+A class and style go to the element around the editor. A height in `style` goes before the `height` option.
+
+Pages that are rendered on a server have an empty place until the editor is there. Give those a `height`, so the page does not jump.
 
 ## Use the results
 

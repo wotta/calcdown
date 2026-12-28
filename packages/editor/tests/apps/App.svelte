@@ -11,6 +11,6 @@
 
 <output id="text">{text}</output><output id="total">{total}</output>
 {#if state.isShown}
-  <CalcEditor bind:this={component} bind:value={text} class="mine" locale={state.locale} engine={state.engine} label={state.label} keys={state.keys}
+  <CalcEditor bind:this={component} bind:value={text} class="mine" locale={state.locale} engine={state.engine} label={state.label} keys={state.keys} height={state.height} style={state.style}
     oncalculate={document => { const result = document.get('total'); total = result?.ok ? result.text : '?'; }} />
 {/if}

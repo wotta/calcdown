@@ -17,6 +17,10 @@ export interface ComponentOptions {
   /** The bar with signs above the keyboard: `true` on touch screens, `'always'` everywhere. */
   keys?: boolean | 'always' | undefined;
 }
+/** A number is in pixels, a text is any size in CSS. */
+export type Height = number | string;
+export const sizeOf = (height: Height | undefined): string | undefined => typeof height === 'number' ? `${height}px` : height || undefined;
+
 export interface ComponentEvents {
   /** On every key. */
   change(value: string): void;

@@ -1,8 +1,8 @@
 <script>
   import { untrack } from 'svelte';
-  import { mount } from '../dist/component.js';
+  import { mount, sizeOf } from '../dist/component.js';
 
-  let { value = $bindable(), locale, engine, label, keys, oncalculate, ...rest } = $props();
+  let { value = $bindable(), locale, engine, label, keys, height, style, oncalculate, ...rest } = $props();
   let place, mounted;
 
   $effect(() => {
@@ -26,4 +26,4 @@
   }
 </script>
 
-<div {...rest} bind:this={place}></div>
+<div {...rest} style={[height && `height: ${sizeOf(height)}`, style].filter(Boolean).join('; ') || undefined} bind:this={place}></div>

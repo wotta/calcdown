@@ -38,11 +38,11 @@ for (const [name, file] of [['React', 'react.tsx'], ['Vue', 'vue.ts'], ['Svelte'
       script = outputFiles![0]!.text;
     });
 
-    async function open(state: object = {}): Promise<void> {
+    async function open(state: object = {}, css = ''): Promise<void> {
       page = await browser.newPage({ viewport: { width: 900, height: 600 } });
       page.on('pageerror', error => problems.push(String(error)));
       page.on('console', message => { if (['error', 'warning'].includes(message.type())) problems.push(message.text()); });
-      await page.setContent(`<!doctype html><style>${style} .mine { height: 300px; }</style><div id="app"></div>`);
+      await page.setContent(`<!doctype html><style>${style} ${css}</style><div id="app"></div>`);
       await page.addScriptTag({ content: script });
       await page.evaluate(state => (window as any).test.start(document.querySelector('#app'), state), { isShown: true, text: START, locale: 'en-US', ...state });
       await page.waitForSelector('.mine textarea');
@@ -55,7 +55,7 @@ for (const [name, file] of [['React', 'react.tsx'], ['Vue', 'vue.ts'], ['Svelte'
     const seen = () => page.evaluate(() => ({ text: document.querySelector('#text')!.textContent, total: document.querySelector('#total')!.textContent, value: document.querySelector('textarea')?.value }));
 
     it('shows the text and gives the results', async () => {
-      await open({ label: 'Notes' });
+      await open({ label: 'Notes' }, '.mine { height: 300px; }');
       await settle();
       assert.deepEqual(await seen(), { text: START, total: '€37.50', value: START });
       assert.equal(await page.locator('.calcdown-editor').count(), 1);
@@ -110,6 +110,21 @@ for (const [name, file] of [['React', 'react.tsx'], ['Vue', 'vue.ts'], ['Svelte'
       assert.equal((await seen()).total, '8');
     });
 
+    it('takes a height in pixels or as a size in CSS', async () => {
+      const height = () => page.locator('.calcdown-editor').evaluate(e => e.clientHeight);
+      await open({ height: 220 });
+      assert.equal(await height(), 220);
+      await set({ height: '50vh' });
+      assert.equal(await height(), 300);
+      await set({ height: '10em' });
+      assert.equal(await height(), 160);
+      await set({ height: undefined });
+      assert.ok(await height() > 250, 'the usual height');
+      // Your own style still counts.
+      await set({ height: 220, style: name === 'React' ? { height: 180 } : 'height: 180px' });
+      assert.equal(await height(), 180);
+    });
+
     it('adds and removes the keys', async () => {
       await open({ keys: 'always' });
       await page.locator('textarea').focus();
@@ -138,9 +153,12 @@ describe('Components on a server', () => {
       import { h, createSSRApp } from 'vue'; import { renderToString as vue } from 'vue/server-renderer';
       import { render } from 'svelte/server';
       import { CalcEditor as ReactEditor } from '../src/react.ts'; import { CalcEditor as VueEditor } from '../src/vue.ts'; import { CalcEditor as SvelteEditor } from '../svelte/index.js';
-      export const pages = [react(createElement(ReactEditor, { value: '1 + 1', className: 'mine' })), await vue(createSSRApp(() => h(VueEditor, { modelValue: '1 + 1', class: 'mine' }))), render(SvelteEditor, { props: { value: '1 + 1', class: 'mine' } }).body];`;
+      export const pages = [react(createElement(ReactEditor, { value: '1 + 1', className: 'mine', height: 200 })), await vue(createSSRApp(() => h(VueEditor, { modelValue: '1 + 1', class: 'mine', height: 200 }))), render(SvelteEditor, { props: { value: '1 + 1', class: 'mine', height: 200 } }).body];`;
     const { outputFiles } = await build({ ...source, stdin: { contents, resolveDir: path('.') }, format: 'esm', platform: 'node', conditions: ['svelte'], banner: { js: `import { createRequire } from 'node:module'; const require = createRequire(${JSON.stringify(import.meta.url)});` }, plugins: [unbuilt, svelte('server')] });
     const { pages } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles![0]!.contents).toString('base64')}`);
-    for (const page of pages) assert.equal(page.replace(/<!--.*?-->/g, ''), '<div class="mine"></div>');
+    for (const page of pages) {
+      assert.match(page, /<div [^>]*class="mine"[^>]*><\/div>/);
+      assert.match(page, /style="height: ?200px;?"/);
+    }
   });
 });

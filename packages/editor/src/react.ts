@@ -2,8 +2,8 @@
 import type { CalcDocument } from '@calcdown/core';
 import { createElement, forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
-import { mount } from './component.ts';
-import type { ComponentOptions, Mounted } from './component.ts';
+import { mount, sizeOf } from './component.ts';
+import type { ComponentOptions, Height, Mounted } from './component.ts';
 import type { Editor } from './index.ts';
 
 export interface CalcEditorProps extends ComponentOptions {
@@ -11,6 +11,8 @@ export interface CalcEditorProps extends ComponentOptions {
   onChange?: ((value: string) => void) | undefined;
   /** Called at the start and after every change, when everything is calculated. */
   onCalculate?: ((document: CalcDocument) => void) | undefined;
+  /** A number of pixels, or a size such as `'50vh'`. Without one the editor is about 13 lines high. */
+  height?: Height | undefined;
   id?: string | undefined;
   className?: string | undefined;
   style?: CSSProperties | undefined;
@@ -21,7 +23,7 @@ const useBrowserEffect = typeof document === 'undefined' ? useEffect : useLayout
 
 /** A text field that calculates. The `ref` gives the editor itself. */
 export const CalcEditor = forwardRef<Editor, CalcEditorProps>(function CalcEditor(props, ref) {
-  const { value, locale, engine, label, keys, id, className, style } = props;
+  const { value, locale, engine, label, keys, height, id, className, style } = props;
   const place = useRef<HTMLDivElement>(null), mounted = useRef<Mounted | null>(null), latest = useRef(props);
   useBrowserEffect(() => {
     latest.current = props;
@@ -39,5 +41,5 @@ export const CalcEditor = forwardRef<Editor, CalcEditorProps>(function CalcEdito
   }, []);
   useBrowserEffect(() => mounted.current?.update({ value, locale, engine, label, keys }), [value, locale, engine, label, keys]);
   useImperativeHandle(ref, () => mounted.current!.editor, []);
-  return createElement('div', { ref: place, id, className, style });
+  return createElement('div', { ref: place, id, className, style: height === undefined ? style : { height: sizeOf(height), ...style } });
 });

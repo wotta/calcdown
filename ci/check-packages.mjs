@@ -82,9 +82,9 @@ import type { ComponentProps } from 'svelte';
 import { CalcEditor as ReactEditor } from '@calcdown/editor/react';
 import { CalcEditor as VueEditor } from '@calcdown/editor/vue';
 import { CalcEditor as SvelteEditor } from '@calcdown/editor/svelte';
-createElement(ReactEditor, { value: '1 + 1', locale: 'en-US', keys: 'always', onChange: text => text.length, onCalculate: document => document.get('total') });
-h(VueEditor, { modelValue: '1 + 1', locale: 'en-US', keys: true, 'onUpdate:modelValue': text => text.length, onCalculate: document => document.get('total') });
-export const props: ComponentProps<typeof SvelteEditor> = { value: '1 + 1', locale: 'en-US', class: 'notes', oncalculate: document => document.get('total') };
+createElement(ReactEditor, { value: '1 + 1', locale: 'en-US', keys: 'always', height: 300, onChange: text => text.length, onCalculate: document => document.get('total') });
+h(VueEditor, { modelValue: '1 + 1', locale: 'en-US', keys: true, height: '50vh', 'onUpdate:modelValue': text => text.length, onCalculate: document => document.get('total') });
+export const props: ComponentProps<typeof SvelteEditor> = { value: '1 + 1', locale: 'en-US', class: 'notes', height: 300, oncalculate: document => document.get('total') };
 // @ts-expect-error: the text is not a number
 createElement(ReactEditor, { value: 1 });
 `);
