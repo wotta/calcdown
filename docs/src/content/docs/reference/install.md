@@ -1,6 +1,6 @@
 ---
 title: "Install Calcdown in React, Vue or Svelte"
-description: "Install the Calcdown packages from npm, and put the editor in a React, Next.js, Vue or Svelte app, or in a page without a framework."
+description: "Add a text field that calculates to a React, Next.js, Vue or Svelte app with one component, or use it without a framework."
 sidebar:
   label: Install
 ---
@@ -13,6 +13,103 @@ There are two packages. Choose what you need:
 | Only the calculations, also on a server | `npm install @calcdown/core` |
 
 Both have TypeScript types, and are ES modules: use `import`, not `require`. The engine works in Node 20 or newer.
+
+## React
+
+```tsx
+import { useState } from 'react';
+import { CalcEditor } from '@calcdown/editor/react';
+import '@calcdown/editor/style.css';
+
+export function Notes() {
+  const [text, setText] = useState('price = €12.50\nprice * 3');
+  return <CalcEditor value={text} onChange={setText} locale="en-US" />;
+}
+```
+
+For React 18 or newer. In Next.js, put `'use client'` at the top of a file that uses state, as always.
+
+## Vue
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { CalcEditor } from '@calcdown/editor/vue';
+import '@calcdown/editor/style.css';
+
+const text = ref('price = €12.50\nprice * 3');
+</script>
+
+<template>
+  <CalcEditor v-model="text" locale="en-US" />
+</template>
+```
+
+For Vue 3.3 or newer.
+
+## Svelte
+
+```svelte
+<script lang="ts">
+  import { CalcEditor } from '@calcdown/editor/svelte';
+  import '@calcdown/editor/style.css';
+
+  let text = $state('price = €12.50\nprice * 3');
+</script>
+
+<CalcEditor bind:value={text} locale="en-US" />
+```
+
+For Svelte 5 or newer.
+
+## Options of the components
+
+| Option | Meaning |
+|---|---|
+| `value` | The text. In Vue this is `v-model`. |
+| `locale` | Notation of numbers and dates. Defaults to the language of the browser. |
+| `engine` | Your own engine, instead of `locale`. |
+| `label` | Name for screen readers |
+| `keys` | A [bar with signs](/reference/editor/#keys-for-phones) above the keyboard: `true` on touch screens, `'always'` everywhere |
+
+A class and style go to the element around the editor. Use them to give it a height. Without one the editor is about 13 lines high, and scrolls.
+
+## Use the results
+
+Every component tells you when the text is calculated, at the start and after every change. You get the [document](/reference/core/#documents):
+
+```tsx
+<CalcEditor value={text} onChange={setText} onCalculate={document => {
+  const total = document.get('total');
+  setTotal(total?.ok ? total.text : '');
+}} />
+```
+
+In Vue this is `@calculate`, and in Svelte `oncalculate`.
+
+## Use your own engine
+
+You need one for [your own functions, units and charts](/reference/extend/). Make it once, outside the component. A new engine calculates everything again.
+
+```tsx
+import { createEngine } from '@calcdown/core';
+import { chart } from '@calcdown/core/chart';
+import { CalcEditor } from '@calcdown/editor/react';
+
+const engine = createEngine({ locale: 'en-US', extensions: [chart()] });
+
+export const Budget = () => <CalcEditor engine={engine} value="total = €1,200 * 12" />;
+```
+
+## Reach the editor itself
+
+For example to focus it, or to scroll to the cursor. All its members are in the [Editor API](/reference/editor/#members).
+
+| Framework | Write |
+|---|---|
+| React | `ref={editor}`, and then `editor.current.textarea.focus()` |
+| Vue | `ref="notes"`, and then `notes.value.editor.textarea.focus()` |
+| Svelte | `bind:this={notes}`, and then `notes.getEditor().textarea.focus()` |
 
 ## Without a framework
 
@@ -30,122 +127,6 @@ createEditor(document.querySelector<HTMLElement>('#notes')!, {
 
 The editor fills its parent, so give `#notes` a height.
 
-## React
-
-```tsx
-'use client'; // for Next.js, other apps can leave this out
-
-import { useEffect, useRef } from 'react';
-import { createEngine } from '@calcdown/core';
-import { createEditor } from '@calcdown/editor';
-import '@calcdown/editor/style.css';
-
-const engine = createEngine({ locale: 'en-US' });
-
-export function CalcEditor({ start, onChange }: { start: string; onChange?: (text: string) => void }) {
-  const place = useRef<HTMLDivElement>(null);
-  const changed = useRef(onChange);
-
-  useEffect(() => {
-    changed.current = onChange;
-  });
-
-  useEffect(() => {
-    const editor = createEditor(place.current!, {
-      engine,
-      value: start,
-      label: 'Notes',
-      onChange: ({ value }) => changed.current?.(value),
-    });
-    return () => editor.destroy();
-  }, [start]);
-
-  return <div ref={place} style={{ height: 320 }} />;
-}
-```
-
-```tsx
-<CalcEditor start={'price = €12.50\nprice * 3'} onChange={text => save(text)} />
-```
-
-## Vue
-
-```vue
-<script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
-import { createEngine } from '@calcdown/core';
-import { createEditor, type Editor } from '@calcdown/editor';
-import '@calcdown/editor/style.css';
-
-const props = defineProps<{ start: string }>();
-const emit = defineEmits<{ change: [text: string] }>();
-const place = useTemplateRef('place');
-let editor: Editor | undefined;
-
-onMounted(() => {
-  editor = createEditor(place.value!, {
-    engine: createEngine({ locale: 'en-US' }),
-    value: props.start,
-    label: 'Notes',
-    onChange: ({ value }) => emit('change', value),
-  });
-});
-watch(() => props.start, start => {
-  if (editor) editor.value = start;
-});
-onBeforeUnmount(() => editor?.destroy());
-</script>
-
-<template>
-  <div ref="place" style="height: 320px"></div>
-</template>
-```
-
-```vue
-<CalcEditor :start="'price = €12.50\nprice * 3'" @change="save" />
-```
-
-Keep the editor out of `ref()` and `reactive()`. Vue would wrap it in a proxy, and it does not need one.
-
-## Svelte
-
-For Svelte 5:
-
-```svelte
-<script lang="ts">
-  import { createEngine } from '@calcdown/core';
-  import { createEditor } from '@calcdown/editor';
-  import '@calcdown/editor/style.css';
-  import { untrack } from 'svelte';
-
-  let { start, onchange }: { start: string; onchange?: (text: string) => void } = $props();
-  let place: HTMLDivElement;
-
-  $effect(() => {
-    const value = start;
-    const editor = untrack(() => createEditor(place, {
-      engine: createEngine({ locale: 'en-US' }),
-      value,
-      label: 'Notes',
-      onChange: change => onchange?.(change.value),
-    }));
-    return () => editor.destroy();
-  });
-</script>
-
-<div bind:this={place} style="height: 320px"></div>
-```
-
-```svelte
-<CalcEditor start={'price = €12.50\nprice * 3'} onchange={save} />
-```
-
-## The text belongs to the editor
-
-In all three, `start` is the text to begin with. Save what `onChange` gives you, but do not pass it back as `start`: that can load the text again after every key, and then you lose your place. Only change `start` to open another document.
-
-`onChange` also runs once at the start.
-
 ## On a server
 
 The engine works the same on a server, for example to calculate a saved document again:
@@ -158,7 +139,7 @@ const engine = createEngine({ locale: 'en-US' });
 const page = engine.run('price = €12.50\nprice * 3').render(html);
 ```
 
-The editor needs a browser. The components above only make it when the page is on the screen, so they also work with server rendering.
+The editor needs a browser. The components only make it when the page is on the screen, so they also work with server rendering.
 
 ## Next
 

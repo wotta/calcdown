@@ -23,6 +23,31 @@ const editor = createEditor(document.querySelector('#notes')!, {
 
 The editor fills its parent, so give that element a height. Without one the editor is about 13 lines high, and scrolls.
 
+## React, Vue and Svelte
+
+There is a component for each. The text goes in and out like in any other field:
+
+```tsx
+import { CalcEditor } from '@calcdown/editor/react';
+import '@calcdown/editor/style.css';
+
+<CalcEditor value={text} onChange={setText} locale="en-US" />
+```
+
+```vue
+<!-- import { CalcEditor } from '@calcdown/editor/vue' -->
+<CalcEditor v-model="text" locale="en-US" />
+```
+
+```svelte
+<!-- import { CalcEditor } from '@calcdown/editor/svelte' -->
+<CalcEditor bind:value={text} locale="en-US" />
+```
+
+They work with React 18, Vue 3.3 and Svelte 5 or newer, and with server rendering. [All options](https://calcdown.woutervm.com/reference/install/)
+
+## Without a framework: options and members
+
 | Option | Meaning |
 |---|---|
 | `engine` | From `createEngine`. By default one with the language of the browser. |

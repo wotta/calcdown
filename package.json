@@ -15,10 +15,16 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "mermaid": "^13.0.0",
     "playwright-core": "^1.66.1",
-    "typescript": "^7.1.2"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "svelte": "^5.63.0",
+    "typescript": "^7.1.2",
+    "vue": "^3.5.48"
   },
   "engines": {
     "node": ">=22.18"

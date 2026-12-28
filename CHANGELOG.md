@@ -2,6 +2,11 @@
 
 `@calcdown/core` and `@calcdown/editor` always get the same version number.
 
+## 0.2.0 (2026-12-28)
+
+- **Editor:** components for React, Vue and Svelte, from `@calcdown/editor/react`, `/vue` and `/svelte`. The text works like in any other field: `value` and `onChange`, `v-model` or `bind:value`
+- **Docs:** a page about installing, and two samples that gave an error in strict TypeScript
+
 ## 0.1.0 (2026-12-28)
 
 First release.

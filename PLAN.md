@@ -76,6 +76,7 @@ After the release:
 
 - [ ] GitHub: description, website, topics and a preview image of 1280 by 640
 - [x] A page about installing, with the editor in React, Vue and Svelte
+- [ ] Release 0.2.0 with components for React, Vue and Svelte
 - [ ] A comparison with other notepad calculators, only with facts that were checked
 - [ ] Say "open source" in titles and descriptions
 

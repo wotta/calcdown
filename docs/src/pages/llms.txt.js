@@ -10,7 +10,7 @@ export async function GET({ site }) {
 
 > Calcdown is a free text editor that calculates, also called a notepad calculator: write down what you know, and the answers appear next to your words. It is also a TypeScript engine and editor to use in other applications.
 
-Install with: npm install @calcdown/core @calcdown/editor. A demo is at ${new URL('/demo/', site)}.
+Install with: npm install @calcdown/core @calcdown/editor. The editor has components for React, Vue and Svelte. A demo is at ${new URL('/demo/', site)}.
 
 ${sections.join('\n\n')}
 `);
