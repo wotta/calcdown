@@ -139,18 +139,20 @@ const data = {
   </header>
   <main>
     <svg class="flow" fill="none" aria-hidden="true">
+      <clipPath id="seen-hotel"><rect x="-20" width="0" height="100%" /></clipPath>
+      <clipPath id="seen-train"><rect x="-20" width="0" height="100%" /></clipPath>
       <path class="together" pathLength="1" />
       <path id="flow-hotel" pathLength="1" />
       <path id="flow-train" pathLength="1" />
-      <text dy=".33em"><textPath href="#flow-hotel">hotel €237.00</textPath></text>
-      <text dy=".33em"><textPath href="#flow-train">train €136.80</textPath></text>
+      <text dy=".33em" clip-path="url(#seen-hotel)"><textPath href="#flow-hotel">hotel €237.00</textPath></text>
+      <text dy=".33em" clip-path="url(#seen-train)"><textPath href="#flow-train">train €136.80</textPath></text>
     </svg>
     <div class="wrap opening">
       <div class="words">
         <h1>A spreadsheet you can read</h1>
         <p>Calcdown is a text editor that calculates. Write down what you know, and the answers appear next to your words.</p>
-        <p>It is a free notepad calculator for money, percentages, units and dates. There are no cells to set up.</p>
-        <p class="links"><a class="link" href="/demo/">Open the demo</a><a class="link" href="/guide/start/">Read the guide</a></p>
+        <p>Add it to your own app with two TypeScript packages: the engine, and an editor to type in.</p>
+        <p class="links"><a class="link" href="/demo/">Open the demo</a><a class="link" href="/reference/core/">Add it to your app</a></p>
       </div>
       <div class="field">
         <Fragment set:html={exampleHtml(hero)} />
@@ -354,8 +356,6 @@ const data = {
   main { position: relative; isolation: isolate; }
   .flow { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
   .flow path { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  .flow.drawn path { stroke-dashoffset: 0; transition: stroke-dashoffset .9s cubic-bezier(.4, 0, .3, 1); }
-  .flow.drawn .together { transition-delay: .55s; }
   .flow text { fill: var(--wada-slate); font: 600 16px var(--calcdown-font); font-variant-numeric: tabular-nums; }
   .flow text { transition: opacity .3s; }
   #flow-hotel { stroke: var(--wada-cinnamon); }
@@ -450,7 +450,6 @@ const data = {
     footer a + span { margin-left: 0; }
     footer span { flex-basis: 100%; }
   }
-  @media (prefers-reduced-motion: reduce) { .flow.drawn path { transition: none; } }
   @media (max-width: 380px) {
     .top .wrap, .top nav { gap: 10px; }
     .top nav a { font-size: 15px; }
