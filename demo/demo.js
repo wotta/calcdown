@@ -1,6 +1,6 @@
 import { createEngine } from '@calcdown/core';
 import { createEditor } from '@calcdown/editor';
-import { examples, slugs } from './examples.js';
+import { exampleText as textFor, examples, slugs } from './examples.js';
 
 const ids = ['main', 'output', 'preview', 'example', 'locale', 'numbers', 'format', 'errors', 'errorsLabel', 'charts', 'diagrams', 'comment', 'copy', 'excel', 'print', 'open', 'stats', 'help', 'helpText', 'openFile', 'saveFile', 'file'];
 const [main, output, preview, example, locale, numbers, format, errors, errorsLabel, charts, diagrams, comment, copy, excel, print, openOutput, stats, help, helpText, openFile, saveFile, file] = ids.map(id => document.getElementById(id));
@@ -48,8 +48,7 @@ const createSettings = () => createEngine({ numbers: numbers.value, locale: loca
 let engine = createSettings();
 locale.options[0].text = `Browser (${engine.locale})`;
 
-// The examples are written with decimal points. This rewrites their amounts for languages that use a comma.
-const exampleText = name => (engine.evaluate('1,5').ok ? examples[name]?.replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === '.' ? ',' : '.')) : examples[name]);
+const exampleText = name => textFor(name, engine.evaluate('1,5').ok);
 for (const name in examples) example.add(new Option(name));
 let stored = null, storedName;
 try { stored = localStorage.calcdown ?? null; storedName = localStorage.calcdownExample; } catch { /* storage is optional */ }
@@ -109,6 +108,8 @@ function showOutput(document) {
 const container = document.createElement('div');
 container.style.minHeight = 0;
 main.prepend(container);
+// The editor takes the place of the text that was already in the page.
+for (const element of document.querySelectorAll('.first')) element.remove();
 const editor = createEditor(container, {
   engine,
   value: stored ?? exampleText(loaded),

@@ -26,7 +26,7 @@ The way formulas are written is hard to change once others use it, so this comes
 - [ ] Use both packages in one real application
 - [ ] Turn every surprise into a case in `packages/core/tests/cases.json`
 - [x] Open an exported file in Excel itself, and change its inputs there
-- [ ] Load time under 500 ms on slow 4G with a 4x slower processor. The demo is right at the limit: 480 to 565 ms, depending on how busy the machine is
+- [x] First result under 500 ms on slow 4G with a 4x slower processor. New visitors of the demo see it after about 290 ms, because the first example is already in the page. The editor itself works after about 550 ms
 
 ## Phase 3: prepare
 

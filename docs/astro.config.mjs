@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { exampleHtml } from './src/example.js';
 import { codeThemes } from './src/code-themes.js';
+import { preload } from './src/preload.js';
 
 /** Turns a ```calcdown block into an example that people can edit. An example with a mistake stops the build. */
 const examples = {
@@ -16,8 +17,11 @@ const examples = {
 export default defineConfig({
   site: 'https://calcdown.woutervm.com',
   trailingSlash: 'always',
+  // Text shows sooner when the browser does not have to fetch the styles first.
+  build: { inlineStylesheets: 'always' },
   markdown: { processor: satteri({ mdastPlugins: [examples], features: { smartPunctuation: false } }) },
   integrations: [
+    preload,
     // The demo is made by another build, so Astro does not know it.
     sitemap({ customPages: ['https://calcdown.woutervm.com/demo/'] }),
     starlight({

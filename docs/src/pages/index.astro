@@ -138,20 +138,25 @@ const data = {
     </div>
   </header>
   <main>
+    <svg class="flow" fill="none" aria-hidden="true">
+      <clipPath id="seen-hotel"><rect x="-20" width="0" height="100%" /></clipPath>
+      <clipPath id="seen-train"><rect x="-20" width="0" height="100%" /></clipPath>
+      <path class="together" pathLength="1" />
+      <path id="flow-hotel" pathLength="1" />
+      <path id="flow-train" pathLength="1" />
+      <text dy=".33em" clip-path="url(#seen-hotel)"><textPath href="#flow-hotel">hotel €237.00</textPath></text>
+      <text dy=".33em" clip-path="url(#seen-train)"><textPath href="#flow-train">train €136.80</textPath></text>
+    </svg>
     <div class="wrap opening">
-      <h1>A spreadsheet you can read</h1>
-      <p>Calcdown is a text editor that calculates. Write down what you know, and the answers appear next to your words.</p>
-      <p>It is a free notepad calculator for money, percentages, units and dates. There are no cells to set up.</p>
-    </div>
-
-    <div class="wrap">
+      <div class="words">
+        <h1>A spreadsheet you can read</h1>
+        <p>Calcdown is a text editor that calculates. Write down what you know, and the answers appear next to your words.</p>
+        <p>Add it to your own app with two TypeScript packages: the engine, and an editor to type in.</p>
+        <p class="links"><a class="link" href="/demo/">Open the demo</a><a class="link" href="/reference/core/">Add it to your app</a></p>
+      </div>
       <div class="field">
         <Fragment set:html={exampleHtml(hero)} />
-        <div class="beside">
-          <p>This is a real text, not a picture. Change the number of people and see the price per person move.</p>
-          <p class="links"><a class="link" href="/demo/">Open the demo</a><a class="link" href="/guide/start/">Read the guide</a></p>
-          <p class="small">No account needed. Your text stays in your browser.</p>
-        </div>
+        <p>This is a real text, not a picture. Change the number of people and see the price per person move.</p>
       </div>
     </div>
 
@@ -257,6 +262,14 @@ const data = {
   import { embed } from '../embed.js';
   import type { CalcDocument } from '@calcdown/core';
   import { engineWith } from '../engine.js';
+  import { createFlow } from '../flow';
+
+  const field = document.querySelector<HTMLElement>('.field')!;
+  const flow = createFlow(document.querySelector<SVGSVGElement>('.flow')!, document.querySelector<HTMLElement>('.words')!, field);
+  field.querySelector('calc-example')!.addEventListener('calculated', event => {
+    const { document: calculated } = (event as CustomEvent).detail;
+    if (calculated) flow(calculated);
+  });
 
   const example = document.querySelector<HTMLElement>('.from calc-example')!, output = document.getElementById('output')!;
   const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
@@ -319,7 +332,8 @@ const data = {
   .wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: 40px; }
   h1, h2, h3, .brand, .label { font-family: var(--display); }
 
-  .top { position: sticky; top: 0; z-index: 20; background: var(--page); }
+  .top { position: sticky; top: 0; z-index: 20; }
+  .top::before { content: ""; position: absolute; inset: 0 0 -18px; z-index: -1; background: linear-gradient(var(--page) 62%, transparent); pointer-events: none; }
   .top .wrap { display: flex; align-items: center; gap: 22px; padding-block: 12px; }
   .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 19px; font-weight: 600; }
   .top nav { display: flex; gap: 22px; }
@@ -327,20 +341,29 @@ const data = {
   .top nav a:hover, footer a:hover, .theme:hover { color: var(--accent); }
   .theme { display: grid; place-items: center; width: 40px; height: 40px; margin-right: -11px; padding: 0; border: 0; color: var(--quiet); background: none; cursor: pointer; }
 
-  .opening { padding-block: 60px 52px; }
-  h1 { font-size: clamp(46px, 8.6vw, 98px); font-weight: 600; line-height: .98; letter-spacing: -.028em; text-wrap: balance; }
+  .opening { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; align-items: center; padding-block: 56px 212px; }
+  h1 { font-size: clamp(46px, 6.6vw, 80px); font-weight: 600; line-height: 1; letter-spacing: -.028em; text-wrap: balance; }
   .opening p { max-width: 62ch; margin-top: 24px; color: var(--quiet); font-size: 20px; }
   .opening p + p { margin-top: 10px; }
+  .opening p.links { margin-top: 26px; }
 
-  .field { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 48px; align-items: end; padding: 48px; color: var(--wada-slate); background: var(--wada-turquoise); }
+  .field { min-width: 0; overflow: hidden; border: 1px solid var(--wada-line); border-radius: 20px; color: var(--wada-slate); background: #fff; }
   .field .example { margin: 0; border: 0; border-radius: 0; }
-  .field .example, .field .calcdown-editor { font-size: 19px; }
-  .beside p { font-size: 20px; line-height: 1.45; }
-  .beside p + p { margin-top: 20px; }
-  .beside .small { font-size: 16px; }
+  .field .example, .field .calcdown-editor { font-size: 18px; }
+  @media (min-width: 761px) { .field :is(.calcdown-input, .calcdown-mirror) { padding-right: 6em; } }
+  .opening .field p { margin: 0; padding: 4px 24px 18px; color: inherit; font-size: 16px; line-height: 1.45; }
+
+  main { position: relative; isolation: isolate; }
+  .flow { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+  .flow path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .flow text { fill: var(--wada-slate); font: 600 16px var(--calcdown-font); font-variant-numeric: tabular-nums; }
+  .flow text { transition: opacity .3s; }
+  #flow-hotel { stroke: var(--wada-cinnamon); }
+  #flow-train { stroke: #F7D9BF; }
+  .together { stroke: var(--wada-turquoise); }
+  .opening + section { padding-top: 0; }
   .link { color: var(--accent); font-weight: 600; box-shadow: inset 0 -.1em 0 var(--mark); }
   .link:hover { box-shadow: inset 0 -.2em 0 var(--mark); }
-  .field .link { color: var(--wada-slate); box-shadow: inset 0 -.1em 0 var(--wada-sienna); }
 
   section { padding-top: 104px; }
   .label { color: var(--accent); font-size: 16px; font-weight: 600; }
@@ -360,7 +383,7 @@ const data = {
   .chapter h3 + p { max-width: 58ch; margin-top: 8px; color: var(--quiet); }
   .chapter .example { max-width: 640px; margin: 22px 0 0; }
 
-  .outputs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 32px; border: 1px solid var(--wada-line); color: var(--wada-slate); }
+  .outputs { display: grid; grid-template-columns: 1fr 1fr; margin-top: 32px; border: 1px solid var(--wada-line); border-radius: 14px; overflow: hidden; color: var(--wada-slate); }
   .outputs > * { min-width: 0; }
   .from { background: #fff; }
   .outputs .example { margin: 0; border: 0; border-radius: 0; }
@@ -401,8 +424,8 @@ const data = {
   .maker { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--mark); text-underline-offset: 4px; }
 
   @media (max-width: 900px) {
-    .field, .developers, .outputs { grid-template-columns: minmax(0, 1fr); }
-    .field { gap: 22px; padding: 28px; }
+    .opening, .developers, .outputs { grid-template-columns: minmax(0, 1fr); }
+    .opening { gap: 140px; padding-bottom: 160px; }
     .to { border-top: 1px solid var(--wada-line); }
   }
   @media (max-width: 760px) {
@@ -410,9 +433,9 @@ const data = {
     .top .extra { display: none; }
     .top .wrap, .top nav { gap: 14px; }
     .brand { gap: 7px; }
-    .opening { padding-block: 28px 32px; }
+    .opening { gap: 122px; padding-block: 28px 150px; }
     .opening p { margin-top: 16px; font-size: 19px; }
-    .field { margin-inline: -20px; padding: 20px; }
+    .opening .field p { padding-inline: 16px; }
     .field .example, .field .calcdown-editor { font-size: 17px; }
     section { padding-top: 68px; }
     .path { margin-top: 30px; padding-left: 30px; }

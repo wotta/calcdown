@@ -1,5 +1,6 @@
 import { createEngine } from '@calcdown/core';
-import type { CalcDocument, Engine, Token } from '@calcdown/core';
+import type { CalcDocument, Engine } from '@calcdown/core';
+import { escape, lineHtml, span } from './line.ts';
 import { replaceText } from './text.ts';
 
 export interface EditorChange {
@@ -30,29 +31,6 @@ export interface Editor {
 }
 
 const FIRST_SLICE = 2, SLICE = 8;
-
-const escape = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const span = (name: string, content: string) => `<span class="calcdown-${name}">${content}</span>`;
-
-function lineHtml(document: CalcDocument, line: number): string {
-  const text = document.lines[line]!, comment = document.commentStart(line);
-  if (comment === 0) return span('comment', escape(text));
-  let html = '', at = 0;
-  for (const { start, end, kind } of document.tokens(line)) {
-    html += escape(text.slice(at, start)) + (kind === 'operator' ? escape(text.slice(start, end)) : span(kind satisfies Token['kind'], escape(text.slice(start, end))));
-    at = end;
-  }
-  const commentAt = comment ?? text.length;
-  html += escape(text.slice(at, commentAt)) + (commentAt < text.length ? span('comment', escape(text.slice(commentAt))) : '');
-  if (/^#{1,6}\s/.test(text)) html = span('heading', html);
-
-  const results = document.formulasOnLine(line).map(({ kind, literal, source, result, skipped }) => {
-    if (!result.ok) return span('error', escape(`⚠ ${result.error.message}`));
-    const warning = skipped.length ? span('warning', escape(`⚠ ${skipped.length > 1 ? 'Lines' : 'Line'} ${skipped.map(n => n + 1).join(', ')} not counted`)) : '';
-    return (literal || kind === 'block' || result.text === source ? '' : span('result', escape(result.text))) + warning;
-  }).join('');
-  return html + (results && span('results', results));
-}
 
 /** The largest size that lets all of these fit in the room, when only the ones above it are made smaller. */
 function shareRoom(sizes: readonly number[], room: number): number {
