@@ -9,6 +9,8 @@ import { CURRENCY_SYMBOLS, PERIODS, UNIT_DEFINITIONS } from './units.ts';
 import { EMPTY, boolean, list, text } from './values.ts';
 import type { NumberValue, Value } from './values.ts';
 
+const hasMeaning = (word: string) => PRECEDENCE.has(word) || SOFT_PRECEDENCE.has(word) || RESERVED.has(word) || LINES_ABOVE.has(word) || SCALES.has(word);
+
 /** Gives the value of the reference at this position in `refs`. */
 type Lookup = (index: number) => Value;
 type Expression = (get: Lookup) => Value;
@@ -28,31 +30,13 @@ export interface ParsedFormula {
 
 export type Parser = (source: string) => ParsedFormula;
 
-export function createParser(ops: Operations, functions: Map<string, CalcFunction | string>, locale = ops.locale): Parser {
-  const cache = new Map<string, ParsedFormula>();
-  return source => {
-    let result = cache.get(source);
-    if (!result) {
-      try {
-        result = parse(source, ops, functions, locale);
-      } catch (e) {
-        const error = toCalcError(e);
-        result = { refs: [], counted: [], described: false, literal: false, error, run: () => { throw error; } };
-      }
-      if (cache.size > 1e5) cache.clear();
-      cache.set(source, result);
-    }
-    return result;
-  };
-}
-
 const PER_LETTER = new Map([['d', 'day'], ['w', 'week'], ['m', 'month'], ['q', 'quarter'], ['y', 'year'], ['j', 'year']]);
 const isTight = (a: RawToken | undefined, b: RawToken | undefined) => !!a && !!b && a.start + a.text.length === b.start;
 
 /** Rewrites other ways to write something: `p/m` is per month, and `m2` and `m²` are `m^2`. */
 function normalize(all: RawToken[], source: string): RawToken[] {
-  const unalias = (token: RawToken) => (token.kind === 'operator' && OPERATOR_ALIASES.has(token.text) ? { ...token, text: OPERATOR_ALIASES.get(token.text)! } : token);
-  if (!/[²³]|p\/[a-z]|m[23]|ft[23]/.test(source)) return all.map(unalias);
+  for (const token of all) if (token.kind === 'operator') token.text = OPERATOR_ALIASES.get(token.text) ?? token.text;
+  if (!/[²³]|p\/[a-z]|m[23]|ft[23]/.test(source)) return all;
   const out: RawToken[] = [], at = (i: number) => all[i]?.text ?? '';
   for (let i = 0; i < all.length; i++) {
     const token = all[i]!, { kind, text, start } = token, period = PER_LETTER.get(at(i + 2));
@@ -66,20 +50,19 @@ function normalize(all: RawToken[], source: string): RawToken[] {
     else if (length && exponent && UNIT_DEFINITIONS.get(length)?.dimension === 'length' && (all[i - 1]?.kind === 'number' || /^(to|in)$/.test(at(i - 1)) || (/^(\/|per)$/.test(at(i - 1)) && all[i - 2]?.kind === 'number'))) {
       out.push({ kind, text: length, start });
       power(exponent);
-    } else out.push(unalias(token));
+    } else out.push(token);
   }
   return out;
 }
 
-function parse(source: string, ops: Operations, functions: Map<string, CalcFunction | string>, locale: Locale): ParsedFormula {
+/** Everything is made once per engine. `tokens`, `p` and the other variables below belong to the formula that is being read. */
+export function createParser(ops: Operations, functions: Map<string, CalcFunction | string>, locale = ops.locale): Parser {
   const { math, asBoolean, asNumber, inUnit } = ops;
-  const tokens = normalize(locale.scan(locale.ungroup(source)).filter(t => t.kind !== 'space'), source), refs: string[] = [], counted: string[] = [];
+  let tokens: RawToken[] = [], refs: string[] = [], counted: string[] = [], described = false, p = 0;
   /** Numbers with a word that is not a unit. Only multiplying and dividing accept them, unless they are money or a percentage: + 21% vat. */
   const words = new Map<Expression, { word: string; anywhere: boolean }>();
-  let described = false;
   /** Amounts with a unit, such as 95 km. */
   const amounts = new Set<Expression>();
-  let p = 0;
 
   const is = (s: string, i = p) => tokens[i]?.text === s;
   const isKind = (kind: string, i = p) => tokens[i]?.kind === kind;
@@ -147,7 +130,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   /** Reads the word after a number, if there is one that has no other meaning. */
   function withWord(e: Expression, anywhere: boolean): Expression {
     const word = tokens[p]?.text ?? '';
-    if (!isKind('name') || is('(', p + 1) || unitAt(p) || [PRECEDENCE, SOFT_PRECEDENCE, RESERVED, LINES_ABOVE, SCALES].some(known => known.has(word)) || (word === 'a' && is('%', p + 1))) return e;
+    if (!isKind('name') || is('(', p + 1) || unitAt(p) || hasMeaning(word) || (word === 'a' && is('%', p + 1))) return e;
     p++;
     if (anywhere) described = true;
     else counted.push(word);
@@ -238,6 +221,20 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
   }
   const expression = (minimum: number): Expression => withoutWord(operand(minimum));
 
+  const checkWord = (e: Expression, isProduct: boolean, isSum: boolean) => isProduct || (isSum && words.get(e)?.anywhere) || withoutWord(e);
+  function countOf(e: Expression): string | undefined {
+    const known = words.get(e);
+    return known?.anywhere ? undefined : known?.word;
+  }
+  // In 2 nights * €90/night the price is per night, not the total.
+  // And in 850 km / 95 km/h the last part is a speed.
+  function isRate(op: string, e: Expression): boolean {
+    if (!is('/') && !is('per')) return false;
+    const unit = ops.unitInfo(tokens[p + 1]?.text ?? '');
+    if (!unit || words.has(e)) return false;
+    return op === '*' ? PERIODS.has(unit.name) : op === '/' && amounts.has(e) && (is('per') || (isTight(tokens[p - 1], tokens[p]) && isTight(tokens[p], tokens[p + 1])));
+  }
+
   /** Like an expression, but it can be a number with a word that is not a unit. */
   function operand(minimum: number): Expression {
     let left = unary();
@@ -246,8 +243,7 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
       if (rank <= minimum) return left;
       p++;
       const isProduct = op === '*' || op === '/' || op === 'of', isSum = op === '+' || op === '-';
-      const checkWord = (e: Expression) => isProduct || (isSum && words.get(e)?.anywhere) || withoutWord(e);
-      checkWord(a);
+      checkWord(a, isProduct, isSum);
       const isPrice = word === 'at' || word === 'à';
       if (isPrice && !isKind('number') && !CURRENCY_SYMBOLS.has(tokens[p]?.text ?? '')) unexpected();
       if (rank === 5) {
@@ -255,22 +251,14 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
         continue;
       }
       let b = (isProduct || isSum ? operand : expression)(op === '^' ? rank - 1 : rank);
-      checkWord(b);
-      // In 2 nights * €90/night the price is per night, not the total.
-      // And in 850 km / 95 km/h the last part is a speed.
-      const isRate = () => {
-        if (!is('/') && !is('per')) return false;
-        const unit = ops.unitInfo(tokens[p + 1]?.text ?? '');
-        if (!unit || words.has(b)) return false;
-        return op === '*' ? PERIODS.has(unit.name) : op === '/' && amounts.has(b) && (is('per') || (isTight(tokens[p - 1], tokens[p]) && isTight(tokens[p], tokens[p + 1])));
-      };
-      while (isRate()) {
+      checkWord(b, isProduct, isSum);
+      while (isRate(op, b)) {
         p++;
         const price = b, unit = expression(8);
         b = get => ops.apply('/', price(get), unit(get));
         amounts.add(b);
       }
-      const right = b, counts = (e: Expression) => (words.get(e)?.anywhere ? undefined : words.get(e)?.word), wordA = counts(a), wordB = counts(right);
+      const right = b, wordA = countOf(a), wordB = countOf(right);
       if (isPrice) {
         left = get => {
           const price = right(get), plain = asNumber(price);
@@ -300,10 +288,35 @@ function parse(source: string, ops: Operations, functions: Map<string, CalcFunct
     }
   }
 
-  const run = expression(0);
-  if (tokens[p]) unexpected();
-  const literal = !refs.length && tokens.every((t, i) =>
-    t.kind === 'name' ? !!ops.unitInfo(t.text) || SCALES.has(t.text) || t.text === 'true' || t.text === 'false'
-    : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && (!i || (i === 1 && CURRENCY_SYMBOLS.has(tokens[0]!.text)))));
-  return { run, refs, counted, described, literal };
+  function parse(source: string): ParsedFormula {
+    tokens = normalize(locale.scan(locale.ungroup(source), false), source);
+    refs = [];
+    counted = [];
+    described = false;
+    p = 0;
+    words.clear();
+    amounts.clear();
+    const run = expression(0);
+    if (tokens[p]) unexpected();
+    const literal = !refs.length && tokens.every((t, i) =>
+      t.kind === 'name' ? !!ops.unitInfo(t.text) || SCALES.has(t.text) || t.text === 'true' || t.text === 'false'
+      : t.kind !== 'operator' || t.text === '%' || CURRENCY_SYMBOLS.has(t.text) || (t.text === '-' && (!i || (i === 1 && CURRENCY_SYMBOLS.has(tokens[0]!.text)))));
+    return { run, refs, counted, described, literal };
+  }
+
+  const cache = new Map<string, ParsedFormula>();
+  return source => {
+    let result = cache.get(source);
+    if (!result) {
+      try {
+        result = parse(source);
+      } catch (e) {
+        const error = toCalcError(e);
+        result = { refs: [], counted: [], described: false, literal: false, error, run: () => { throw error; } };
+      }
+      if (cache.size > 1e5) cache.clear();
+      cache.set(source, result);
+    }
+    return result;
+  };
 }

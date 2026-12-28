@@ -29,6 +29,8 @@ export const ZERO: Rational = { n: 0n, d: 1n };
 export const integer = (n: bigint | number): Rational => ({ n: BigInt(n), d: 1n });
 
 export function parse(source: string): Rational {
+  // Nearly every number looks like this.
+  if (/^\d{1,300}$/.test(source)) return { n: BigInt(source), d: 1n };
   const [, sign, whole = '', fraction = '', exponent = '0'] = /^(-?)(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i.exec(source) ?? fail('not-finite', 'Result is not a finite number');
   const digits = BigInt(sign + (whole + fraction || '0')), places = fraction.length - Number(exponent);
   if (!digits || places > 1000) return ZERO;

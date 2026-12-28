@@ -1,6 +1,5 @@
 export interface RawToken { kind: 'space' | 'date' | 'number' | 'text' | 'name' | 'operator' | 'unknown'; text: string; start: number }
 
-const KINDS = ['space', 'date', 'number', 'text', 'name', 'operator', 'unknown'] as const;
 const EXPONENT = '(?:[eE][+-]?\\d+)?';
 
 function detectLocale(): string {
@@ -28,7 +27,31 @@ export function createLocale(name = detectLocale()) {
     : `\\d+(?:\\.\\d+)?${EXPONENT}|\\.\\d+`;
   // €189,- is a common way to write a whole amount.
   const wholeAmount = '(?:[,.][-–](?![\\d(\\p{L}]|\\s+[\\d(]))?';
-  const token = new RegExp(`(\\s+)|(${datePattern})|((?:${numberPattern})${wholeAmount})|("[^"]*")|([\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?)|(==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−@])|([^])`, 'gu');
+  // One pattern per kind of token. They only look at `lastIndex`, and give no arrays that have to be cleaned up again.
+  const sticky = (pattern: string) => new RegExp(pattern, 'uy');
+  const space = sticky('\\s+'), date = sticky(datePattern), number = sticky(`(?:${numberPattern})${wholeAmount}`), quoted = sticky('"[^"]*"');
+  const word = sticky('[\\p{L}_][\\p{L}\\d_]*(?:\\.[\\p{L}_][\\p{L}\\d_]*)?(?::[A-Za-z]{1,2}\\d+)?'), operator = sticky('==|!=|<>|<=|>=|[-+*/^%&=<>()[\\],;€$£×÷−@]');
+  let end = 0;
+  const matches = (pattern: RegExp, source: string, at: number) => {
+    pattern.lastIndex = at;
+    if (!pattern.test(source)) return false;
+    end = pattern.lastIndex;
+    return true;
+  };
+  /** The kind of the token on this place, and sets `end`. The first character rules out most kinds. */
+  function kindAt(source: string, at: number): RawToken['kind'] {
+    const c = source.charCodeAt(at), isAscii = c < 128;
+    if (c >= 48 && c <= 57) {
+      if (matches(date, source, at)) return 'date';
+      if (matches(number, source, at)) return 'number';
+    } else if (c === 46 && matches(number, source, at)) return 'number';
+    else if (c === 34 && matches(quoted, source, at)) return 'text';
+    else if ((c <= 32 || !isAscii) && matches(space, source, at)) return 'space';
+    else if (((c | 32) >= 97 && (c | 32) <= 122 || c === 95 || !isAscii) && matches(word, source, at)) return 'name';
+    else if (matches(operator, source, at)) return 'operator';
+    end = at + (source.codePointAt(at)! > 0xffff ? 2 : 1);
+    return 'unknown';
+  }
   const isDate = new RegExp(`^(?:${datePattern})$`);
 
   const formats = new Map<string, Intl.NumberFormat>();
@@ -54,12 +77,11 @@ export function createLocale(name = detectLocale()) {
     /** The sign people use for decimals in the other notation, and that is an error here. */
     wrongDecimal: decimalComma ? '.' : ',',
     listSeparator: decimalComma ? '; ' : ', ',
-    scan(source: string): RawToken[] {
+    scan(source: string, withSpaces = true): RawToken[] {
       const tokens: RawToken[] = [];
-      for (const m of source.matchAll(token)) {
-        let group = 1;
-        while (m[group] === undefined) group++;
-        tokens.push({ kind: KINDS[group - 1]!, text: m[0], start: m.index });
+      for (let start = 0; start < source.length; start = end) {
+        const kind = kindAt(source, start);
+        if (withSpaces || kind !== 'space') tokens.push({ kind, text: source.slice(start, end), start });
       }
       return tokens;
     },
