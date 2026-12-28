@@ -141,6 +141,7 @@ function define(doc: ParsedDocument, node: Node): void {
 }
 
 function readInline(doc: ParsedDocument, context: Context, line: number, entry: Line, table: string | null): void {
+  if (!doc.lines[line]!.includes('{{')) return;
   for (const m of doc.lines[line]!.matchAll(/`[^`]*`|\{\{(.+?)\}\}/g)) {
     if (!m[1]) continue;
     const start = m.index + 2, definition = DEFINITION.exec(m[1]), formula = definition?.[2]!.trim() ? definition[2]! : m[1];
@@ -696,7 +697,7 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
       node.value = node.formula.run(index => {
         const reference = node.references[index]!;
         if (reference instanceof CalcError) throw reference;
-        return reference.combine(reference.cells.map(valueOf));
+        return reference.combine === single ? valueOf(reference.cells[0]!) : reference.combine(reference.cells.map(valueOf));
       });
     } catch (e) {
       node.error = toCalcError(e);
