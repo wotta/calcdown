@@ -16,9 +16,15 @@ export function parseDate(iso: string, source = iso): DateValue {
   return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(iso) ? date(ms / 1000) : fail('invalid-date', `${source} is not a valid date`);
 }
 
-const isPlain = (q: NumberValue) => !Object.keys(q.dimensions).length;
+/** Shared by all numbers without a unit, so those can be recognized without looking inside. */
+const NONE = {};
+function isPlain(q: NumberValue): boolean {
+  if (q.dimensions !== NONE) for (const _ in q.dimensions) return false;
+  return true;
+}
 const hasOnly = (q: NumberValue, dimension: string) => q.dimensions[dimension] === 1 && Object.keys(q.dimensions).length === 1;
 function sameUnits(a: NumberValue, b: NumberValue): boolean {
+  if (a.dimensions === b.dimensions) return true;
   const x = Object.keys(a.dimensions);
   return x.length === Object.keys(b.dimensions).length && x.every(k => a.dimensions[k] === b.dimensions[k]);
 }
@@ -35,10 +41,10 @@ export function createOperations(math: Arithmetic, locale: Locale) {
   const currencies = new Set(CURRENCIES), rates = new Map<string, Amount>();
   const unit = (name: string) => units.get(name)!;
 
-  const number = (v: Amount, dimensions: NumberValue['dimensions'] = {}, display: NumberValue['units'] = {}, percent = false, decimals = 0): NumberValue =>
+  const number = (v: Amount, dimensions: NumberValue['dimensions'] = NONE, display: NumberValue['units'] = NONE, percent = false, decimals = 0): NumberValue =>
     typeof v === 'number' && !Number.isFinite(v) ? fail('not-finite', 'Result is not a finite number') : { t: 'number', v, dimensions, units: display, percent, decimals };
   const count = (n: number) => number(math.fromNumber(n));
-  const percentage = (v: Amount) => number(v, {}, {}, true);
+  const percentage = (v: Amount) => number(v, NONE, NONE, true);
 
   function factorOf(name: string, power: number): Amount {
     const { factor } = unit(name);
@@ -123,7 +129,7 @@ export function createOperations(math: Arithmetic, locale: Locale) {
         const [day = '', time = '00:00'] = data.value.split('T'), [hours = 0, minutes = 0] = time.split(':').map(Number);
         return date(parseDate(day).v + hours * 3600 + minutes * 60);
       }
-      case 'number': return number(math.parse(data.value), {}, {}, false, decimalsOf(data.value));
+      case 'number': return number(math.parse(data.value), NONE, NONE, false, decimalsOf(data.value));
       case 'percent': return percentage(math.divide(math.parse(data.value), math.fromNumber(100)));
       case 'money': return units.has(data.currency) ? inUnit(math.parse(data.value), data.currency) : fail('unknown-unit', `Unknown currency "${data.currency}"`);
       case 'quantity': return multiply(number(math.parse(data.value)), readUnit(data.unit));
@@ -209,24 +215,27 @@ export function createOperations(math: Arithmetic, locale: Locale) {
 
   function multiply(a: Value, b: Value): NumberValue {
     const x = asNumber(a), y = asNumber(b);
-    return cancelPeriods(number(math.multiply(x.v, y.v), combine(x, y, 1), { ...y.units, ...x.units }, false, Math.max(x.decimals, y.decimals)));
+    return cancelPeriods(number(math.multiply(x.v, y.v), combine(x, y, 1), unitsOf(x, y), false, Math.max(x.decimals, y.decimals)));
   }
   /** Money times a period, such as €90 * 2 nights, counts the nights. Money per night has a unit, so that is not affected. */
   function times(a: Value, b: Value): NumberValue {
     const isMoney = (v: Value) => v.t === 'number' && !isPlain(v) && isCountable(v);
     const counted = (v: Value) => {
       const [unitName, ...more] = v.t === 'number' ? Object.keys(v.dimensions).map(k => units.get(v.units[k]!)?.name) : [];
-      return v.t === 'number' && !more.length && PERIODS.has(unitName ?? '') && Object.values(v.dimensions)[0] === 1 ? number(math.fromExact(amountOf(v)), {}, {}, false, v.decimals) : v;
+      return v.t === 'number' && !more.length && PERIODS.has(unitName ?? '') && Object.values(v.dimensions)[0] === 1 ? number(math.fromExact(amountOf(v)), NONE, NONE, false, v.decimals) : v;
     };
     return multiply(isMoney(b) ? counted(a) : a, isMoney(a) ? counted(b) : b);
   }
   function divide(a: Value, b: Value): NumberValue {
     const x = asNumber(a), y = asNumber(b);
     if (math.isZero(y.v)) fail('division-by-zero', 'Division by zero');
-    return cancelPeriods(number(math.divide(x.v, y.v), combine(x, y, -1), { ...y.units, ...x.units }, x.percent && !y.percent && isPlain(y), Math.max(x.decimals, y.decimals)));
+    return cancelPeriods(number(math.divide(x.v, y.v), combine(x, y, -1), unitsOf(x, y), x.percent && !y.percent && isPlain(y), Math.max(x.decimals, y.decimals)));
   }
   const unitPower = (p: number) => (Number.isInteger(p) && Math.abs(p) <= 20 ? p : fail('unit-mismatch', 'That gives an impossible unit'));
-  function combine(a: NumberValue, b: NumberValue, sign: number) {
+  const unitsOf = (x: NumberValue, y: NumberValue) => (y.units === NONE ? x.units : x.units === NONE ? y.units : { ...y.units, ...x.units });
+  function combine(a: NumberValue, b: NumberValue, sign: number): NumberValue['dimensions'] {
+    if (b.dimensions === NONE) return a.dimensions;
+    if (a.dimensions === NONE && sign === 1) return b.dimensions;
     const result: Record<string, number> = { ...a.dimensions };
     for (const k in b.dimensions) {
       result[k] = unitPower((result[k] ?? 0) + sign * b.dimensions[k]!);

@@ -141,6 +141,7 @@ function define(doc: ParsedDocument, node: Node): void {
 }
 
 function readInline(doc: ParsedDocument, context: Context, line: number, entry: Line, table: string | null): void {
+  if (!doc.lines[line]!.includes('{{')) return;
   for (const m of doc.lines[line]!.matchAll(/`[^`]*`|\{\{(.+?)\}\}/g)) {
     if (!m[1]) continue;
     const start = m.index + 2, definition = DEFINITION.exec(m[1]), formula = definition?.[2]!.trim() ? definition[2]! : m[1];
@@ -202,13 +203,13 @@ function readUnmarked(doc: ParsedDocument, context: Context, line: number): void
 
 // 20% of pric is clearly meant as a formula, so its error is shown. "Two of them" or "yes or no" is not.
 function looksLikeFormula(doc: ParsedDocument, { ops, variables }: Context, source: string): boolean {
-  const tokens = ops.locale.scan(source).filter(t => t.kind !== 'space');
+  const tokens = ops.locale.scan(source, false);
   const isKnown = (i: number) => tokens[i]?.kind === 'name' && (doc.variables.has(tokens[i]!.text) || variables.has(tokens[i]!.text) || LINES_ABOVE.has(tokens[i]!.text) || tokens[i + 1]?.text === '(');
   const startsLikeOne = tokens[0]?.kind === 'number' || /^[€$£(-]$/.test(tokens[0]?.text ?? '') || isKnown(0);
   return startsLikeOne && tokens.length > 1 && tokens.some((t, i) => /^[%*/+^×÷€$£]$/.test(t.text) || isKnown(i));
 }
 
-const wordsOf = (ops: Operations, source: string) => ops.locale.scan(source).filter(t => t.kind !== 'space');
+const wordsOf = (ops: Operations, source: string) => ops.locale.scan(source, false);
 const isUnitWord = (ops: Operations, word: string) => !!ops.unitInfo(word) || SCALES.has(word);
 const isOtherWord = (ops: Operations, word: string) => !isUnitWord(ops, word) && !RESERVED.has(word) && !SOFT_PRECEDENCE.has(word) && !LINES_ABOVE.has(word);
 
@@ -696,7 +697,7 @@ export function calculate(doc: ParsedDocument, context: Context, root: Node, ord
       node.value = node.formula.run(index => {
         const reference = node.references[index]!;
         if (reference instanceof CalcError) throw reference;
-        return reference.combine(reference.cells.map(valueOf));
+        return reference.combine === single ? valueOf(reference.cells[0]!) : reference.combine(reference.cells.map(valueOf));
       });
     } catch (e) {
       node.error = toCalcError(e);
