@@ -1,6 +1,6 @@
 # Release plan
 
-Goal: `@calcdown/core` and `@calcdown/editor` 0.1.0 on npm. Both have `"private": true` until phase 4, so they cannot be published by accident.
+Goal: `@calcdown/core` and `@calcdown/editor` 0.1.0 on npm. Only a tag in Jenkins and an approval on npm make them public.
 
 ## Status
 
@@ -44,11 +44,12 @@ Jenkins does most of this. The steps are in `README.md` under "Releasing".
 
 - [x] Pack both packages in every build, install them in an empty project, and try them in Node 20, Node 24 and Chrome
 - [x] Upload a tag to npm from Jenkins, where it waits for approval, and check it after that
-- [ ] Make the organization `calcdown` on npm, and a token that can only stage
-- [ ] Add the token and "Discover tags" in Jenkins
+- [x] Make the organization `calcdown` on npm, and a token that can only stage
+- [x] Add the token and "Discover tags" in Jenkins
 - [ ] Decide about the email address in the git history, before the repository is public
 - [ ] Make the GitHub repository public, so the links on npm work
-- [ ] In a pull request: `node ci/release.mjs prepare 0.1.0`, a link from the website to GitHub, and no more "not on npm yet"
+- [x] In a pull request: `node ci/release.mjs prepare 0.1.0`, and no more "not on npm yet"
+- [ ] A link from the website to GitHub, once the repository is public
 - [ ] Push the tag `v0.1.0`, build it in Jenkins and approve both packages on npm
 
 A published version cannot be replaced, only followed by a new one. Do not count on being able to remove it.

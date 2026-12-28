@@ -1,7 +1,6 @@
 {
   "name": "@calcdown/core",
   "version": "0.1.0",
-  "private": true,
   "description": "Calculation engine for plain text: variables, money, percentages, units, dates and tables with formulas. No dependencies.",
   "type": "module",
   "sideEffects": false,

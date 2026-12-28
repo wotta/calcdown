@@ -7,10 +7,6 @@ sidebar:
 
 `@calcdown/editor` is the editor you see on these pages. It is a normal `<textarea>` with highlighting and results, so typing, selecting and undo work as people expect. It needs no framework.
 
-:::note
-Calcdown is not on npm yet. The commands on this page work from the first release.
-:::
-
 ```sh
 npm install @calcdown/core @calcdown/editor
 ```

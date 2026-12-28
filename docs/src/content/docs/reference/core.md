@@ -7,10 +7,6 @@ sidebar:
 
 `@calcdown/core` reads and calculates documents. It has no dependencies, and works in browsers and in Node 20 or newer.
 
-:::note
-Calcdown is not on npm yet. The commands on this page work from the first release.
-:::
-
 ```sh
 npm install @calcdown/core
 ```
