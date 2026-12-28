@@ -40,15 +40,16 @@ The way formulas are written is hard to change once others use it, so this comes
 
 ## Phase 4: publish
 
-- [ ] Remove `"private": true` from both packages
-- [ ] `npm test && npm run build`, then `npm pack --dry-run` per package to check its files
-- [ ] Set the release date in `CHANGELOG.md`
+Jenkins does most of this. The steps are in `README.md` under "Releasing".
+
+- [x] Pack both packages in every build, install them in an empty project, and try them in Node 20, Node 24 and Chrome
+- [x] Upload a tag to npm from Jenkins, where it waits for approval, and check it after that
+- [ ] Make the organization `calcdown` on npm, and a token that can only stage
+- [ ] Add the token and "Discover tags" in Jenkins
+- [ ] Decide about the email address in the git history, before the repository is public
 - [ ] Make the GitHub repository public, so the links on npm work
-- [ ] Link from the README to the website, and from the website to GitHub
-- [ ] Take away "not on npm yet" on the website: the landing page and the pages about the engine and the editor
-- [ ] `npm publish --access public` in `packages/core` first, then in `packages/editor`, which depends on it
-- [ ] Install both in an empty project and run the README examples
-- [ ] Tag the commit `v0.1.0` and push the tag
+- [ ] In a pull request: `node ci/release.mjs prepare 0.1.0`, a link from the website to GitHub, and no more "not on npm yet"
+- [ ] Push the tag `v0.1.0`, build it in Jenkins and approve both packages on npm
 
 A published version cannot be replaced, only followed by a new one. Do not count on being able to remove it.
 

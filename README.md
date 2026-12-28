@@ -78,7 +78,29 @@ To try it on your own computer: `docker build -t calcdown-site . && docker run -
 
 ## Jenkins
 
-The `Jenkinsfile` runs the tests on Node 22 and 24, and builds and checks the website. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`.
+The `Jenkinsfile` runs the tests on Node 22 and 24, and builds and checks the website. Use it in a Multibranch Pipeline. Jenkins needs the Docker Pipeline plugin and an x64 Linux agent that can use Docker. Node and Chrome come from `ci/Dockerfile`. Every build also packs both packages, installs them in an empty project and tries them there. The files are with the build in Jenkins.
+
+## Releasing
+
+Jenkins uploads a release to npm, but it only becomes public after you approve it with your second factor. npm calls this [staged publishing](https://docs.npmjs.com/staged-publishing/). Jenkins can't use the login without a token that npm has for some other services.
+
+Once:
+
+1. Make the organization `calcdown` on npmjs.com, and turn on two-factor authentication for your account.
+2. Make a granular access token for the scope `@calcdown` with **Read and write (stage only)**. It can upload versions, but not make them public.
+3. In Jenkins, add it as a **Secret text** credential with the ID `npm-stage-token`. Tokens expire, so put the date in your calendar.
+4. In the Multibranch Pipeline, add the behavior **Discover tags**.
+
+For every release:
+
+1. On a new branch, run `node ci/release.mjs prepare 0.2.0`. It sets the version and the date in the changelog, and lists what is left to do. The changelog needs a part called `## 0.2.0 (not released yet)`.
+2. Merge the pull request.
+3. `git switch main && git pull`, then `git tag v0.2.0 && git push origin v0.2.0`.
+4. Start the build of the tag in Jenkins. By default, Jenkins finds tags but does not build them by itself. It runs all checks and uploads both packages.
+5. On npmjs.com, approve `@calcdown/core` first, and then `@calcdown/editor`, which needs it.
+6. Go back to Jenkins and confirm. It installs both from npm and tries them.
+
+`node ci/release.mjs stage --dry-run` shows what would be uploaded, after `node ci/check-packages.mjs`. A published version can't be replaced, only followed by a new one.
 
 ## License
 
