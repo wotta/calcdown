@@ -203,7 +203,9 @@ Diagrams that are ready are then also SVG in HTML output. Mermaid is not part of
 To draw your own blocks, add them under `blocks`:
 
 ```ts
-const progress = {
+import type { Extension } from '@calcdown/core';
+
+const progress: Extension = {
   blocks: {
     progress: {
       render({ entries }) {
@@ -239,7 +241,9 @@ For a block with text in another language, set `inline: true`. Formulas are then
 An output is a function, so you can write your own:
 
 ```ts
-const names = document => document.formulas.filter(f => f.kind === 'definition').map(f => f.name);
+import type { CalcDocument } from '@calcdown/core';
+
+const names = (document: CalcDocument) => document.formulas.filter(f => f.kind === 'definition').map(f => f.name);
 document.render(names);
 ```
 

@@ -84,7 +84,9 @@ Formulas in settings always use a decimal point, whatever the `locale`.
 A block draws a code block with a name that you choose:
 
 ```ts
-const progress = {
+import { createEngine, type Extension } from '@calcdown/core';
+
+const progress: Extension = {
   blocks: {
     progress: {
       render({ entries }) {

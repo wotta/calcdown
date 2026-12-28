@@ -50,7 +50,7 @@ Jenkins does most of this. The steps are in `README.md` under "Releasing".
 - [ ] Make the GitHub repository public, so the links on npm work
 - [x] In a pull request: `node ci/release.mjs prepare 0.1.0`, and no more "not on npm yet"
 - [ ] A link from the website to GitHub, once the repository is public
-- [ ] Push the tag `v0.1.0`, build it in Jenkins and approve both packages on npm
+- [x] Push the tag `v0.1.0`, build it in Jenkins and approve both packages on npm
 
 A published version cannot be replaced, only followed by a new one. Do not count on being able to remove it.
 
