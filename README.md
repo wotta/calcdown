@@ -89,14 +89,15 @@ Once:
 1. Make the organization `calcdown` on npmjs.com, and turn on two-factor authentication for your account.
 2. Make a granular access token for the scope `@calcdown` with **Read and write (stage only)**. It can upload versions, but not make them public.
 3. In Jenkins, add it as a **Secret text** credential with the ID `npm-stage-token`. Tokens expire, so put the date in your calendar.
-4. In the Multibranch Pipeline, add the behavior **Discover tags**.
+4. In the Multibranch Pipeline, or the folder it is in, add the behavior **Discover tags**. A filter by name has to let `v*` through.
+5. To build new tags without a click, install the plugin [Basic Branch Build Strategies](https://plugins.jenkins.io/basic-branch-build-strategies/). Add the build strategies **Regular branches**, **Change requests** and **Tags**. With only **Tags**, Jenkins no longer builds the others.
 
 For every release:
 
 1. On a new branch, run `node ci/release.mjs prepare 0.2.0`. It sets the version and the date in the changelog, and lists what is left to do. The changelog needs a part called `## 0.2.0 (not released yet)`.
 2. Merge the pull request.
 3. `git switch main && git pull`, then `git tag v0.2.0 && git push origin v0.2.0`.
-4. Start the build of the tag in Jenkins. By default, Jenkins finds tags but does not build them by itself. It runs all checks and uploads both packages.
+4. Jenkins builds the tag. Without the plugin from step 5 above, start that build yourself. It runs all checks and uploads both packages. Once a build of a tag has succeeded, building that tag again does nothing.
 5. On npmjs.com, approve `@calcdown/core` first, and then `@calcdown/editor`, which needs it.
 6. Go back to Jenkins and confirm. It installs both from npm and tries them.
 
