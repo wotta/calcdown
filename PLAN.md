@@ -47,9 +47,9 @@ Jenkins does most of this. The steps are in `README.md` under "Releasing".
 - [x] Make the organization `calcdown` on npm, and a token that can only stage
 - [x] Add the token and "Discover tags" in Jenkins
 - [ ] Decide about the email address in the git history, before the repository is public
-- [ ] Make the GitHub repository public, so the links on npm work
+- [x] Make the GitHub repository public, so the links on npm work
 - [x] In a pull request: `node ci/release.mjs prepare 0.1.0`, and no more "not on npm yet"
-- [ ] A link from the website to GitHub, once the repository is public
+- [x] A link from the website to GitHub, once the repository is public
 - [x] Push the tag `v0.1.0`, build it in Jenkins and approve both packages on npm
 
 A published version cannot be replaced, only followed by a new one. Do not count on being able to remove it.
@@ -76,7 +76,7 @@ After the release:
 
 - [ ] GitHub: description, website, topics and a preview image of 1280 by 640
 - [x] A page about installing, with the editor in React, Vue and Svelte
-- [ ] Release 0.2.0 with components for React, Vue and Svelte
+- [x] Release 0.2.0 with components for React, Vue and Svelte
 - [ ] A comparison with other notepad calculators, only with facts that were checked
 - [ ] Say "open source" in titles and descriptions
 
